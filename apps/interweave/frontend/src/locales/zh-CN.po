@@ -127,17 +127,13 @@ msgstr "暂不支持应用内预览"
 msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
 msgstr "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "文件过大，仅显示开头部分。"
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
 msgstr "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
-
-#: src/utils/library/preview-session.ts
-msgid "无法按文档渲染，请改用纯文本预览。"
-msgstr "无法按文档渲染，请改用纯文本预览。"
 
 #: src/utils/library/restore-session.ts
 msgid "可能是原文件"
@@ -979,7 +975,6 @@ msgstr "复原视图"
 msgid "复原"
 msgstr "复原"
 
-#: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
@@ -3542,11 +3537,11 @@ msgstr "当前该扩展存在未保存的编辑内容，更新后将重新加载
 msgid "继续更新"
 msgstr "继续更新"
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
 msgstr "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件不是有效的 UTF-8 文本，无法在应用内预览。"
 msgstr "文件不是有效的 UTF-8 文本，无法在应用内预览。"
 

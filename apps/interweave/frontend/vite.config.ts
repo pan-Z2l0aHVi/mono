@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 
 import depsReload from '@greypan/deps-reload/vite'
 import { iconsDevPlugin, withoutIconOptimizeDeps } from '@greypan/icons/vite'
-import { mdToMetaTheme } from '@greypan/md-to-meta/vite'
 import {
   baseTestConfig,
   resolveAppLogLevel,
@@ -78,11 +77,6 @@ export default defineConfig(({ command, mode }) => {
         ...withoutIconOptimizeDeps(webUiOptimizeDeps),
         ...externalRuntimeDeps,
         'virtua/vue',
-        // shiki/core 与纯 JS 引擎经 @greypan/md-to-meta/runtime 传递进来，不在本包 manifest 里；
-        // 按深路径显式预构建，避免冷缓存 browser test 中途触发 re-optimize + reload，也不拉入全量 shiki。
-        '@greypan/md-to-meta > shiki/core',
-        '@greypan/md-to-meta > shiki/engine/javascript',
-        '@greypan/md-to-meta > @shikijs/transformers',
         // @tanstack/query-core 与 ky 分别经 @tanstack/vue-query、@greypan/http 传递进来，
         // 显式纳入预构建避免冷缓存 browser test 中途触发 re-optimize + reload 导致并发 iframe 超时。
         '@tanstack/vue-query > @tanstack/query-core',
@@ -164,8 +158,6 @@ export default defineConfig(({ command, mode }) => {
       testPorts({ project: 'interweave-frontend-touch', testName: 'browser-touch' }),
       iconsDevPlugin(),
       wuchale({ configPath: fileURLToPath(new URL('./wuchale.config.js', import.meta.url)) }),
-      // 预览抽屉的 markdown/代码样式：与生成产物同一份 renderCss（构建期落地，不经运行时注入 head）。
-      mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
       vueRouter({
         // 显式保持不区分大小写，消除 vue-router/vite v5 默认变更提示 [VUE_ROUTER_B0030]。
         caseSensitive: false,
@@ -195,7 +187,6 @@ export default defineConfig(({ command, mode }) => {
         // 包入口是 .mjs，默认的 .js 过滤匹配不到它
         { name: '@greypan/app-scrollbars', path: '../../../packages/app-scrollbars', extensions: ['.mjs', '.css'] },
         { name: '@greypan/asset-cdn', path: '../../../packages/asset-cdn', extensions: ['.mjs'] },
-        { name: '@greypan/md-to-meta', path: '../../../packages/md-to-meta', extensions: ['.mjs'] },
         { name: '@greypan/route-progress', path: '../../../packages/route-progress', extensions: ['.mjs'] },
         { name: '@greypan/web-ui', path: '../../../packages/web-ui' },
         { name: '@greypan/http', path: '../../../packages/http' },

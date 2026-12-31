@@ -169,8 +169,7 @@ body {
   [data-media-focus-surface],
   [data-audio-native-control],
   [data-code-editor-content],
-  [data-code] pre,
-  [data-preview-markdown] pre
+  [data-code] pre
 ):focus-visible {
   outline: none;
 }

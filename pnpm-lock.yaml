@@ -1163,9 +1163,6 @@ importers:
       '@greypan/js-kit':
         specifier: workspace:*
         version: link:../../../packages/js-kit
-      '@greypan/md-to-meta':
-        specifier: workspace:*
-        version: link:../../../packages/md-to-meta
       '@greypan/route-progress':
         specifier: workspace:*
         version: link:../../../packages/route-progress

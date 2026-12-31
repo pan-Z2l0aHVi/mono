@@ -35,13 +35,8 @@ import {
 import { onAccentFor, useSettingsStore } from '@/stores/settings'
 import { useDefaultOpenWith } from '@/utils/library/open-with'
 import { copyableSource, resourceIcon, unavailableResourceIcon } from '@/utils/library/presentation'
-import {
-  createPreviewSession,
-  PreviewTextFetchError,
-  type PreviewTextFailureKind,
-  type PreviewTextFetchContext,
-  type PreviewTextResponse
-} from '@/utils/library/preview-session'
+import { createPreviewSession } from '@/utils/library/preview-session'
+import type { RawDocumentViewState } from '@/utils/library/raw-document'
 
 import ResourceThumbnail from '../resource-thumbnail/index.vue'
 
@@ -326,63 +321,10 @@ const extensionsStore = activePinia ? useExtensionsStore() : null
 const settingsStore = activePinia ? useSettingsStore() : null
 const resolvedExtensionsRuntime = computed(() => props.extensionsRuntime ?? createExtensionsRuntime())
 
-function classifyReadResourceTextError(error: unknown): PreviewTextFailureKind {
-  const msg = error instanceof Error ? error.message : String(error)
-  if (msg.includes('exceeds 512KB')) return 'too-large'
-  if (msg.includes('not valid UTF-8')) return 'invalid-utf8'
-  return 'io'
-}
-
-async function fetchPreviewText(
-  url: string,
-  signal: AbortSignal,
-  context?: PreviewTextFetchContext
-): Promise<PreviewTextResponse> {
-  const tryDesktopFallback = async (originalError: unknown): Promise<PreviewTextResponse> => {
-    if (signal.aborted) {
-      throw originalError instanceof Error ? originalError : new DOMException('Aborted', 'AbortError')
-    }
-    const rt = resolvedExtensionsRuntime.value
-    if (context?.sourceType === 'file' && context.available && rt.isAvailable) {
-      try {
-        const doc = await rt.readResourceText(context.resourceId, context.sourceId)
-        return new Response(doc.content, { status: 200 })
-      } catch (fallbackError) {
-        const kind = classifyReadResourceTextError(fallbackError)
-        const msg = fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
-        throw new PreviewTextFetchError(kind, msg)
-      }
-    }
-    if (originalError instanceof PreviewTextFetchError) throw originalError
-    throw new PreviewTextFetchError(
-      'transport',
-      originalError instanceof Error ? originalError.message : String(originalError)
-    )
-  }
-
-  let response: Response
-  try {
-    response = await fetch(url, { signal })
-  } catch (error) {
-    if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
-      throw error
-    }
-    return await tryDesktopFallback(error)
-  }
-  if (response.ok) return response
-  return await tryDesktopFallback(new PreviewTextFetchError('transport', `读取失败（HTTP ${response.status}）`))
-}
-
-const session = createPreviewSession(
-  {
-    open: () => committedOpen.value,
-    resource: () => committedResource.value
-  },
-  {
-    fetchText: fetchPreviewText,
-    openExternal: target => props.openExternal(target)
-  }
-)
+const session = createPreviewSession({
+  open: () => committedOpen.value,
+  resource: () => committedResource.value
+})
 const state = session.state
 const isPreviewLoading = computed(
   () => state.value.kind !== 'closed' && state.value.kind !== 'empty' && state.value.status === 'loading'
@@ -390,6 +332,14 @@ const isPreviewLoading = computed(
 const showLoadingSpinner = useDelayedLoading(isPreviewLoading)
 
 const rawEditorRef = ref<InstanceType<typeof PreviewRawEditor> | null>(null)
+const rawEditorState = ref<RawDocumentViewState>({ status: 'loading' })
+watch(
+  [committedOpen, () => committedResource.value?.id ?? '', () => session.source.value?.id ?? ''] as const,
+  () => {
+    rawEditorState.value = { status: 'loading' }
+  },
+  { flush: 'sync' }
+)
 const extensionSlotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
 const extensionLoadFailed = ref(false)
 const extensionDirty = ref(false)
@@ -671,25 +621,9 @@ const inactivePreviewExtension = computed<InactivePreviewExtensionMatch | null>(
   if (!source || source.type !== 'file' || !source.available || !source.location) return null
   return findInactivePreviewExtension(extensionsStore.items, source.location)
 })
-const isDocumentEmpty = computed(() => {
-  const current = state.value
-  if (current.kind === 'text' && current.status === 'ready') return current.text === ''
-  if (current.kind === 'code' && current.status === 'ready') return current.code === ''
-  if (current.kind === 'markdown' && current.status === 'ready') {
-    return current.nodes.length === 0 && !current.truncated
-  }
-  return false
-})
-const rawEditorNotice = computed(() => {
-  const current = state.value
-  if (current.kind === 'text' && current.status === 'ready') return current.notice
-  if (current.kind === 'code' && current.status === 'ready') return current.notice
-  if (current.kind === 'markdown') {
-    if (current.status === 'ready') return current.notice
-    if (current.status === 'failed' && current.fallbackText !== undefined) return current.error
-  }
-  return ''
-})
+const rawEditorFailure = computed(() => (rawEditorState.value.status === 'failed' ? rawEditorState.value : null))
+const isDocumentEmpty = computed(() => rawEditorState.value.status === 'ready' && rawEditorState.value.empty)
+const rawEditorNotice = computed(() => (rawEditorState.value.status === 'ready' ? rawEditorState.value.notice : ''))
 // 源码与文档预览使用纯色页面底色：只覆盖当前 preview drawer 自身面板背景（--wui-drawer-bg），
 // 并通过内容容器重置变量，避免向嵌套 drawer / dialog 继承。
 const isDocumentOrSourceSurface = computed(() => {
@@ -759,13 +693,8 @@ const failedPreviewAction = computed(() => {
 })
 const openExtensionsLabel = computed(() => '前往扩展中心')
 const documentFailedView = computed(() => {
-  const current = state.value
-  if (
-    (current.kind !== 'text' && current.kind !== 'markdown' && current.kind !== 'code') ||
-    current.status !== 'failed'
-  ) {
-    return null
-  }
+  const current = rawEditorFailure.value
+  if (!current) return null
   if (current.failureKind === 'too-large') {
     return {
       title: '文件过大，无法预览',
@@ -1273,14 +1202,23 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
         v-else-if="state.kind === 'text' || state.kind === 'markdown' || state.kind === 'code'"
         class="flex h-full min-h-0 w-full flex-col overflow-hidden"
       >
-        <template
-          v-if="
-            session.source.value &&
-            session.source.value.type === 'file' &&
-            session.source.value.available &&
-            (state.status !== 'failed' || (state.kind === 'markdown' && state.fallbackText !== undefined))
-          "
+        <OverlayScrollbarsComponent
+          v-if="rawEditorState.status === 'failed'"
+          :options="appScrollbarsOptions"
+          :class="documentScrollbarsClass"
         >
+          <PreviewEmptyState
+            fill="document"
+            :title="documentFailedView?.title ?? '无法读取这个文件'"
+            :description="documentFailedView?.description ?? rawEditorFailure?.error ?? ''"
+            :icon="unavailableResourceIcon(committedResource.kind)"
+            :action-label="documentFailedView?.action?.label"
+            :secondary-action-label="documentFailedView?.secondaryAction?.label"
+            @action="documentFailedView?.action?.run()"
+            @secondary-action="documentFailedView?.secondaryAction?.run()"
+          />
+        </OverlayScrollbarsComponent>
+        <template v-else-if="session.source.value">
           <div
             v-if="inactivePreviewExtension"
             role="status"
@@ -1319,57 +1257,12 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               :source="session.source.value"
               :runtime="resolvedExtensionsRuntime"
               :no-wrap="state.kind === 'code'"
-              :fallback-text="
-                state.kind === 'text' && state.status === 'ready'
-                  ? state.text
-                  : state.kind === 'code' && state.status === 'ready'
-                    ? state.code
-                    : state.kind === 'markdown' && state.status === 'failed'
-                      ? state.fallbackText
-                      : undefined
-              "
+              @load-state="rawEditorState = $event"
               @dirty-change="extensionDirty = $event"
               @saved="extensionSavedSinceOpen = true"
             />
           </div>
         </template>
-        <div
-          v-else-if="state.status === 'loading'"
-          class="grid h-full min-h-0 place-items-center"
-          role="status"
-          aria-label="正在加载预览"
-        >
-          <web-ui-spinner v-if="showLoadingSpinner" :size="40" variant="box" />
-        </div>
-        <OverlayScrollbarsComponent
-          v-else-if="state.status === 'failed'"
-          :options="appScrollbarsOptions"
-          :class="documentScrollbarsClass"
-        >
-          <PreviewEmptyState
-            fill="document"
-            :title="documentFailedView?.title ?? '无法读取这个文件'"
-            :description="documentFailedView?.description ?? state.error"
-            :icon="unavailableResourceIcon(committedResource.kind)"
-            :action-label="documentFailedView?.action?.label"
-            :secondary-action-label="documentFailedView?.secondaryAction?.label"
-            @action="documentFailedView?.action?.run()"
-            @secondary-action="documentFailedView?.secondaryAction?.run()"
-          />
-        </OverlayScrollbarsComponent>
-        <OverlayScrollbarsComponent v-else :options="appScrollbarsOptions" :class="documentScrollbarsClass">
-          <div
-            v-if="state.notice"
-            role="status"
-            class="mx-4 mt-4 flex items-center gap-2 rounded-full border border-(--wui-color-border) bg-(--wui-color-state-layer-hover) px-4 py-2.5 text-xs leading-5 text-(--wui-color-text-secondary)"
-          >
-            <web-ui-icon :icon="lucideInfo" :size="15" class="shrink-0 text-(--wui-color-text-tertiary)" />
-            <span class="min-w-0 wrap-anywhere">{{ state.notice }}</span>
-          </div>
-          <pre
-            class="m-0 p-4 font-mono text-[length:var(--interweave-text-font-size,14px)] leading-[1.6] whitespace-pre-wrap wrap-break-word"
-            >{{ state.kind === 'text' ? state.text : state.kind === 'code' ? state.code : '' }}</pre>
-        </OverlayScrollbarsComponent>
       </div>
 
       <PreviewMoreMenu

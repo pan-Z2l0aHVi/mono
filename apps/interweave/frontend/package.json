@@ -22,7 +22,6 @@
     "@greypan/interweave-ext-rich-text-editor": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/js-kit": "workspace:*",
-    "@greypan/md-to-meta": "workspace:*",
     "@greypan/route-progress": "workspace:*",
     "@greypan/web-ui": "workspace:*",
     "@tanstack/vue-form": "catalog:",

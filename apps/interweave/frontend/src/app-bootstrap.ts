@@ -1,8 +1,6 @@
 // 为不经过 index.html 的 Vitest（jsdom / browser）环境兜底置空 ScrollTimeline；生产与开发主路径由 index.html <head> 中的同步经典脚本保证（见 scroll-timeline-guard.ts 双路径说明）。
 import './scroll-timeline-guard'
 import '@/assets/global.css'
-// markdown / 代码预览的主题样式：由 md-to-meta 的 mdToMetaTheme 提供虚拟模块。
-import 'virtual:mdm-theme.css'
 
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createApp } from 'vue'
