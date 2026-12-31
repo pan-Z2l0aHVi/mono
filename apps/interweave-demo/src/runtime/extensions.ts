@@ -192,12 +192,12 @@ function toExtensionState(
   persisted: Record<string, PersistedExtensionState>
 ): ExtensionState {
   const stored = persisted[manifest.id]
-  const installed = stored?.installed
+  const installed = Boolean(stored?.installed)
   return {
     manifest: cloneManifest(manifest),
     source: 'builtin',
     installed,
-    enabled: installed && stored?.enabled
+    enabled: Boolean(installed && stored?.enabled)
   }
 }
 
