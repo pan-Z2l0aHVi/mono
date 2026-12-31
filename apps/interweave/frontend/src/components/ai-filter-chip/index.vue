@@ -47,11 +47,7 @@ function handleClose() {
     <span class="ai-filter-chip-surface" aria-hidden="true" />
     <span class="relative z-[2] flex min-w-0 flex-1 items-center gap-[7px] pr-1 pl-1">
       <span class="ai-filter-chip-badge" data-ai-filter-badge>
-        <span
-          class="ai-filter-chip-core relative z-[1]"
-          data-ai-filter-icon
-          v-html="aiSparkleIcon"
-        ></span>
+        <span class="ai-filter-chip-core relative z-[1]" data-ai-filter-icon v-html="aiSparkleIcon"></span>
         <span class="relative z-[1] whitespace-nowrap">AI 筛选</span>
       </span>
       <template v-if="hasCondition">
@@ -60,7 +56,7 @@ function handleClose() {
           {{ condition }}
         </span>
       </template>
-      <span v-if="count !== undefined" class="ai-filter-chip-count shrink-0" data-ai-filter-count>
+      <span v-if="count !== undefined" class="ai-filter-chip-count shrink-0 font-mono" data-ai-filter-count>
         {{ count }}
       </span>
       <web-ui-button
