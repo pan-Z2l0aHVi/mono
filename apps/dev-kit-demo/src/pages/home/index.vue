@@ -6,6 +6,10 @@ import { useRouter } from 'vue-router'
 
 import Codeblock from '@/components/example-doc/components/meta/components/codeblock/index.vue'
 
+import browserKitIllustration from './-components/illustrations/browser-kit.svg?raw'
+import depsReloadIllustration from './-components/illustrations/deps-reload.svg?raw'
+import jsKitIllustration from './-components/illustrations/js-kit.svg?raw'
+import unpluginWebComponentsIllustration from './-components/illustrations/unplugin-web-components.svg?raw'
 import QuickLinkCard from './-components/quick-link-card/index.vue'
 
 definePage({
@@ -171,109 +175,11 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
             <div
               class="flex min-h-34 items-center justify-center rounded-2xl border border-(--wui-color-border)/50 bg-(--wui-color-page)/70 p-4 shadow-xs"
             >
-              <svg viewBox="0 0 280 100" fill="none" class="h-24 w-full max-w-[260px]" aria-hidden="true">
-                <circle cx="210" cy="50" r="36" fill="var(--wui-color-accent)" fill-opacity="0.08" />
-                <circle cx="210" cy="50" r="24" fill="var(--wui-color-accent)" fill-opacity="0.12" />
-
-                <path
-                  d="M 88 26 C 128 26, 138 50, 174 50"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.45"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 88 74 C 128 74, 138 50, 174 50"
-                  stroke="var(--wui-color-border)"
-                  stroke-width="2"
-                  stroke-dasharray="4 4"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 96 50 L 174 50"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.7"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-
-                <rect
-                  x="22"
-                  y="14"
-                  width="66"
-                  height="24"
-                  rx="10"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-border)"
-                />
-                <circle cx="34" cy="26" r="4" fill="var(--wui-color-accent)" />
-                <rect
-                  x="44"
-                  y="24"
-                  width="32"
-                  height="4"
-                  rx="2"
-                  fill="var(--wui-color-text-tertiary)"
-                  fill-opacity="0.45"
-                />
-
-                <rect
-                  x="30"
-                  y="38"
-                  width="66"
-                  height="24"
-                  rx="10"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.5"
-                />
-                <circle cx="42" cy="50" r="4" fill="var(--wui-color-success)" />
-                <rect x="52" y="48" width="32" height="4" rx="2" fill="var(--wui-color-text)" fill-opacity="0.65" />
-
-                <rect
-                  x="22"
-                  y="62"
-                  width="66"
-                  height="24"
-                  rx="10"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-border)"
-                />
-                <circle cx="34" cy="74" r="4" fill="var(--wui-color-text-tertiary)" fill-opacity="0.6" />
-                <rect
-                  x="44"
-                  y="72"
-                  width="32"
-                  height="4"
-                  rx="2"
-                  fill="var(--wui-color-text-tertiary)"
-                  fill-opacity="0.45"
-                />
-
-                <rect
-                  x="182"
-                  y="22"
-                  width="56"
-                  height="56"
-                  rx="18"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.65"
-                  stroke-width="1.5"
-                />
-                <rect x="196" y="36" width="12" height="12" rx="4" fill="var(--wui-color-accent)" />
-                <rect x="212" y="36" width="12" height="12" rx="4" fill="var(--wui-color-accent)" fill-opacity="0.35" />
-                <rect x="196" y="52" width="12" height="12" rx="4" fill="var(--wui-color-accent)" fill-opacity="0.35" />
-                <rect
-                  x="212"
-                  y="52"
-                  width="12"
-                  height="12"
-                  rx="4"
-                  fill="var(--wui-color-success)"
-                  fill-opacity="0.85"
-                />
-              </svg>
+              <div
+                class="h-24 w-full max-w-[260px] [&_svg]:size-full"
+                v-html="jsKitIllustration"
+                aria-hidden="true"
+              ></div>
             </div>
 
             <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
@@ -324,81 +230,11 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
             <div
               class="flex min-h-34 items-center justify-center rounded-2xl border border-(--wui-color-border)/50 bg-(--wui-color-page)/70 p-4 shadow-xs"
             >
-              <svg viewBox="0 0 280 100" fill="none" class="h-24 w-full max-w-[260px]" aria-hidden="true">
-                <rect
-                  x="32"
-                  y="10"
-                  width="216"
-                  height="82"
-                  rx="16"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-border)"
-                />
-                <line x1="32" y1="30" x2="248" y2="30" stroke="var(--wui-color-border)" stroke-opacity="0.6" />
-                <circle cx="46" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
-                <circle cx="56" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
-                <circle cx="66" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
-                <rect x="88" y="16" width="104" height="8" rx="4" fill="var(--wui-color-surface-secondary)" />
-
-                <rect
-                  x="46"
-                  y="40"
-                  width="88"
-                  height="40"
-                  rx="10"
-                  fill="var(--wui-color-page)"
-                  stroke="var(--wui-color-border)"
-                  stroke-opacity="0.7"
-                />
-                <rect x="56" y="50" width="38" height="5" rx="2.5" fill="var(--wui-color-accent)" fill-opacity="0.85" />
-                <rect
-                  x="56"
-                  y="61"
-                  width="60"
-                  height="4"
-                  rx="2"
-                  fill="var(--wui-color-text-tertiary)"
-                  fill-opacity="0.4"
-                />
-                <rect
-                  x="56"
-                  y="69"
-                  width="44"
-                  height="4"
-                  rx="2"
-                  fill="var(--wui-color-text-tertiary)"
-                  fill-opacity="0.25"
-                />
-
-                <rect
-                  x="146"
-                  y="40"
-                  width="88"
-                  height="40"
-                  rx="10"
-                  fill="var(--wui-color-accent)"
-                  fill-opacity="0.08"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.35"
-                />
-                <circle
-                  cx="190"
-                  cy="60"
-                  r="14"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.25"
-                  stroke-width="1.5"
-                />
-                <circle
-                  cx="190"
-                  cy="60"
-                  r="8"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.55"
-                  stroke-width="1.5"
-                />
-                <circle cx="190" cy="60" r="3.5" fill="var(--wui-color-accent)" />
-              </svg>
+              <div
+                class="h-24 w-full max-w-[260px] [&_svg]:size-full"
+                v-html="browserKitIllustration"
+                aria-hidden="true"
+              ></div>
             </div>
 
             <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
@@ -458,65 +294,11 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
             <div
               class="flex min-h-24 items-center justify-center rounded-2xl border border-(--wui-color-border)/50 bg-(--wui-color-page)/70 p-3.5 shadow-xs"
             >
-              <svg viewBox="0 0 220 72" fill="none" class="h-18 w-full max-w-[210px]" aria-hidden="true">
-                <rect
-                  x="18"
-                  y="14"
-                  width="44"
-                  height="44"
-                  rx="12"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-border)"
-                />
-                <path
-                  d="M 40 24 L 51 30.5 V 41.5 L 40 48 L 29 41.5 V 30.5 Z"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="1.6"
-                  fill="var(--wui-color-accent)"
-                  fill-opacity="0.12"
-                  stroke-linejoin="round"
-                />
-
-                <path
-                  d="M 72 36 H 134"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.6"
-                  stroke-width="2"
-                  stroke-dasharray="4 4"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 128 31 L 135 36 L 128 41"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-
-                <rect
-                  x="146"
-                  y="14"
-                  width="56"
-                  height="44"
-                  rx="12"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.5"
-                />
-                <path
-                  d="M 182 32 A 10 10 0 1 0 183 41"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 178 32 H 184 V 26"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <div
+                class="h-18 w-full max-w-[210px] [&_svg]:size-full"
+                v-html="depsReloadIllustration"
+                aria-hidden="true"
+              ></div>
             </div>
 
             <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">
@@ -567,79 +349,11 @@ const logoSrc = `${import.meta.env.BASE_URL}kit-transparent.png`
             <div
               class="flex min-h-24 items-center justify-center rounded-2xl border border-(--wui-color-border)/50 bg-(--wui-color-page)/70 p-3.5 shadow-xs"
             >
-              <svg viewBox="0 0 220 72" fill="none" class="h-18 w-full max-w-[210px]" aria-hidden="true">
-                <rect
-                  x="18"
-                  y="14"
-                  width="48"
-                  height="44"
-                  rx="12"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-border)"
-                />
-                <path
-                  d="M 35 30 L 28 36 L 35 42"
-                  stroke="var(--wui-color-text-secondary)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d="M 49 30 L 56 36 L 49 42"
-                  stroke="var(--wui-color-text-secondary)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-                <line
-                  x1="44"
-                  y1="28"
-                  x2="40"
-                  y2="44"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-
-                <path
-                  d="M 76 36 H 116"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.6"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 110 31 L 117 36 L 110 41"
-                  stroke="var(--wui-color-accent)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-
-                <rect
-                  x="128"
-                  y="12"
-                  width="74"
-                  height="48"
-                  rx="12"
-                  fill="var(--wui-color-surface)"
-                  stroke="var(--wui-color-accent)"
-                  stroke-opacity="0.45"
-                />
-                <rect x="138" y="21" width="32" height="10" rx="5" fill="var(--wui-color-accent)" fill-opacity="0.85" />
-                <rect x="174" y="21" width="18" height="10" rx="5" fill="var(--wui-color-surface-secondary)" />
-                <rect x="138" y="36" width="54" height="14" rx="6" fill="var(--wui-color-accent)" fill-opacity="0.14" />
-                <circle cx="148" cy="43" r="3" fill="var(--wui-color-accent)" />
-                <rect
-                  x="155"
-                  y="41"
-                  width="28"
-                  height="4"
-                  rx="2"
-                  fill="var(--wui-color-text-secondary)"
-                  fill-opacity="0.55"
-                />
-              </svg>
+              <div
+                class="h-18 w-full max-w-[210px] [&_svg]:size-full"
+                v-html="unpluginWebComponentsIllustration"
+                aria-hidden="true"
+              ></div>
             </div>
 
             <div class="flex flex-1 flex-col gap-4 border-t border-(--wui-color-border)/45 pt-4">

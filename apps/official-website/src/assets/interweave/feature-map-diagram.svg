@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 210" fill="none" aria-hidden="true">
+  <ellipse cx="230" cy="105" rx="188" ry="76" stroke="var(--site-border-strong)" stroke-width="1" />
+  <ellipse cx="230" cy="105" rx="124" ry="48" stroke="var(--site-border-strong)" stroke-width="1" />
+  <ellipse cx="230" cy="105" rx="64" ry="26" stroke="var(--site-border-strong)" stroke-width="1" />
+
+  <line
+    x1="126"
+    y1="68"
+    x2="210"
+    y2="96"
+    stroke="var(--site-accent)"
+    stroke-opacity="0.45"
+    stroke-width="1.5"
+  />
+  <line
+    x1="210"
+    y1="96"
+    x2="318"
+    y2="74"
+    stroke="var(--site-accent)"
+    stroke-opacity="0.45"
+    stroke-width="1.5"
+  />
+  <line
+    x1="210"
+    y1="96"
+    x2="278"
+    y2="148"
+    stroke="var(--site-accent)"
+    stroke-opacity="0.4"
+    stroke-width="1.5"
+  />
+  <line
+    x1="126"
+    y1="68"
+    x2="152"
+    y2="144"
+    stroke="var(--site-accent)"
+    stroke-opacity="0.35"
+    stroke-width="1.5"
+  />
+
+  <circle cx="210" cy="96" r="10" fill="var(--site-accent)" />
+  <circle cx="210" cy="96" r="20" fill="var(--site-accent)" fill-opacity="0.16" />
+  <circle cx="126" cy="68" r="7" fill="#ff9f0a" />
+  <circle cx="318" cy="74" r="8" fill="#5e5ce6" />
+  <circle cx="278" cy="148" r="6.5" fill="#30d158" />
+  <circle cx="152" cy="144" r="6" fill="#ff375f" />
+  <circle cx="378" cy="130" r="5" fill="var(--site-ink-muted)" fill-opacity="0.7" />
+</svg>

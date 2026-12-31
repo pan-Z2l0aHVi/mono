@@ -2,6 +2,8 @@
 import { heroiconsXMark16Solid } from '@greypan/icons/heroicons'
 import { computed } from 'vue'
 
+import aiSparkleIcon from '@/assets/icons/ai-sparkle.svg?raw'
+
 const props = withDefaults(
   defineProps<{
     condition?: string
@@ -45,14 +47,11 @@ function handleClose() {
     <span class="ai-filter-chip-surface" aria-hidden="true" />
     <span class="relative z-[2] flex min-w-0 flex-1 items-center gap-[7px] pr-1 pl-1">
       <span class="ai-filter-chip-badge" data-ai-filter-badge>
-        <span class="ai-filter-chip-core relative z-[1]">
-          <svg data-ai-filter-icon viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M12 1.75c.62 5.42 4.83 9.63 10.25 10.25-5.42.62-9.63 4.83-10.25 10.25-.62-5.42-4.83-9.63-10.25-10.25C7.17 11.38 11.38 7.17 12 1.75Z"
-            />
-          </svg>
-        </span>
+        <span
+          class="ai-filter-chip-core relative z-[1]"
+          data-ai-filter-icon
+          v-html="aiSparkleIcon"
+        ></span>
         <span class="relative z-[1] whitespace-nowrap">AI 筛选</span>
       </span>
       <template v-if="hasCondition">

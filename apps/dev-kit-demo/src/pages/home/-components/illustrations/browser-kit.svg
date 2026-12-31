@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 100" fill="none" aria-hidden="true">
+                <rect
+                  x="32"
+                  y="10"
+                  width="216"
+                  height="82"
+                  rx="16"
+                  fill="var(--wui-color-surface)"
+                  stroke="var(--wui-color-border)"
+                />
+                <line x1="32" y1="30" x2="248" y2="30" stroke="var(--wui-color-border)" stroke-opacity="0.6" />
+                <circle cx="46" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
+                <circle cx="56" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
+                <circle cx="66" cy="20" r="3" fill="var(--wui-color-text-tertiary)" fill-opacity="0.45" />
+                <rect x="88" y="16" width="104" height="8" rx="4" fill="var(--wui-color-surface-secondary)" />
+
+                <rect
+                  x="46"
+                  y="40"
+                  width="88"
+                  height="40"
+                  rx="10"
+                  fill="var(--wui-color-page)"
+                  stroke="var(--wui-color-border)"
+                  stroke-opacity="0.7"
+                />
+                <rect x="56" y="50" width="38" height="5" rx="2.5" fill="var(--wui-color-accent)" fill-opacity="0.85" />
+                <rect
+                  x="56"
+                  y="61"
+                  width="60"
+                  height="4"
+                  rx="2"
+                  fill="var(--wui-color-text-tertiary)"
+                  fill-opacity="0.4"
+                />
+                <rect
+                  x="56"
+                  y="69"
+                  width="44"
+                  height="4"
+                  rx="2"
+                  fill="var(--wui-color-text-tertiary)"
+                  fill-opacity="0.25"
+                />
+
+                <rect
+                  x="146"
+                  y="40"
+                  width="88"
+                  height="40"
+                  rx="10"
+                  fill="var(--wui-color-accent)"
+                  fill-opacity="0.08"
+                  stroke="var(--wui-color-accent)"
+                  stroke-opacity="0.35"
+                />
+                <circle
+                  cx="190"
+                  cy="60"
+                  r="14"
+                  stroke="var(--wui-color-accent)"
+                  stroke-opacity="0.25"
+                  stroke-width="1.5"
+                />
+                <circle
+                  cx="190"
+                  cy="60"
+                  r="8"
+                  stroke="var(--wui-color-accent)"
+                  stroke-opacity="0.55"
+                  stroke-width="1.5"
+                />
+                <circle cx="190" cy="60" r="3.5" fill="var(--wui-color-accent)" />
+</svg>
