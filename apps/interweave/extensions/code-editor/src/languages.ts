@@ -35,7 +35,7 @@ export type CodeLanguageId =
 
 /**
  * 与宿主 `apps/interweave/frontend/src/utils/library/preview.ts` 中
- * `CODE_LANGUAGE_BY_EXTENSION` 一一对应的归一化小写后缀映射（43 个）。
+ * `CODE_EXTENSIONS` 一一对应的归一化小写后缀映射（43 个）。
  */
 export const EXTENSION_TO_LANGUAGE: Readonly<Record<string, CodeLanguageId>> = Object.freeze({
   '.bash': 'bash',

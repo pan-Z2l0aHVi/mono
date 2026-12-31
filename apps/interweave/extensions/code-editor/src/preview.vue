@@ -154,6 +154,7 @@ function createBaseExtensions(languageExt: Extension): Extension[] {
     dropCursor(),
     indentOnInput(),
     bracketMatching(),
+    EditorView.lineWrapping,
     languageCompartment.of(languageExt),
     themeCompartment.of(buildThemeExtension()),
     readOnlyCompartment.of(buildReadOnlyExtension(isEditorReadOnly())),
@@ -234,7 +235,7 @@ function ensureEditorView(docText: string, languageExt: Extension = []) {
       {
         ...appScrollbarsOptions,
         overflow: {
-          x: 'scroll',
+          x: 'hidden',
           y: 'scroll'
         }
       }

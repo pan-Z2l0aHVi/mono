@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () => {
-  it('mounts CM6 with root=document after ShadowRoot upgrade, highlights syntax, scrolls cleanly, and switches resources without stale writes', async () => {
+  it('mounts CM6 with root=document after ShadowRoot upgrade, highlights syntax, wraps long lines without horizontal scrolling, and switches resources without stale writes', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)
 
@@ -117,8 +117,19 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     const scroller = container.querySelector<HTMLElement>('.cm-scroller')
     if (!scroller) throw new Error('Expected .cm-scroller to be mounted')
     expect(getComputedStyle(scroller).display).toBe('flex')
-    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth)
+    expect(getComputedStyle(scroller).overflowX).toBe('hidden')
+    expect(getComputedStyle(scroller).overflowY).toBe('scroll')
+    expect(cmContent.classList.contains('cm-lineWrapping')).toBe(true)
+    expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth)
+    scroller.scrollLeft = 200
+    expect(scroller.scrollLeft).toBe(0)
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
+
+    const lines = [...container.querySelectorAll<HTMLElement>('.cm-line')]
+    const longLine = lines.find(line => line.textContent?.includes('longLine5'))
+    const shortLine = lines.find(line => line.textContent?.includes('value1:'))
+    if (!longLine || !shortLine) throw new Error('Expected both long and short code lines to be rendered')
+    expect(longLine.getBoundingClientRect().height).toBeGreaterThan(shortLine.getBoundingClientRect().height * 1.5)
 
     await vi.waitFor(() => {
       const spans = [...container!.querySelectorAll('.cm-content .cm-line span')]

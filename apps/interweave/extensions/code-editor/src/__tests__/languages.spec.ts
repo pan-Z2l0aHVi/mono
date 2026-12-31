@@ -21,9 +21,9 @@ import {
 function readHostCodeExtensions(): string[] {
   const previewPath = path.resolve(import.meta.dirname, '../../../../frontend/src/utils/library/preview.ts')
   const source = readFileSync(previewPath, 'utf8')
-  const blockMatch = source.match(/const CODE_LANGUAGE_BY_EXTENSION:[^=]*=\s*\{([\s\S]*?)\n\}/)
+  const blockMatch = source.match(/const CODE_EXTENSIONS:[^=]*=\s*\{([\s\S]*?)\n\}/)
   if (!blockMatch) {
-    throw new Error('Could not locate CODE_LANGUAGE_BY_EXTENSION in host preview.ts')
+    throw new Error('Could not locate CODE_EXTENSIONS in host preview.ts')
   }
   const keys = [...blockMatch[1]!.matchAll(/^\s*([A-Z0-9_]+)\s*:/gm)].map(match => `.${match[1]!.toLowerCase()}`)
   return keys.sort()
@@ -39,7 +39,7 @@ function collectHighlights(lang: Language, source: string): Array<{ text: string
 }
 
 describe('code-editor language coverage & manifest parity', () => {
-  it('covers 100% of host CODE_LANGUAGE_BY_EXTENSION keys in manifest arg1 and language map', () => {
+  it('covers 100% of host CODE_EXTENSIONS keys in manifest arg1 and language map', () => {
     const hostExtensions = readHostCodeExtensions()
     expect(hostExtensions.length).toBeGreaterThanOrEqual(40)
 

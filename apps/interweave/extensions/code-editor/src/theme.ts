@@ -103,7 +103,10 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
       },
       '.cm-scroller': {
         height: '100%',
-        overflow: 'auto',
+        // 让 OverlayScrollbars 的 overflow 选项真正生效：其 viewport 规则特异性低于
+        // EditorView.theme 生成的选择器，直接写 overflow: auto 会覆盖 overflow.x/y 配置。
+        overflowX: 'var(--os-viewport-overflow-x, auto)',
+        overflowY: 'var(--os-viewport-overflow-y, auto)',
         fontFamily:
           'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
         lineHeight: '1.7',
