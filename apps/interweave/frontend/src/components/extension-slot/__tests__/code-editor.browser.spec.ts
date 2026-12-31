@@ -117,13 +117,15 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     const scroller = container.querySelector<HTMLElement>('.cm-scroller')
     if (!scroller) throw new Error('Expected .cm-scroller to be mounted')
     expect(getComputedStyle(scroller).display).toBe('flex')
-    expect(getComputedStyle(scroller).overflowX).toBe('hidden')
-    expect(getComputedStyle(scroller).overflowY).toBe('scroll')
+    await vi.waitFor(() => {
+      expect(getComputedStyle(scroller).overflowX).toBe('hidden')
+      expect(getComputedStyle(scroller).overflowY).toBe('scroll')
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
+    })
     expect(cmContent.classList.contains('cm-lineWrapping')).toBe(true)
     expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth)
     scroller.scrollLeft = 200
     expect(scroller.scrollLeft).toBe(0)
-    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
 
     const lines = [...container.querySelectorAll<HTMLElement>('.cm-line')]
     const longLine = lines.find(line => line.textContent?.includes('longLine5'))
