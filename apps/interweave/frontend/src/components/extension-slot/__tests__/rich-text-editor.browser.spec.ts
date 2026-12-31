@@ -121,7 +121,7 @@ async function mountEditor(content: string, appearance: 'light' | 'dark' = 'ligh
 }
 
 describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', () => {
-  it('protects lossy Markdown and renders the syntax count in monospace tabular numerals', async () => {
+  it('protects lossy Markdown and shows the syntax count in the protected status pill', async () => {
     const lossyMd = '---\ntitle: Test\n---\n\n正文含 ![img](./a.png) 内嵌图片'
     const { app } = await mountEditor(lossyMd)
     try {
@@ -129,13 +129,9 @@ describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', 
         expect(container!.querySelector('[data-testid="status-protected"]')).not.toBeNull()
       })
       const pill = container!.querySelector<HTMLElement>('[data-testid="status-protected"]')!
-      const count = pill.querySelector<HTMLElement>('.iw-rte-numeric')
-      expect(count).not.toBeNull()
-      expect(count?.textContent?.trim()).toBe('2')
       expect(pill.textContent?.replace(/\s+/g, ' ')).toContain('检测到 2 类扩展 Markdown 语法')
-      const cs = getComputedStyle(count!)
-      expect(cs.fontFamily).toMatch(/ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas/i)
-      expect(cs.fontVariantNumeric).toContain('tabular-nums')
+      const rteContainer = deepQueryAll<HTMLElement>(container!, '.iw-rte-container')[0]
+      expect(getComputedStyle(rteContainer!).fontFamily).toContain('Interweave Digits')
     } finally {
       app.unmount()
     }
@@ -276,6 +272,10 @@ describe('builtin.rich-text-editor interactions (browser)', () => {
   it('opens block conversion menu as a web-ui-dropdown and converts a block', async () => {
     const { app, surface } = await mountEditor(SAMPLE_MD)
     try {
+      const rteContainer = deepQueryAll<HTMLElement>(container!, '.iw-rte-container')[0]
+      expect(rteContainer).toBeTruthy()
+      expect(getComputedStyle(rteContainer!).fontFamily).toContain('Interweave Digits')
+
       const heading = surface.querySelector('h1')!
       const rect = heading.getBoundingClientRect()
       heading.dispatchEvent(

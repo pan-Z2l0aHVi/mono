@@ -5,7 +5,6 @@ import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { computed, ref, watch } from 'vue'
 
 import CopyIconButton from '@/components/copy-icon-button/index.vue'
-import { MONO_DIGITS_CLASS } from '@/components/mono-digits'
 import { useCopiedState } from '@/composables/use-copied-state'
 import { useLingering } from '@/composables/use-lingering'
 import { currentLocale } from '@/i18n'
@@ -173,7 +172,7 @@ const quickButtonClass =
               {{ localized.name }}
             </h2>
             <p class="m-0 flex flex-wrap items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">
-              <span :class="MONO_DIGITS_CLASS">v{{ renderedExtension.manifest.version }}</span>
+              <span>v{{ renderedExtension.manifest.version }}</span>
               <span aria-hidden="true">·</span>
               <span>{{ sourceLabel }}</span>
               <span aria-hidden="true">·</span>
@@ -196,15 +195,12 @@ const quickButtonClass =
                 value-placement="left"
                 :value="installProgress.percent"
                 :max="100"
-                :class="[
-                  '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
-                  MONO_DIGITS_CLASS
-                ]"
+                class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)"
               >
                 {{ installProgressText }}
               </web-ui-progress-circle>
               <template v-else>
-                <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
+                <span class="text-xs font-medium text-(--wui-color-text-secondary)">
                   {{ installProgressText }}
                 </span>
                 <web-ui-spinner :size="14" />
@@ -250,15 +246,12 @@ const quickButtonClass =
                 value-placement="left"
                 :value="installProgress.percent"
                 :max="100"
-                :class="[
-                  '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
-                  MONO_DIGITS_CLASS
-                ]"
+                class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)"
               >
                 {{ installProgressText }}
               </web-ui-progress-circle>
               <template v-else>
-                <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
+                <span class="text-xs font-medium text-(--wui-color-text-secondary)">
                   {{ installProgressText }}
                 </span>
                 <web-ui-spinner :size="14" />
@@ -298,10 +291,7 @@ const quickButtonClass =
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-medium text-(--wui-color-text)">{{ cap.label }}</span>
-                <span
-                  v-if="cap.formats.length > 0"
-                  :class="['text-xs text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]"
-                >
+                <span v-if="cap.formats.length > 0" class="text-xs text-(--wui-color-text-secondary)">
                   {{ cap.formats.length }} 种格式
                 </span>
               </div>
@@ -353,7 +343,7 @@ const quickButtonClass =
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">版本</span>
-            <small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">
+            <small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">
               v{{ renderedExtension.manifest.version }}
             </small>
           </div>
@@ -363,7 +353,7 @@ const quickButtonClass =
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">大小</span>
-            <small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">
+            <small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">
               {{ sizeText }}
             </small>
           </div>

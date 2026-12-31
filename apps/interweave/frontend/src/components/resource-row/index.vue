@@ -2,7 +2,6 @@
 import type { WebUiCheckbox, WebUiEditableText, WebUiEvent } from '@greypan/web-ui'
 import { computed } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import type { ResourceDownloadProgress } from '@/composables/download-progress'
 import { isPrimaryModifier } from '@/services/runtime'
 import type { ResourceView } from '@/stores/library'
@@ -263,19 +262,19 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
             }}</span>
           </span>
           <span v-if="size" data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
-            <MonoDigits :text="size" whole />
+            <span>{{ size }}</span>
           </span>
           <span data-resource-meta-item class="resource-meta-item inline-flex min-w-0 items-center">
-            <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()"
-              ><MonoDigits :text="formatDate(resource.createdAt)"
-            /></time>
+            <time :datetime="new Date(timestampMilliseconds(resource.createdAt)).toISOString()">{{
+              formatDate(resource.createdAt)
+            }}</time>
           </span>
           <span
             v-if="resource.sources.length > 1"
             data-resource-meta-item
             class="resource-meta-item inline-flex min-w-0 items-center"
           >
-            <span><MonoDigits :text="resource.sources.length" whole />{{ sourcesCountSuffix }}</span>
+            <span>{{ resource.sources.length }}{{ sourcesCountSuffix }}</span>
           </span>
         </div>
       </div>
@@ -301,11 +300,9 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       :aria-valuetext="`${downloadProgress.percent}%`"
       class="shrink-0 [--wui-progress-circle-size:24px] [--wui-progress-circle-gap:6px] [--wui-progress-circle-font-size:12px] [--wui-progress-circle-fill-color:var(--wui-color-accent)]"
     >
-      <MonoDigits
-        :text="downloadProgressLabel"
-        whole
-        class="min-w-[4ch] text-right text-xs font-medium text-(--wui-color-accent)"
-      />
+      <span class="min-w-[4ch] text-right text-xs font-medium text-(--wui-color-accent)">{{
+        downloadProgressLabel
+      }}</span>
     </web-ui-progress-circle>
     <span
       v-else-if="downloadProgress"
@@ -315,7 +312,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-(--wui-color-accent)"
     >
       <web-ui-spinner :size="20" color="var(--wui-color-accent)" />
-      <MonoDigits :text="downloadProgressLabel" whole aria-hidden="true" class="text-right text-xs leading-none" />
+      <span aria-hidden="true" class="text-right text-xs leading-none">{{ downloadProgressLabel }}</span>
     </span>
   </div>
 </template>

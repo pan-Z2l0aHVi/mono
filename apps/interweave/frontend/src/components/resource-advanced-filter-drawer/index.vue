@@ -12,7 +12,6 @@ import type {
 } from '@greypan/web-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import { webUiClearLabel } from '@/i18n'
 import type { IngestionOrigin, IngestionOriginSelection, TagColor, TagMatchMode } from '@/stores/library'
 import { tagIconClass } from '@/utils/library/presentation'
@@ -266,7 +265,7 @@ function handleTagClick(tag: string) {
                   v-if="hasTagFilter"
                   class="min-w-0 truncate text-xs font-normal text-(--wui-color-text-secondary)"
                 >
-                  <MonoDigits :text="tagStatusSummary" />
+                  {{ tagStatusSummary }}
                 </span>
               </span>
               <web-ui-icon

@@ -14,7 +14,6 @@ import {
 import type { WebUiDrawer, WebUiDropdown, WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useCopiedState } from '@/composables/use-copied-state'
 import { useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import { useLingering } from '@/composables/use-lingering'
@@ -468,7 +467,7 @@ const quickButtonClass =
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">大小</span
-            ><small :class="['text-right text-(--wui-color-text-secondary) [font-size:inherit]', MONO_DIGITS_CLASS]">{{
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
               formatSize(renderedResource.sizeBytes)
             }}</small>
           </div>
@@ -477,18 +476,18 @@ const quickButtonClass =
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">创建于</span
-            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
-              ><MonoDigits :text="formatDate(renderedResource.createdAt)"
-            /></small>
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
+              formatDate(renderedResource.createdAt)
+            }}</small>
           </div>
           <div
             data-detail-row
             class="relative box-border flex min-h-10 items-center gap-2.5 px-4 py-2 text-xs not-first:before:content-[''] not-first:before:absolute not-first:before:top-0 not-first:before:inset-x-4 not-first:before:h-px not-first:before:bg-(--interweave-divider)"
           >
             <span class="flex-1 text-sm text-(--wui-color-text)">最后修改于</span
-            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]"
-              ><MonoDigits :text="formatDate(renderedResource.updatedAt)"
-            /></small>
+            ><small class="text-right text-(--wui-color-text-secondary) [font-size:inherit]">{{
+              formatDate(renderedResource.updatedAt)
+            }}</small>
           </div>
         </div>
         <div class="mx-3.5 mt-4 mb-1.5 flex items-center justify-between gap-2">

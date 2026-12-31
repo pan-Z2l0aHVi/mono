@@ -6,7 +6,6 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, toRef, watch } from 'vue'
 import { z } from 'zod'
 
-import { MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/use-lingering'
 import type { SyncPrescanResultDTO } from '@/services/library'
 import { metadataLabelClass } from '@/utils/library/presentation'
@@ -63,10 +62,6 @@ const estimatedImportCount = computed(() => {
   return Math.max(0, renderedPendingPrescan.value.total_files - subtracted)
 })
 
-function subdirFileCountLabel(count: number): string {
-  return `${count} 个文件`
-}
-
 function togglePreAddSubdir(relPath: string, event: Event) {
   const checked = (event.currentTarget as WebUiCheckbox).checked
   const next = new Set(excludedSubdirPaths.value)
@@ -100,12 +95,12 @@ function confirmAddFolder() {
     <div v-if="renderedPendingPrescan" class="flex flex-col gap-3.5">
       <p v-if="renderedPendingPrescan.subdirs.length > 0" class="m-0 text-sm text-(--wui-color-text-secondary)">
         该目录包含较多文件，预计将同步
-        <strong class="font-semibold font-mono text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
+        <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
         个文件。你可以在开始前先排除不需要的子目录。
       </p>
       <p v-else class="m-0 text-sm text-(--wui-color-text-secondary)">
         该目录包含较多文件，预计将同步
-        <strong class="font-semibold font-mono text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
+        <strong class="font-semibold text-(--wui-color-text) tabular-nums">{{ estimatedImportCount }}</strong>
         个文件，确认后将开始同步。
       </p>
 
@@ -128,7 +123,7 @@ function confirmAddFolder() {
               >
                 <span class="block min-w-0 truncate" :title="sub.name">{{ sub.name }}</span>
               </web-ui-checkbox>
-              <span :class="metadataLabelClass"><MonoDigits :text="subdirFileCountLabel(sub.file_count)" /></span>
+              <span :class="[metadataLabelClass, 'shrink-0 tabular-nums']">{{ sub.file_count }} 个文件</span>
             </label>
           </div>
         </OverlayScrollbarsComponent>

@@ -7,7 +7,6 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { computed, watch } from 'vue'
 
 import CopyIconButton from '@/components/copy-icon-button/index.vue'
-import { MonoDigits } from '@/components/mono-digits'
 import { useCopiedState } from '@/composables/use-copied-state'
 import { useLingering } from '@/composables/use-lingering'
 import type { LibraryDuplicatePrompt } from '@/utils/library/add-queue'
@@ -69,7 +68,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   >
     <span slot="header" class="flex items-center gap-2">
       <web-ui-icon :icon="lucideTriangleAlert" class="text-(--interweave-warning-text)" />
-      <MonoDigits v-if="isBatch" :text="`资源库中已有 ${activePrompts.length} 个重复项`" />
+      <template v-if="isBatch">资源库中已有 {{ activePrompts.length }} 个重复项</template>
       <template v-else>{{ duplicateHeaderTitle }}</template>
     </span>
 

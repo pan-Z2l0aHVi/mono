@@ -6,7 +6,6 @@ import { computed, ref, watch } from 'vue'
 import { z } from 'zod'
 
 import HelpTooltip from '@/components/help-tooltip/index.vue'
-import { MonoDigits } from '@/components/mono-digits'
 import { webUiClearLabel } from '@/i18n'
 import type { AddRSSFeedInputDTO, LibraryRuntime, RSSFeedPreviewDTO } from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
@@ -67,11 +66,6 @@ const pollIntervalSec = form.useSelector(state => state.values.pollIntervalSec)
 const previewing = ref(false)
 const preview = ref<RSSFeedPreviewDTO | null>(null)
 const previewError = ref('')
-
-const previewSummaryText = computed(() => {
-  const current = preview.value
-  return current ? `当前包含 ${current.item_count} 条内容` : ''
-})
 
 watch(
   () => props.open,
@@ -206,7 +200,7 @@ function handleSubmit() {
         class="rounded-[14px] bg-(--wui-color-surface-secondary) px-3.5 py-2.5 text-xs text-(--wui-color-text-secondary)"
       >
         <div class="truncate font-medium text-(--wui-color-text)">{{ preview.title || preview.feed_url }}</div>
-        <div class="mt-0.5"><MonoDigits :text="previewSummaryText" /></div>
+        <div class="mt-0.5">当前包含 {{ preview.item_count }} 条内容</div>
       </div>
 
       <div class="flex flex-col gap-1.5">

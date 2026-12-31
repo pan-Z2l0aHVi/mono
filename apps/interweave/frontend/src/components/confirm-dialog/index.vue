@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { WebUiDialog, WebUiEvent } from '@greypan/web-ui'
 
-import { MonoDigits } from '@/components/mono-digits'
-
 const props = defineProps<{
   open: boolean
   title: string
@@ -48,14 +46,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
   >
     <div slot="header" class="min-w-0 wrap-anywhere">{{ busy && busyTitle ? busyTitle : title }}</div>
     <p class="m-0 min-w-0 wrap-anywhere text-sm leading-6 text-(--wui-color-text-secondary)">
-      <MonoDigits :text="message" />
+      {{ message }}
     </p>
     <div slot="footer" class="flex gap-3">
       <web-ui-button full variant="secondary" :disabled="busy && !busyCancelLabel" @click="emit('cancel')">
         {{ busy && busyCancelLabel ? busyCancelLabel : '取消' }}
       </web-ui-button>
       <web-ui-button full :variant="danger ? 'danger' : 'primary'" :loading="busy" @click="emit('confirm')">
-        <MonoDigits :text="confirmLabel" />
+        {{ confirmLabel }}
       </web-ui-button>
     </div>
   </web-ui-dialog>

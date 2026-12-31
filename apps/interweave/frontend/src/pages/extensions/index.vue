@@ -15,7 +15,6 @@ import markdownPreviewIcon from '@/assets/mock-extensions/markdown-preview.svg'
 import pdfAnnotatorIcon from '@/assets/mock-extensions/pdf-annotator.svg'
 import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
-import { MONO_DIGITS_CLASS } from '@/components/mono-digits'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
@@ -1016,10 +1015,7 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                   <span
                     v-if="extensionSizeText(item)"
                     data-extension-size
-                    :class="[
-                      'shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)',
-                      MONO_DIGITS_CLASS
-                    ]"
+                    class="shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)"
                   >
                     {{ extensionSizeText(item) }}
                   </span>
@@ -1044,15 +1040,12 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                     value-placement="left"
                     :value="getInstallProgress(item.manifest.id).percent"
                     :max="100"
-                    :class="[
-                      '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
-                      MONO_DIGITS_CLASS
-                    ]"
+                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)"
                   >
                     {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                   </web-ui-progress-circle>
                   <template v-else>
-                    <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
+                    <span class="text-xs font-medium text-(--wui-color-text-secondary)">
                       {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                     </span>
                     <web-ui-spinner :size="14" />
@@ -1147,10 +1140,7 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                   <span
                     v-if="extensionSizeText(item)"
                     data-extension-size
-                    :class="[
-                      'shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)',
-                      MONO_DIGITS_CLASS
-                    ]"
+                    class="shrink-0 text-[12px] leading-none font-normal text-(--wui-color-text-secondary)"
                   >
                     {{ extensionSizeText(item) }}
                   </span>
@@ -1175,15 +1165,12 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
                     value-placement="left"
                     :value="getInstallProgress(item.manifest.id).percent"
                     :max="100"
-                    :class="[
-                      '[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)',
-                      MONO_DIGITS_CLASS
-                    ]"
+                    class="[--wui-progress-circle-size:18px] [--wui-progress-circle-stroke-width:14] gap-1.5 text-xs font-medium text-(--wui-color-text-secondary)"
                   >
                     {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                   </web-ui-progress-circle>
                   <template v-else>
-                    <span :class="['text-xs font-medium text-(--wui-color-text-secondary)', MONO_DIGITS_CLASS]">
+                    <span class="text-xs font-medium text-(--wui-color-text-secondary)">
                       {{ formatInstallProgress(getInstallProgress(item.manifest.id)) }}
                     </span>
                     <web-ui-spinner :size="14" />

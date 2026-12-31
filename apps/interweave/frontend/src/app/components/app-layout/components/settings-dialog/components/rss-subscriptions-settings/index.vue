@@ -8,7 +8,6 @@ import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue
 
 import RssAddDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue'
 import RssRemoveDialog from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue'
-import { MonoDigits } from '@/components/mono-digits'
 import ResourceTag from '@/components/resource-tag/index.vue'
 import { useListboxSelection } from '@/composables/use-listbox-selection'
 import {
@@ -319,7 +318,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
                 "
                 :title="feedStatusText(feed)"
               >
-                <MonoDigits :text="feedStatusText(feed)" />
+                {{ feedStatusText(feed) }}
               </div>
             </div>
 

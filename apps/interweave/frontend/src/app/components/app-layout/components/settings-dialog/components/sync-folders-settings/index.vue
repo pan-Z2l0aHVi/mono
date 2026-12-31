@@ -15,7 +15,6 @@ import {
   notifySyncError
 } from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils'
 import FolderTileIcon from '@/components/folder-tile-icon/index.vue'
-import { MonoDigits } from '@/components/mono-digits'
 import { useListboxSelection } from '@/composables/use-listbox-selection'
 import {
   createLibraryRuntime,
@@ -391,7 +390,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               >{{ folder.root_path }}</span
             >
             <span
-              class="inline-flex shrink-0 items-center gap-1.5 text-xs leading-4"
+              class="inline-flex shrink-0 items-center gap-1.5 text-xs leading-4 tabular-nums"
               :class="
                 folder.status === 'paused_mass_delete'
                   ? 'text-(--wui-color-danger)'
@@ -399,7 +398,7 @@ function hasRecoverySection(folder: SyncFolderDTO): boolean {
               "
             >
               <span class="inline-block size-1.5 rounded-full" :class="statusDotClass(folder)" aria-hidden="true" />
-              <span><MonoDigits :text="statusSummary(folder)" /></span>
+              {{ statusSummary(folder) }}
             </span>
           </div>
 

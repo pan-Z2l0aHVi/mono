@@ -56,7 +56,7 @@ function handleClose() {
           {{ condition }}
         </span>
       </template>
-      <span v-if="count !== undefined" class="ai-filter-chip-count shrink-0 font-mono" data-ai-filter-count>
+      <span v-if="count !== undefined" class="ai-filter-chip-count shrink-0" data-ai-filter-count>
         {{ count }}
       </span>
       <web-ui-button

@@ -11,7 +11,6 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 
-import { MONO_DIGITS_CLASS, MonoDigits } from '@/components/mono-digits'
 import { useLingering } from '@/composables/use-lingering'
 import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import { currentLocale, formatLocalizedNumber } from '@/i18n'
@@ -176,9 +175,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
               <h3 class="m-0 text-base leading-6 font-semibold text-(--wui-color-text)">
                 {{ column === 'pending' ? '待找回' : '已找到' }}
               </h3>
-              <span class="text-xs text-(--wui-color-text-secondary)"
-                ><MonoDigits :text="columnItemCountLabel((column === 'pending' ? pendingItems : readyItems).length)"
-              /></span>
+              <span class="text-xs text-(--wui-color-text-secondary)">{{
+                columnItemCountLabel((column === 'pending' ? pendingItems : readyItems).length)
+              }}</span>
             </div>
             <div
               v-if="!(column === 'pending' ? pendingItems : readyItems).length"
@@ -289,19 +288,17 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
           :class="{ 'mt-2': mobile }"
         >
           <span class="grid gap-0.5 whitespace-nowrap">
-            <strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
+            <strong class="text-sm text-(--wui-color-text)">{{
               formatLocalizedNumber(scanProgress?.checked ?? 0)
             }}</strong>
             <span>已检查</span>
           </span>
           <span class="grid gap-0.5 whitespace-nowrap">
-            <strong class="text-sm text-(--wui-color-text)" :class="MONO_DIGITS_CLASS">{{
-              scanProgress?.skipped ?? 0
-            }}</strong>
+            <strong class="text-sm text-(--wui-color-text)">{{ scanProgress?.skipped ?? 0 }}</strong>
             <span>已跳过</span>
           </span>
           <span class="grid gap-0.5 whitespace-nowrap">
-            <strong class="text-sm text-(--wui-color-accent)" :class="MONO_DIGITS_CLASS">{{
+            <strong class="text-sm text-(--wui-color-accent)">{{
               Object.values(candidates).filter(items => items.length).length
             }}</strong>
             <span>已找到</span>
@@ -358,12 +355,10 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
     <span slot="header">扫描范围</span>
     <p class="m-0">
       {{ scanScopeDescription
-      }}<template v-if="scanTimeEstimate"
-        >{{ scanScopeEstimateSeparator }}<MonoDigits :text="scanTimeEstimate"
-      /></template>
+      }}<template v-if="scanTimeEstimate">{{ scanScopeEstimateSeparator }}{{ scanTimeEstimate }}</template>
     </p>
     <div v-if="otherUnavailableFiles.length" class="mt-4 flex items-center justify-between gap-3">
-      <span class="text-sm text-(--wui-color-text)"><MonoDigits :text="otherUnavailableFilesLabel" /></span>
+      <span class="text-sm text-(--wui-color-text)">{{ otherUnavailableFilesLabel }}</span>
       <web-ui-switch
         :checked="includeOtherUnavailable"
         aria-label="同时查找其他失效文件"
@@ -413,8 +408,8 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
             </strong>
             <span class="block wrap-anywhere text-xs text-(--wui-color-text-secondary)">{{ candidate.path }}</span>
             <span class="block min-w-0 wrap-anywhere text-xs text-(--wui-color-text-secondary)"
-              ><MonoDigits :text="formatSize(candidate.size)" whole /> ·
-              <span><MonoDigits :text="formatDate(candidate.modifiedAt)" /></span>
+              >{{ formatSize(candidate.size) }} ·
+              <span>{{ formatDate(candidate.modifiedAt) }}</span>
               · {{ formatListJoin(candidate.matchReasons.map(formatMatchReason)) }}</span
             >
           </span>

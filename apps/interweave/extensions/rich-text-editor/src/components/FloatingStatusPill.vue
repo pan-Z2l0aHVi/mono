@@ -5,8 +5,6 @@ import { computed } from 'vue'
 import type { DocumentErrorCode } from '../composables/use-document-save'
 import type { LossySyntaxFinding } from '../editor/markdown/fidelity'
 
-import { splitNumericSegments } from './numeric-segments'
-
 const props = defineProps<{
   showSaving: boolean
   isReadonly: boolean
@@ -38,11 +36,6 @@ const saveErrorMessage = computed(() => {
 const hasVisiblePill = computed(
   () => props.conflictError || Boolean(props.saveErrorCode) || props.isProtected || props.isReadonly || props.showSaving
 )
-
-const protectedMessageSegments = computed(() => {
-  const message = `检测到 ${props.lossyFindings.length} 类扩展 Markdown 语法，当前为只读保护`
-  return splitNumericSegments(message)
-})
 </script>
 
 <template>
@@ -72,12 +65,7 @@ const protectedMessageSegments = computed(() => {
 
     <div v-else-if="isProtected" class="iw-rte-pill wui-glass iw-rte-pill-warning" data-testid="status-protected">
       <web-ui-icon :icon="lucideShieldAlert" :size="15" />
-      <span
-        ><template v-for="(segment, index) in protectedMessageSegments" :key="index"
-          ><span v-if="segment.numeric" class="iw-rte-numeric">{{ segment.text }}</span
-          ><template v-else>{{ segment.text }}</template></template
-        ></span
-      >
+      <span>检测到 {{ lossyFindings.length }} 类扩展 Markdown 语法，当前为只读保护</span>
       <web-ui-button variant="secondary" size="24" data-testid="btn-unlock-protected" @click="emit('requestUnlock')">
         继续编辑
       </web-ui-button>
@@ -139,10 +127,5 @@ const protectedMessageSegments = computed(() => {
 
 .iw-rte-pill-danger {
   color: var(--wui-color-danger);
-}
-
-.iw-rte-numeric {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
 }
 </style>

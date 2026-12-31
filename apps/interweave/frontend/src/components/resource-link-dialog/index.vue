@@ -10,7 +10,6 @@ import { Virtualizer } from 'virtua/vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { z } from 'zod'
 
-import { MonoDigits } from '@/components/mono-digits'
 import { useOverlayScrollbarsViewport } from '@/composables/use-overlay-scrollbars-viewport'
 import { createLibraryRuntime } from '@/services/library'
 import { extractImportLinks } from '@/utils/library/link-import'
@@ -232,8 +231,8 @@ function submit() {
       </web-ui-textarea>
       <div v-if="mode === 'add' && (candidates.length || invalid.length)" class="grid min-w-0 gap-1.5">
         <p class="m-0 text-xs leading-4 text-(--wui-color-text-secondary)">
-          <MonoDigits :text="recognizedSummary" /><span v-if="duplicates"><MonoDigits :text="dedupedSummary" /></span
-          ><span v-if="invalid.length" class="text-(--wui-color-danger)"><MonoDigits :text="invalidSummary" /></span>
+          {{ recognizedSummary }}<span v-if="duplicates">{{ dedupedSummary }}</span
+          ><span v-if="invalid.length" class="text-(--wui-color-danger)">{{ invalidSummary }}</span>
         </p>
         <OverlayScrollbarsComponent
           v-if="candidates.length"
@@ -291,7 +290,7 @@ function submit() {
     </div>
 
     <web-ui-button slot="footer" variant="primary" full :disabled="submitDisabled" @click="submit">
-      <MonoDigits :text="submitButtonLabel" />
+      {{ submitButtonLabel }}
     </web-ui-button>
     <web-ui-button slot="footer" variant="secondary" full @click="emit('update:open', false)">取消</web-ui-button>
   </web-ui-dialog>
