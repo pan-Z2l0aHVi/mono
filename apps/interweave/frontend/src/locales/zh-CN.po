@@ -3719,3 +3719,21 @@ msgstr "取消勾选待办事项"
 #: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
 msgid "勾选待办事项"
 msgstr "勾选待办事项"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "恢复默认"
+msgstr "恢复默认"
+
+#: src/utils/library/resource-batch-queue.ts
+msgid "删除资源失败"
+msgstr "删除资源失败"
+
+#: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/restore.ts
+msgid "批量找回未返回结果"
+msgstr "批量找回未返回结果"
+
+#: src/utils/library/restore.ts
+msgid "请选择新文件"
+msgstr "请选择新文件"

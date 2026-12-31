@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -297,8 +298,13 @@ func TestUpdateSettingsAutoLaunchAndAutoCheckUpdates(t *testing.T) {
 
 func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
 	service, store := newTestService(t)
+	var applied []bool
 	service.SetAutoLaunchApplier(func(enabled bool) error {
-		return errors.New("permission denied")
+		applied = append(applied, enabled)
+		if enabled {
+			return errors.New("permission denied")
+		}
+		return nil
 	})
 
 	snap, err := service.UpdateSettings(context.Background(), SettingsPatch{
@@ -307,12 +313,75 @@ func TestUpdateSettingsAutoLaunchApplierFailureAbortsPersistence(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when auto-launch applier fails")
 	}
+	if len(applied) != 2 || !applied[0] || applied[1] {
+		t.Fatalf("expected applier compensation sequence [true, false], got %v", applied)
+	}
 	if snap.AutoLaunch {
 		t.Fatal("expected snapshot autoLaunch to stay false on applier error")
 	}
 	loaded, _ := store.Load()
 	if loaded.AutoLaunch {
 		t.Fatal("expected persisted autoLaunch to stay false on applier error")
+	}
+}
+
+func TestReconcileAutoLaunchSerializesWithSettingsWrite(t *testing.T) {
+	store, _ := newTestStore(t)
+	initial := Defaults()
+	initial.AutoLaunch = true
+	if err := store.Save(initial); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, initial, nil)
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	updateApplied := make(chan struct{}, 1)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		if enabled {
+			started <- struct{}{}
+			<-release
+		} else {
+			updateApplied <- struct{}{}
+		}
+		return nil
+	})
+	// 用 Reconcile(true) 占用 writeMu，同时发起关闭自启的 UpdateSettings；
+	// 共享写锁后 UpdateSettings 在释放前不可能执行 applier(false)。
+	reconcileDone := make(chan error, 1)
+	go func() { reconcileDone <- service.ReconcileAutoLaunch() }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("reconcile did not invoke applier")
+	}
+	updateDone := make(chan error, 1)
+	go func() {
+		_, err := service.UpdateSettings(context.Background(), SettingsPatch{AutoLaunch: ptr(false)})
+		updateDone <- err
+	}()
+	select {
+	case <-updateApplied:
+		close(release)
+		<-reconcileDone
+		<-updateDone
+		t.Fatal("UpdateSettings applied while ReconcileAutoLaunch still held writeMu")
+	case <-time.After(100 * time.Millisecond):
+		// 串行化生效：UpdateSettings 被 writeMu 阻塞，等待 reconcile 释放。
+	}
+	close(release)
+	if err := <-reconcileDone; err != nil {
+		t.Fatalf("reconcile failed: %v", err)
+	}
+	if err := <-updateDone; err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if len(applied) != 2 || !applied[0] || applied[1] {
+		t.Fatalf("expected reconcile(true) before update(false), got %v", applied)
+	}
+	if service.CurrentSettings().AutoLaunch {
+		t.Fatal("expected autoLaunch disabled after update")
 	}
 }
 
@@ -489,5 +558,350 @@ func TestVideoThumbnailRandomFrameReflectsAndPersistsState(t *testing.T) {
 	}
 	if snapshot.VideoThumbnailRandomFrame || lastNotified {
 		t.Fatalf("expected videoThumbnailRandomFrame to be cleared, got snapshot=%#v notified=%v", snapshot, lastNotified)
+	}
+}
+
+func customizedSettings() Settings {
+	return Settings{
+		Locale:                    LocaleEn,
+		Appearance:                AppearanceDark,
+		Accent:                    "#ffbe00",
+		ReducedMotion:             true,
+		VideoThumbnailRandomFrame: true,
+		MinimizeToTrayOnClose:     true,
+		AutoLaunch:                true,
+		AutoCheckUpdates:          true,
+		Zoom:                      120,
+		UIFontSize:                18,
+		CodeFontSize:              16,
+		MCPEnabled:                true,
+		MCPPort:                   39000,
+	}
+}
+
+func TestResetSettingsGeneralRestoresOnlyGeneralDefaults(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	var applied []bool
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied = append(applied, enabled)
+		return nil
+	})
+	var pushed []Snapshot
+	service.SetEmitter(func(snapshot Snapshot) { pushed = append(pushed, snapshot) })
+	notified := 0
+	service.OnChange(func(Settings) { notified++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), []string{"general"})
+	if err != nil {
+		t.Fatalf("reset general: %v", err)
+	}
+
+	if snapshot.Locale != LocaleSystem ||
+		snapshot.MinimizeToTrayOnClose ||
+		snapshot.AutoLaunch ||
+		snapshot.AutoCheckUpdates ||
+		snapshot.MCPEnabled ||
+		snapshot.MCPPort != defaultMCPPort {
+		t.Fatalf("expected general settings reset to defaults, got %#v", snapshot)
+	}
+	if snapshot.ResolvedLocale != ResolvedLocale(ResolveLocale(LocaleSystem)) {
+		t.Fatalf("expected resolved locale for system preference, got %q", snapshot.ResolvedLocale)
+	}
+	if snapshot.Appearance != AppearanceDark ||
+		snapshot.Accent != "#ffbe00" ||
+		!snapshot.ReducedMotion ||
+		!snapshot.VideoThumbnailRandomFrame ||
+		snapshot.Zoom != 120 ||
+		snapshot.UIFontSize != 18 ||
+		snapshot.CodeFontSize != 16 {
+		t.Fatalf("expected appearance settings untouched, got %#v", snapshot)
+	}
+	if len(applied) != 1 || applied[0] {
+		t.Fatalf("expected autoLaunchApplier called once with false, got %v", applied)
+	}
+	if len(pushed) != 1 || notified != 1 {
+		t.Fatalf("expected one broadcast and one listener call, got pushed=%d notified=%d", len(pushed), notified)
+	}
+
+	loaded, warnings := store.Load()
+	if len(warnings) != 0 {
+		t.Fatalf("expected persisted settings to load cleanly, got warnings %v", warnings)
+	}
+	expected := custom
+	expected.Locale = LocaleSystem
+	expected.MinimizeToTrayOnClose = false
+	expected.AutoLaunch = false
+	expected.AutoCheckUpdates = false
+	expected.MCPEnabled = false
+	expected.MCPPort = defaultMCPPort
+	if loaded != expected {
+		t.Fatalf("expected persisted settings %#v, got %#v", expected, loaded)
+	}
+}
+
+func TestResetSettingsAppearanceRestoresOnlyAppearanceDefaults(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	applied := 0
+	service.SetAutoLaunchApplier(func(bool) error {
+		applied++
+		return nil
+	})
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+	notified := 0
+	service.OnChange(func(Settings) { notified++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), []string{"appearance"})
+	if err != nil {
+		t.Fatalf("reset appearance: %v", err)
+	}
+
+	if snapshot.Appearance != AppearanceSystem ||
+		snapshot.Accent != defaultAccent ||
+		snapshot.ReducedMotion ||
+		snapshot.VideoThumbnailRandomFrame ||
+		snapshot.Zoom != defaultZoom ||
+		snapshot.UIFontSize != defaultUIFontSize ||
+		snapshot.CodeFontSize != defaultCodeFontSize {
+		t.Fatalf("expected appearance settings reset to defaults, got %#v", snapshot)
+	}
+	if snapshot.Locale != LocaleEn ||
+		!snapshot.MinimizeToTrayOnClose ||
+		!snapshot.AutoLaunch ||
+		!snapshot.AutoCheckUpdates ||
+		!snapshot.MCPEnabled ||
+		snapshot.MCPPort != 39000 {
+		t.Fatalf("expected general settings untouched, got %#v", snapshot)
+	}
+	if snapshot.ResolvedLocale != ResolvedLocale(ResolveLocale(LocaleEn)) {
+		t.Fatalf("expected resolved locale unchanged, got %q", snapshot.ResolvedLocale)
+	}
+	if applied != 0 {
+		t.Fatalf("expected autoLaunchApplier not to run when autoLaunch is unchanged, got %d calls", applied)
+	}
+	if pushed != 1 || notified != 1 {
+		t.Fatalf("expected one broadcast and one listener call, got pushed=%d notified=%d", pushed, notified)
+	}
+
+	loaded, _ := store.Load()
+	expected := custom
+	expected.Appearance = AppearanceSystem
+	expected.Accent = defaultAccent
+	expected.ReducedMotion = false
+	expected.VideoThumbnailRandomFrame = false
+	expected.Zoom = defaultZoom
+	expected.UIFontSize = defaultUIFontSize
+	expected.CodeFontSize = defaultCodeFontSize
+	if loaded != expected {
+		t.Fatalf("expected persisted settings %#v, got %#v", expected, loaded)
+	}
+}
+
+func TestResetSettingsRejectsUnknownSection(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+	notified := 0
+	service.OnChange(func(Settings) { notified++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), []string{"library"})
+	if err == nil {
+		t.Fatal("expected unknown section to be rejected")
+	}
+	if !strings.Contains(err.Error(), "library") {
+		t.Fatalf("expected error to mention the unknown section, got %q", err.Error())
+	}
+	if snapshot.Locale != LocaleEn || snapshot.MCPPort != 39000 {
+		t.Fatalf("expected unchanged snapshot on error, got %#v", snapshot)
+	}
+	if service.CurrentSettings() != custom {
+		t.Fatalf("expected in-memory settings unchanged, got %#v", service.CurrentSettings())
+	}
+	if loaded, _ := store.Load(); loaded != custom {
+		t.Fatalf("expected persisted settings unchanged, got %#v", loaded)
+	}
+	if pushed != 0 || notified != 0 {
+		t.Fatalf("expected no broadcast or listener call on error, got pushed=%d notified=%d", pushed, notified)
+	}
+}
+
+func TestResetSettingsAutoLaunchFailureAbortsPersistence(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		if !enabled {
+			return errors.New("permission denied")
+		}
+		return nil
+	})
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+
+	if _, err := service.ResetSettings(context.Background(), []string{"general"}); err == nil {
+		t.Fatal("expected autoLaunchApplier failure to abort reset")
+	}
+	if service.CurrentSettings() != custom {
+		t.Fatalf("expected in-memory settings unchanged, got %#v", service.CurrentSettings())
+	}
+	if loaded, _ := store.Load(); loaded != custom {
+		t.Fatalf("expected persisted settings unchanged, got %#v", loaded)
+	}
+	if pushed != 0 {
+		t.Fatalf("expected no broadcast on failure, got %d", pushed)
+	}
+}
+
+func TestResetSettingsEmptyResetsAllDefaults(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	custom.SkippedUpdateVersion = "1.2.3"
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	applied := 0
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied++
+		if enabled {
+			t.Fatalf("expected reset all to disable autoLaunch, got %v", enabled)
+		}
+		return nil
+	})
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("reset all: %v", err)
+	}
+	expected := Defaults()
+	expected.SkippedUpdateVersion = custom.SkippedUpdateVersion
+	if service.CurrentSettings() != expected {
+		t.Fatalf("expected settings reset to %#v, got %#v", expected, service.CurrentSettings())
+	}
+	if snapshot.Locale != expected.Locale || snapshot.Appearance != expected.Appearance ||
+		snapshot.Zoom != expected.Zoom || snapshot.MCPPort != expected.MCPPort {
+		t.Fatalf("expected snapshot to reflect all defaults, got %#v", snapshot)
+	}
+	if loaded, _ := store.Load(); loaded != expected {
+		t.Fatalf("expected persisted %#v, got %#v", expected, loaded)
+	}
+	if applied != 1 || pushed != 1 {
+		t.Fatalf("expected one autoLaunch call and one broadcast, got applied=%d pushed=%d", applied, pushed)
+	}
+}
+
+func TestResetSettingsSupportsMultipleSectionsAndDeduplicates(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	applied := 0
+	service.SetAutoLaunchApplier(func(enabled bool) error {
+		applied++
+		return nil
+	})
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), []string{"general", "appearance", "general"})
+	if err != nil {
+		t.Fatalf("reset multiple sections: %v", err)
+	}
+	if snapshot.Locale != LocaleSystem || snapshot.Appearance != AppearanceSystem ||
+		snapshot.Accent != defaultAccent || snapshot.Zoom != defaultZoom ||
+		snapshot.MCPEnabled || snapshot.MCPPort != defaultMCPPort {
+		t.Fatalf("expected both sections reset to defaults, got %#v", snapshot)
+	}
+	if applied != 1 || pushed != 1 {
+		t.Fatalf("expected a single update for multiple sections, got applied=%d pushed=%d", applied, pushed)
+	}
+}
+
+func TestResetSettingsEmptyMatchesExplicitSections(t *testing.T) {
+	seed := Settings{
+		Locale:                LocaleEn,
+		Appearance:            AppearanceDark,
+		Accent:                "#ffbe00",
+		ReducedMotion:         true,
+		MinimizeToTrayOnClose: true,
+		AutoCheckUpdates:      true,
+		MCPEnabled:            true,
+		MCPPort:               39000,
+		SkippedUpdateVersion:  "1.2.3",
+	}
+	storeA, _ := newTestStore(t)
+	if err := storeA.Save(seed); err != nil {
+		t.Fatal(err)
+	}
+	serviceA := NewService(storeA, seed, nil)
+	if _, err := serviceA.ResetSettings(context.Background(), nil); err != nil {
+		t.Fatalf("reset empty: %v", err)
+	}
+	storeB, _ := newTestStore(t)
+	if err := storeB.Save(seed); err != nil {
+		t.Fatal(err)
+	}
+	serviceB := NewService(storeB, seed, nil)
+	if _, err := serviceB.ResetSettings(context.Background(), []string{"general", "appearance"}); err != nil {
+		t.Fatalf("reset explicit: %v", err)
+	}
+	if serviceA.CurrentSettings() != serviceB.CurrentSettings() {
+		t.Fatalf("empty reset %#v != explicit sections reset %#v", serviceA.CurrentSettings(), serviceB.CurrentSettings())
+	}
+	if serviceA.CurrentSettings().SkippedUpdateVersion != "1.2.3" {
+		t.Fatalf("expected skipped update version preserved, got %q", serviceA.CurrentSettings().SkippedUpdateVersion)
+	}
+}
+
+func TestResetSettingsRejectsUnknownAmongMultipleWithoutPartialReset(t *testing.T) {
+	store, _ := newTestStore(t)
+	custom := customizedSettings()
+	if err := store.Save(custom); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	service := NewService(store, custom, nil)
+	pushed := 0
+	service.SetEmitter(func(Snapshot) { pushed++ })
+
+	snapshot, err := service.ResetSettings(context.Background(), []string{"general", "unknown"})
+	if err == nil {
+		t.Fatal("expected unknown section among multiple to be rejected")
+	}
+	if !strings.Contains(err.Error(), "unknown") {
+		t.Fatalf("expected error to mention unknown section, got %q", err.Error())
+	}
+	if snapshot.Locale != LocaleEn || snapshot.MCPPort != 39000 {
+		t.Fatalf("expected unchanged snapshot on error, got %#v", snapshot)
+	}
+	if service.CurrentSettings() != custom {
+		t.Fatalf("expected in-memory settings unchanged, got %#v", service.CurrentSettings())
+	}
+	if loaded, _ := store.Load(); loaded != custom {
+		t.Fatalf("expected persisted settings unchanged, got %#v", loaded)
+	}
+	if pushed != 0 {
+		t.Fatalf("expected no broadcast on error, got %d", pushed)
 	}
 }

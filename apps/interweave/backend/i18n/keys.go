@@ -85,6 +85,7 @@ const (
 	KeySettingsWarnParseError      Key = "settings.warn.parseError"
 	KeySettingsErrSaveFailed       Key = "settings.err.saveFailed"
 	KeySettingsErrInvalidMCPPort   Key = "settings.err.invalidMCPPort"
+	KeySettingsErrInvalidSection   Key = "settings.err.invalidSection"
 	KeySettingsErrAutoLaunchFailed Key = "settings.err.autoLaunchFailed"
 
 	// Library & Sync

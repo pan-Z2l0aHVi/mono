@@ -327,13 +327,24 @@ func run() error {
 	})
 	if initialSettings.AutoLaunch {
 		// 启动时尽力对账系统自启项，防止应用移动到新目录后旧路径失效。
+		// 通过 settings.Service 串行队列执行，避免与用户在启动后立即切换开关竞态。
 		go func() {
-			if err := nativeService.SyncAutoLaunch(autoLaunchCfg, true); err != nil {
+			if err := settingsService.ReconcileAutoLaunch(); err != nil {
 				log.Printf("interweave: failed to reconcile auto-launch entry: %v", err)
 			}
 		}()
 	}
-	startInLightMode := nativeService.HasAutostartArg(os.Args) && initialSettings.MinimizeToTrayOnClose
+	minimizeToTrayOnClose := initialSettings.MinimizeToTrayOnClose
+	explicitAutostart := nativeService.HasAutostartArg(os.Args)
+	// macOS 13+ 的 SMAppService 登录项不带 --autostart，且 launch AppleEvent 只能在
+	// NSApplication DidFinishLaunching 主线程回调中读取；因此仅在该场景把桌面壳 Init
+	// 延迟到 DidFinishLaunching 事件回调中再决定是否进入轻量模式。
+	deferLightModeDecision := runtime.GOOS == "darwin" &&
+		!explicitAutostart && initialSettings.AutoLaunch && minimizeToTrayOnClose
+	if deferLightModeDecision {
+		nativeService.InstallLaunchEventObserver()
+	}
+	startInLightMode := explicitAutostart && minimizeToTrayOnClose
 	// 菜单门面不落盘、不持有重复状态，待 DesktopShell 就绪后直接 Bind。
 	menuService := menucontract.NewService()
 
@@ -530,7 +541,7 @@ func run() error {
 		ErrorHandler: func(err error) {
 			log.Printf("interweave: wails error: %v", err)
 		},
-		Mac:     macOptionsFor(startInLightMode),
+		Mac:     macOptionsFor(startInLightMode || deferLightModeDecision),
 		Windows: windowsOptions(dir),
 		Linux:   linuxOptions(),
 	})
@@ -627,8 +638,9 @@ func run() error {
 			ZoomBounds: func() (int, int, int) {
 				return settings.ZoomBoundsForOS(runtime.GOOS)
 			},
-			StartInLightMode: startInLightMode,
-			DispatchMain:     application.InvokeAsync,
+			StartInLightMode:   startInLightMode,
+			StartInLightModeFn: func() bool { return startInLightMode },
+			DispatchMain:       application.InvokeAsync,
 		},
 	)
 	quitViaShell := func() { application.InvokeAsync(desktopShell.Quit) }
@@ -638,21 +650,43 @@ func run() error {
 
 	updaterCtrl.SetStateChangeHook(desktopShell.SyncMenu)
 	menuService.Bind(desktopShell)
-	desktopShell.Init()
+	if !deferLightModeDecision {
+		desktopShell.Init()
+	}
 
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(desktopShell.PresentWindow)
 	})
-	if shouldOpenWebsiteAfterUpgrade(isProductionBuild, startInLightMode, rt.AppVersionChanged(), rt.PreviousAppVersion(), version) {
-		var openWebsiteOnce sync.Once
+	var openWebsiteOnce sync.Once
+	openWebsiteAfterUpgrade := func(lightMode bool) {
+		if !shouldOpenWebsiteAfterUpgrade(isProductionBuild, lightMode, rt.AppVersionChanged(), rt.PreviousAppVersion(), version) {
+			return
+		}
+		openWebsiteOnce.Do(func() {
+			go func() {
+				if err := osService.OpenExternal(context.Background(), officialWebsiteURL); err != nil {
+					log.Printf("interweave: failed to open official website after upgrade: %v", err)
+				}
+			}()
+		})
+	}
+	if deferLightModeDecision {
+		app.Event.OnApplicationEvent(events.Mac.ApplicationDidFinishLaunching, func(_ *application.ApplicationEvent) {
+			startInLightMode = nativeService.LaunchedAtLogin(os.Args) && minimizeToTrayOnClose
+			desktopShell.Init()
+			if !startInLightMode {
+				// 延迟判定路径以 Accessory 策略启动（避免登录自启时 Dock 闪现），
+				// 手动启动时恢复正常 Dock 图标并主动聚焦主窗口。
+				host.SetDockVisible(true)
+				if window := windows.Window(); window != nil {
+					window.Focus()
+				}
+			}
+			openWebsiteAfterUpgrade(startInLightMode)
+		})
+	} else if shouldOpenWebsiteAfterUpgrade(isProductionBuild, startInLightMode, rt.AppVersionChanged(), rt.PreviousAppVersion(), version) {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
-			openWebsiteOnce.Do(func() {
-				go func() {
-					if err := osService.OpenExternal(context.Background(), officialWebsiteURL); err != nil {
-						log.Printf("interweave: failed to open official website after upgrade: %v", err)
-					}
-				}()
-			})
+			openWebsiteAfterUpgrade(startInLightMode)
 		})
 	}
 	if initialSettings.AutoCheckUpdates {

@@ -22,6 +22,7 @@ import {
   type AddRSSFeedInputDTO,
   type AddSyncFolderInputDTO,
   type CreateResourceInputDTO,
+  type RestoreSourceInputDTO,
   type SyncExclusionInputDTO,
   type SyncExclusionKind
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -106,6 +107,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     remove: async (resourceId: string) => {
       await ResourceService.DeleteResource(resourceId)
     },
+    removeMany: (resourceIds: string[]) => ResourceService.DeleteResources(resourceIds),
     setTags: async (resourceId: string, tagNames: string[]) =>
       requireResourceDTO(await TagService.SetResourceTags(resourceId, tagNames), '保存标签'),
     findLocationMatches: (input: string, sourceType: SourceType) =>
@@ -157,6 +159,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     replaceScannedFile: async (sourceId: string, path: string, snapshot: string) =>
       requireResourceDTO(await SourceService.ReplaceScannedFileSource(sourceId, path, snapshot), '更新文件位置'),
+    restoreSources: (items: RestoreSourceInputDTO[]) => SourceService.RestoreSources(items),
     probeOnOpen: async (sourceId: string) =>
       requireSourceProbeResultDTO(await SourceService.ProbeURLSourceOnOpen(sourceId), '检查网络链接')
   }

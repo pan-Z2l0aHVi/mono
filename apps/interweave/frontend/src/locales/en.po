@@ -3719,3 +3719,21 @@ msgstr "Uncheck to-do item"
 #: ../extensions/rich-text-editor/src/components/ChecklistControls.vue
 msgid "勾选待办事项"
 msgstr "Check to-do item"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "恢复默认"
+msgstr "Restore defaults"
+
+#: src/utils/library/resource-batch-queue.ts
+msgid "删除资源失败"
+msgstr "Failed to delete resource"
+
+#: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/restore.ts
+msgid "批量找回未返回结果"
+msgstr "Restore sources returned no result"
+
+#: src/utils/library/restore.ts
+msgid "请选择新文件"
+msgstr "Please choose the new file"

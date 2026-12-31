@@ -9,6 +9,7 @@ import {
   type CooccurringTagDTO,
   type CreateResourceBatchResultDTO,
   type CreateResourceInputDTO,
+  type DeleteResourcesResultDTO,
   type FilePreviewDTO,
   type GravityLinkDTO,
   type LibraryChangedEventDTO,
@@ -19,6 +20,8 @@ import {
   type ResourceBatchProgressDTO,
   type ResourceDTO,
   type ResourceLocationMatchDTO,
+  type RestoreSourceInputDTO,
+  type RestoreSourceResultDTO,
   type RSSFeedDTO,
   type RSSFeedEventDTO,
   type RSSFeedPreviewDTO,
@@ -118,6 +121,7 @@ export type {
   CooccurringTagDTO,
   CreateResourceBatchResultDTO,
   CreateResourceInputDTO,
+  DeleteResourcesResultDTO,
   FilePreviewDTO,
   GravityLinkDTO,
   LibraryChangedEventDTO,
@@ -128,6 +132,8 @@ export type {
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
+  RestoreSourceInputDTO,
+  RestoreSourceResultDTO,
   RSSFeedDTO,
   RSSFeedEventDTO,
   RSSFeedPreviewDTO,
@@ -734,6 +740,22 @@ const demoLibraryRuntime: LibraryRuntime = {
       emitLibraryChanged('resource', [resourceId])
     },
 
+    async removeMany(resourceIds): Promise<DeleteResourcesResultDTO> {
+      const seen = new Set<string>()
+      const deletedIds: string[] = []
+      for (const resourceId of resourceIds) {
+        if (seen.has(resourceId)) continue
+        seen.add(resourceId)
+        const idx = findResourceIndex(resourceId)
+        if (idx !== -1) {
+          resources.splice(idx, 1)
+          emitLibraryChanged('resource', [resourceId])
+        }
+        deletedIds.push(resourceId)
+      }
+      return { deleted_ids: deletedIds, failed_ids: [], failed_items: [] }
+    },
+
     async setTags(resourceId, tagNames) {
       const idx = findResourceIndex(resourceId)
       if (idx === -1) throw new Error('资源不存在')
@@ -796,6 +818,46 @@ const demoLibraryRuntime: LibraryRuntime = {
       const found = resources.find(r => r.sources.some(s => s.id === sourceId))
       if (!found) throw new Error('来源不存在')
       return cloneResource(found)
+    },
+
+    async restoreSources(inputs): Promise<RestoreSourceResultDTO[]> {
+      const results: RestoreSourceResultDTO[] = []
+      for (let index = 0; index < inputs.length; index += 1) {
+        const input = inputs[index]!
+        const sourceId = input.source_id.trim()
+        if (!sourceId) {
+          results.push({ index, error: 'source id is required' })
+          continue
+        }
+        if (!input.location.trim()) {
+          results.push({ index, error: 'location is required' })
+          continue
+        }
+        const found = resources.find(resource => resource.sources.some(source => source.id === sourceId))
+        if (!found) {
+          results.push({ index, error: 'source not found' })
+          continue
+        }
+        if (input.snapshot) {
+          const resource = await demoLibraryRuntime.sources.replaceScannedFile(sourceId, input.location, input.snapshot)
+          results.push({ index, result: { resource, displaced_resources: [], conflicts: [] } })
+          continue
+        }
+        const existingSource = found.sources.find(source => source.id === sourceId)!
+        const targetType = input.target_type || existingSource.type
+        const replaced = await demoLibraryRuntime.sources.replaceResourceSource(
+          sourceId,
+          targetType,
+          input.location,
+          false
+        )
+        if (!replaced.resource) {
+          results.push({ index, error: 'source not found' })
+          continue
+        }
+        results.push({ index, result: replaced })
+      }
+      return results
     }
   },
 

@@ -117,6 +117,16 @@ export function ReportSourceMediaMeta(sourceID: string, location: string, width:
 }
 
 /**
+ * RestoreSources 批量找回失效入口：逐项顺序执行以避免同批内位置冲突竞态，单条失败不阻断其余项，
+ * 位置冲突作为该 item 的 Result.Conflicts 返回而不是整批报错；Snapshot 非空走扫描恢复。
+ */
+export function RestoreSources(inputs: $models.RestoreSourceInputDTO[]): $CancellablePromise<$models.RestoreSourceResultDTO[]> {
+    return $Call.ByID(2580465, inputs).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * 首选入口是用户的明确选择，不能出现多个候选。
  */
 export function SetPreferredSource(resourceID: string, sourceID: string): $CancellablePromise<$models.ResourceDTO | null> {
@@ -141,3 +151,5 @@ const $$createType4 = $models.SourceProbeResultDTO.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
 const $$createType6 = $models.ReplaceSourceResultDTO.createFrom;
 const $$createType7 = $Create.Nullable($$createType6);
+const $$createType8 = $models.RestoreSourceResultDTO.createFrom;
+const $$createType9 = $Create.Array($$createType8);

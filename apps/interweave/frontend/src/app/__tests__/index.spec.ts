@@ -121,6 +121,7 @@ function mountApp(host: HTMLElement, snapshot: Snapshot) {
     isAvailable: true,
     get: async () => snapshot,
     update: async () => snapshot,
+    resetSettings: async () => snapshot,
     onChanged: () => () => {},
     getMCPStatus: async () => ({
       state: 'stopped',
@@ -214,6 +215,7 @@ describe('App 模板：no-reveal 绑定', () => {
         throw {}
       },
       update: async () => PLACEHOLDER_SNAPSHOT,
+      resetSettings: async () => PLACEHOLDER_SNAPSHOT,
       onChanged: () => () => {},
       getMCPStatus: async () => ({
         state: 'stopped',
@@ -252,6 +254,7 @@ describe('App 模板：no-reveal 绑定', () => {
       isAvailable: true,
       get: () => new Promise<Snapshot>(() => {}),
       update: async () => PLACEHOLDER_SNAPSHOT,
+      resetSettings: async () => PLACEHOLDER_SNAPSHOT,
       onChanged: (handler: (snapshot: Snapshot) => void) => {
         emitChanged = handler
         return () => {}
@@ -297,6 +300,7 @@ describe('App 模板：no-reveal 绑定', () => {
           rejectGet = reject
         }),
       update: async () => PLACEHOLDER_SNAPSHOT,
+      resetSettings: async () => PLACEHOLDER_SNAPSHOT,
       onChanged: () => () => {},
       getMCPStatus: async () => ({
         state: 'stopped',
@@ -358,6 +362,7 @@ describe('App 模板：no-reveal 绑定', () => {
         isAvailable: true,
         get: () => new Promise<Snapshot>(() => {}),
         update: async () => PLACEHOLDER_SNAPSHOT,
+        resetSettings: async () => PLACEHOLDER_SNAPSHOT,
         onChanged: () => () => {},
         getMCPStatus: async () => ({
           state: 'stopped',

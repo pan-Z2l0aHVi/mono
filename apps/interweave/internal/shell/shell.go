@@ -175,6 +175,9 @@ type Config struct {
 	// StartInLightMode 为 true 且「关闭时最小化到托盘」开启时，Init 直接进入轻量模式，
 	// 不创建主窗口、隐藏 Dock 并挂载托盘（用于开机自启后台静默启动）。
 	StartInLightMode bool
+	// StartInLightModeFn 可选动态判定：非 nil 时 Init 以它为准（用于 macOS 延迟到
+	// DidFinishLaunching 捕获登录项事件后再决定 Init 的轻量模式判定）。
+	StartInLightModeFn func() bool
 	// DispatchMain 将需要在 UI 主队列执行的闭包投递到宿主主线程（如 application.InvokeAsync）。
 	// 保持纯 Go 钩子，零 Wails 依赖；缺省（nil）时同步直调，便于纯内存单测。
 	DispatchMain func(func())
@@ -196,6 +199,7 @@ type DesktopShell struct {
 	isCheckForUpdatesDisabled func() bool
 	zoomBounds                func() (minZoom, maxZoom, defZoom int)
 	startInLightMode          bool
+	startInLightModeFn        func() bool
 	dispatchMainFn            func(func())
 	windowMode                *WindowModeToggler
 
@@ -237,6 +241,7 @@ func NewDesktopShell(host DesktopHost, state StateSource, cfg Config) *DesktopSh
 		isCheckForUpdatesDisabled: cfg.IsCheckForUpdatesDisabled,
 		zoomBounds:                cfg.ZoomBounds,
 		startInLightMode:          cfg.StartInLightMode,
+		startInLightModeFn:        cfg.StartInLightModeFn,
 		dispatchMainFn:            cfg.DispatchMain,
 		windowMode:                NewWindowModeToggler(cfg.MinSize, cfg.FallbackSize),
 	}
@@ -263,7 +268,11 @@ func (s *DesktopShell) Init() {
 	}
 	s.mu.Unlock()
 
-	if s.startInLightMode && s.state.MinimizeToTrayOnCloseEnabled() {
+	lightRequested := s.startInLightMode
+	if s.startInLightModeFn != nil {
+		lightRequested = s.startInLightModeFn()
+	}
+	if lightRequested && s.state.MinimizeToTrayOnCloseEnabled() {
 		s.mu.Lock()
 		if s.quitting || s.presence != PresenceUninitialized {
 			s.mu.Unlock()

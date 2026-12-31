@@ -97,7 +97,7 @@ it('首页通过全局选择器切换壳文案，更新偏好并保留路由和�
     // 语料已就位，这次渲染也必然把受控的 `:value` 写回提交值；在这里读，不与异步加载赛跑。
     expect(language.value, '受控回写收敛到已提交语言').toBe('en')
     expect(document.documentElement.lang).toBe('en')
-    expect(localStorage.getItem('locale')).toBe('en')
+    expect(local.get('locale')).toBe('en')
     expect(router.currentRoute.value.path).toBe('/home')
     expect(wrapper.find('web-ui-theme').element as WebUiTheme).toHaveProperty('appearance', 'dark')
   } finally {
@@ -141,7 +141,7 @@ it('组件页切换文档与运行示例，保留当前路由和主题', async (
     ).toContain('示例')
     expect(wrapper.find('web-ui-button[aria-label="复制代码"]').exists()).toBe(true)
     expect(document.documentElement.lang).toBe('zh-CN')
-    expect(localStorage.getItem('locale')).toBe('zh-CN')
+    expect(local.get('locale')).toBe('zh-CN')
     expect(router.currentRoute.value.path).toBe('/components/button')
     expect(wrapper.find('web-ui-theme').element as WebUiTheme).toHaveProperty('appearance', 'dark')
   } finally {

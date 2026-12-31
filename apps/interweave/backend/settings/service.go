@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
@@ -72,7 +73,7 @@ type Snapshot struct {
 // 只有影响菜单可见项的设置才值得重建整棵菜单树。
 type ChangeListener func(Settings)
 
-// AutoLaunchApplier 将开机自启开关同步到操作系统登录项（macOS LaunchAgent / Windows Run 注册表）。
+// AutoLaunchApplier 将开机自启开关同步到操作系统登录项（macOS SMAppService/LaunchAgent、Windows Run 注册表、Linux XDG autostart）。
 // 同步失败时 UpdateSettings 会中止持久化并返回错误，保证磁盘设置与系统状态不漂移。
 type AutoLaunchApplier func(enabled bool) error
 
@@ -151,6 +152,23 @@ func (s *Service) SetAutoLaunchApplier(applier AutoLaunchApplier) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.autoLaunchApplier = applier
+}
+
+// ReconcileAutoLaunch 按当前内存设置同步一次操作系统自启项，供启动对账使用。
+// 与 UpdateSettings 共用 writeMu 串行化，避免启动对账 goroutine 与用户切换开关竞态。
+//
+//wails:ignore
+func (s *Service) ReconcileAutoLaunch() error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.mu.Lock()
+	enabled := s.settings.AutoLaunch
+	applier := s.autoLaunchApplier
+	s.mu.Unlock()
+	if applier == nil {
+		return nil
+	}
+	return applier(enabled)
 }
 
 // GetMCPStatus 返回本机 MCP 服务的实时运行态快照（不混入持久化 Snapshot）。
@@ -258,6 +276,56 @@ func (s *Service) UpdateSettings(ctx context.Context, patch SettingsPatch) (Snap
 	})
 }
 
+// ResetSettings 把指定分区恢复为默认值，并复用 UpdateSettings 的校验、OS 自启同步、
+// 持久化、失败回滚与保序广播逻辑；支持一次传多个分区，重复分区自动去重。
+//
+// 分区取值：general（语言、托盘、自启、更新检查、MCP 配置）与 appearance
+// （主题、强调色、减少动画、缩略图随机截帧、缩放、界面/代码字号）。
+// sections 为空（nil 或空切片）时等价于同时传入 general 与 appearance，恢复全部用户可配置设置；
+// 内部的「跳过此版本」记录（SkippedUpdateVersion）不属于这两个分区，重置时保留不变。
+// 只要包含未知分区就整体报错，不做部分重置，也不改动内存/磁盘/广播。
+func (s *Service) ResetSettings(ctx context.Context, sections []string) (Snapshot, error) {
+	selected := make(map[string]struct{}, len(sections))
+	if len(sections) == 0 {
+		selected["general"] = struct{}{}
+		selected["appearance"] = struct{}{}
+	}
+	for _, raw := range sections {
+		section := strings.TrimSpace(raw)
+		switch section {
+		case "general", "appearance":
+			selected[section] = struct{}{}
+		default:
+			s.mu.Lock()
+			resolved := s.resolvedLocale
+			snapshot := s.snapshotLocked(false)
+			s.mu.Unlock()
+			return snapshot, i18n.ErrorData(resolved, i18n.KeySettingsErrInvalidSection, i18n.Data{"Section": raw})
+		}
+	}
+	defaults := Defaults()
+	return s.update(func(current Settings) Settings {
+		if _, ok := selected["general"]; ok {
+			current.Locale = defaults.Locale
+			current.MinimizeToTrayOnClose = defaults.MinimizeToTrayOnClose
+			current.AutoLaunch = defaults.AutoLaunch
+			current.AutoCheckUpdates = defaults.AutoCheckUpdates
+			current.MCPEnabled = defaults.MCPEnabled
+			current.MCPPort = defaults.MCPPort
+		}
+		if _, ok := selected["appearance"]; ok {
+			current.Appearance = defaults.Appearance
+			current.Accent = defaults.Accent
+			current.ReducedMotion = defaults.ReducedMotion
+			current.VideoThumbnailRandomFrame = defaults.VideoThumbnailRandomFrame
+			current.Zoom = defaults.Zoom
+			current.UIFontSize = defaults.UIFontSize
+			current.CodeFontSize = defaults.CodeFontSize
+		}
+		return current
+	})
+}
+
 // update 通过 writeMu 串行化写入：在 s.mu 外执行 OS 自启同步与磁盘落盘，
 // 仅在短持 s.mu 时读取基线与提交内存状态，保证并发步进不丢失且不阻塞主线程只读路径。
 func (s *Service) update(apply func(Settings) Settings) (Snapshot, error) {
@@ -282,6 +350,10 @@ func (s *Service) updateWithBroadcast(apply func(Settings) Settings, broadcast b
 	autoLaunchChanged := normalized.AutoLaunch != prev.AutoLaunch
 	if autoLaunchChanged && applier != nil {
 		if err := applier(normalized.AutoLaunch); err != nil {
+			// applier 可能已部分修改系统状态，失败时 best-effort 恢复到旧值，避免磁盘设置与系统状态漂移。
+			if rbErr := applier(prev.AutoLaunch); rbErr != nil {
+				log.Printf("interweave: failed to roll back auto-launch after applier error: %v", rbErr)
+			}
 			s.mu.Lock()
 			resolved := s.resolvedLocale
 			snapshot := s.snapshotLocked(false)

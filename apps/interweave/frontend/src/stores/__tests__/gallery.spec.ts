@@ -1,3 +1,4 @@
+import { defineLocal } from '@greypan/browser-kit'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
@@ -229,11 +230,16 @@ describe('gallery store & helpers', () => {
     expect(gallery.filteredResources.map(r => r.id)).toEqual(['vid-1', 'img-1', 'aud-1'])
   })
 
-  it('persists 3-tier cardSize to localStorage', () => {
+  it('persists 3-tier cardSize via browser-kit storage and reads legacy raw values', () => {
     const gallery = useGalleryStore()
     expect(gallery.cardSize).toBe('medium')
     gallery.cardSize = 'large'
-    expect(window.localStorage.getItem('interweave.gallery.cardSize')).toBe('large')
+    expect(defineLocal().get('interweave.gallery.cardSize')).toBe('large')
+
+    // 旧版裸字符串值仍可读取（codec 对无信封原文返回）。
+    window.localStorage.setItem('interweave.gallery.cardSize', 'small')
+    setActivePinia(createPinia())
+    expect(useGalleryStore().cardSize).toBe('small')
   })
 
   it('filterAndSortGallery matches keyword in title, note, tags, and location', () => {

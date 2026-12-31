@@ -33,6 +33,7 @@ import {
 import type { LibraryRuntime, SourceAvailabilityEventDTO } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
+import { getResourceDeleteBatchQueue } from '@/utils/library/resource-batch-queue'
 
 import type {
   ResourceDTO,
@@ -222,6 +223,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       updateTitle: async (resourceId, title) => resource({ id: resourceId, title }),
       updateNote: async (resourceId, note) => resource({ id: resourceId, note }),
       remove: async () => {},
+      removeMany: async () => ({ deleted_ids: [], failed_ids: [], failed_items: [] }),
       setTags: async () => resource(),
       findLocationMatches: async () => [],
       // 默认按「文件原样通过」展开：既有的文件拖入/粘贴用例路径不经变换直接入队。
@@ -246,6 +248,7 @@ function createRuntime(overrides: RuntimeOverrides = {}): LibraryRuntime {
       replaceScannedFile: async () => {
         throw new Error('not implemented')
       },
+      restoreSources: async () => [],
       refreshSource: async () => resource(),
       replaceResourceSource: async () => ({ resource: resource(), conflicts: [], displaced_resources: [] }),
       probeOnOpen: async () => ({
@@ -806,16 +809,20 @@ describe('LibraryPage：确认弹窗退场与延迟删除撤销', () => {
     }
   })
 
-  it('右键删除资源不弹确认框、立即隐藏并弹出撤销 toast，点击撤销恢复列表且不调用后端 remove', async () => {
-    const remove = vi.fn<LibraryRuntime['resources']['remove']>(async () => {})
-    runtimeStub.current = createRuntime({ resources: { remove } })
+  it('右键删除资源不弹确认框、立即隐藏并弹出撤销 toast，点击撤销恢复列表且不调用后端 removeMany', async () => {
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async resourceIds => ({
+      deleted_ids: [...resourceIds],
+      failed_ids: [],
+      failed_items: []
+    }))
+    runtimeStub.current = createRuntime({ resources: { removeMany } })
     const mounted = await mountPage()
 
     try {
       await openContextMenuAction(mounted.host, 'resource-1', '删除')
       await nextTick()
 
-      expect(remove).not.toHaveBeenCalled()
+      expect(removeMany).not.toHaveBeenCalled()
       expect(useLibraryStore().filteredResources).toHaveLength(0)
       expect(toastInfo).toHaveBeenCalledTimes(1)
       const [heading, options] = toastInfo.mock.calls[0]!
@@ -825,18 +832,18 @@ describe('LibraryPage：确认弹窗退场与延迟删除撤销', () => {
       options!.action!.onClick()
       await nextTick()
       expect(useLibraryStore().filteredResources).toHaveLength(1)
-      expect(remove).not.toHaveBeenCalled()
+      expect(removeMany).not.toHaveBeenCalled()
     } finally {
       await mounted.close()
     }
   })
 
   it('删除窗口到期提交失败时恢复资源、错误由 toast 呈现且可再次删除', async () => {
-    const remove = vi
-      .fn<LibraryRuntime['resources']['remove']>()
+    const removeMany = vi
+      .fn<LibraryRuntime['resources']['removeMany']>()
       .mockRejectedValueOnce(new Error('资源正在被使用'))
-      .mockResolvedValueOnce(undefined)
-    runtimeStub.current = createRuntime({ resources: { remove } })
+      .mockResolvedValueOnce({ deleted_ids: ['resource-1'], failed_ids: [], failed_items: [] })
+    runtimeStub.current = createRuntime({ resources: { removeMany } })
     const mounted = await mountPage()
 
     try {
@@ -846,6 +853,7 @@ describe('LibraryPage：确认弹窗退场与延迟删除撤销', () => {
 
       const firstToastOptions = toastInfo.mock.calls[0]![1]!
       firstToastOptions.onClose!()
+      await getResourceDeleteBatchQueue(runtimeStub.current!).flush()
       await flush()
 
       expect(toastError).toHaveBeenCalledWith('资源正在被使用', { position: 'top-center' })
@@ -856,9 +864,12 @@ describe('LibraryPage：确认弹窗退场与延迟删除撤销', () => {
       await nextTick()
       const secondToastOptions = toastInfo.mock.calls[1]![1]!
       secondToastOptions.onClose!()
+      await getResourceDeleteBatchQueue(runtimeStub.current!).flush()
       await flush()
 
-      expect(remove).toHaveBeenCalledTimes(2)
+      expect(removeMany).toHaveBeenCalledTimes(2)
+      expect(removeMany).toHaveBeenNthCalledWith(1, ['resource-1'])
+      expect(removeMany).toHaveBeenNthCalledWith(2, ['resource-1'])
       expect(useLibraryStore().resources).toHaveLength(0)
     } finally {
       await mounted.close()

@@ -1,3 +1,4 @@
+import { local } from '@greypan/browser-kit'
 import { canUseDOM } from '@greypan/browser-kit/env'
 
 import type { DemoLocale, MetaDocs } from '../content/loader'
@@ -250,7 +251,7 @@ export interface BrowserLocaleDependenciesOptions {
 }
 
 /**
- * `LocaleDependencies` 的浏览器默认值：偏好读写（裸字符串落盘，与 detect 的旧数据兼容）、
+ * `LocaleDependencies` 的浏览器默认值：偏好读写（经 `@greypan/browser-kit` 落盘，并兼容旧版裸字符串）、
  * navigator 语言序列与 `document.lang`。宿主只补框架绑定（wuchale 的 catalog 装载与本端的
  * meta loader），不复制这些默认值。
  */
@@ -263,19 +264,12 @@ export function createBrowserLocaleDependencies({
   return {
     readPreference: () => {
       if (!canUseDOM()) return null
-      try {
-        return typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
-      } catch {
-        return null
-      }
+      const value = local.get<unknown>(storageKey)
+      return typeof value === 'string' ? value : null
     },
     writePreference: locale => {
       if (!canUseDOM()) return
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, locale)
-      } catch {
-        // 隐私模式或受限上下文下忽略写入失败
-      }
+      local.set(storageKey, locale)
     },
     languages: () => {
       if (!canUseDOM() || typeof navigator === 'undefined') return []

@@ -226,8 +226,10 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 			minTagID = tid
 		}
 	}
-	targetBase := coreMinAngularSpeed +
-		hierarchyUnit(minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
+	baseMin := coreMinAngularSpeed / (1 - hierarchyNodeSpeedJitter)
+	baseMax := coreMaxAngularSpeed / (1 + hierarchyNodeSpeedJitter)
+	targetBase := baseMin +
+		hierarchyUnit(minTagID+":hierarchy-root-speed")*(baseMax-baseMin)
 	expectedSpeedByID := make(map[string]float64, len(nodes))
 	for _, n := range nodes {
 		if n.Kind != "cluster" {
@@ -235,6 +237,8 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 		}
 		h := heightByID[n.ID]
 		w := targetBase * math.Pow(hierarchyHeightDecay, float64(h-1))
+		nodeFactor := 1 + (hierarchyUnit(n.ID+":hierarchy-node-speed")*2-1)*hierarchyNodeSpeedJitter
+		w *= nodeFactor
 		if w > hierarchyMaxNodeOmega {
 			w = hierarchyMaxNodeOmega
 		}
@@ -858,7 +862,7 @@ func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
 	}
 }
 
-func TestHierarchyTwoStarMatchesLegacyBaselineExactly(t *testing.T) {
+func TestHierarchyTwoStarMatchesHeightAnchoredBaseline(t *testing.T) {
 	cases := []struct {
 		name      string
 		tags      []string
@@ -896,21 +900,28 @@ func TestHierarchyTwoStarMatchesLegacyBaselineExactly(t *testing.T) {
 			if tc.tags[1] < minTagID {
 				minTagID = tc.tags[1]
 			}
-			targetRoot := coreMinAngularSpeed +
-				hierarchyUnit(minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
-			legacySpeed := targetRoot
-			if legacySpeed > hierarchyMaxNodeOmega {
-				legacySpeed = hierarchyMaxNodeOmega
+			baseMin := coreMinAngularSpeed / (1 - hierarchyNodeSpeedJitter)
+			baseMax := coreMaxAngularSpeed / (1 + hierarchyNodeSpeedJitter)
+			targetBase := baseMin +
+				hierarchyUnit(minTagID+":hierarchy-root-speed")*(baseMax-baseMin)
+			nodeFactor := 1 + (hierarchyUnit(root.ID+":hierarchy-node-speed")*2-1)*hierarchyNodeSpeedJitter
+			expectedSpeed := targetBase * nodeFactor
+			if expectedSpeed > hierarchyMaxNodeOmega {
+				expectedSpeed = hierarchyMaxNodeOmega
 			}
-			if maxDist > 1 && legacySpeed*maxDist > hierarchyMaxNodeLinearV {
-				legacySpeed = hierarchyMaxNodeLinearV / maxDist
+			if maxDist > 1 && expectedSpeed*maxDist > hierarchyMaxNodeLinearV {
+				expectedSpeed = hierarchyMaxNodeLinearV / maxDist
 			}
-			legacySigned := legacySpeed * spinDirection(minTagID+":system-spin")
-			if diff := math.Abs(root.AngularSpeed - legacySigned); diff > 1e-15 {
-				t.Fatalf("2-star %s speed=%0.17g legacy=%0.17g diff=%g > 1e-15", tc.name, root.AngularSpeed, legacySigned, diff)
+			expectedSigned := expectedSpeed * spinDirection(minTagID+":system-spin")
+			expectedAbs := math.Abs(expectedSigned)
+			if expectedAbs < coreMinAngularSpeed-1e-9 || expectedAbs > coreMaxAngularSpeed+1e-9 {
+				t.Fatalf("2-star %s expected speed %f out of [%f, %f]", tc.name, expectedAbs, coreMinAngularSpeed, coreMaxAngularSpeed)
 			}
-			if diff := math.Abs(sys.CoreAngularSpeed - legacySigned); diff > 1e-15 {
-				t.Fatalf("2-star %s coreAngularSpeed=%0.17g legacy=%0.17g diff=%g > 1e-15", tc.name, sys.CoreAngularSpeed, legacySigned, diff)
+			if diff := math.Abs(root.AngularSpeed - expectedSigned); diff > 1e-15 {
+				t.Fatalf("2-star %s speed=%0.17g expected=%0.17g diff=%g > 1e-15", tc.name, root.AngularSpeed, expectedSigned, diff)
+			}
+			if diff := math.Abs(sys.CoreAngularSpeed - expectedSigned); diff > 1e-15 {
+				t.Fatalf("2-star %s coreAngularSpeed=%0.17g expected=%0.17g diff=%g > 1e-15", tc.name, sys.CoreAngularSpeed, expectedSigned, diff)
 			}
 		})
 	}
@@ -953,6 +964,8 @@ func TestHierarchyLeafParentSpeedConvergesAcrossSystemSizes(t *testing.T) {
 			}
 			baseW := baseSpeeds[0]
 
+			minRatio := (1 - hierarchyNodeSpeedJitter) / (1 + hierarchyNodeSpeedJitter)
+			maxRatio := 1 / minRatio
 			for _, starCount := range []int{3, 4, 5, 7, 8, 16, 24} {
 				speeds := measureHeight1Speeds(starCount)
 				if len(speeds) == 0 {
@@ -960,13 +973,87 @@ func TestHierarchyLeafParentSpeedConvergesAcrossSystemSizes(t *testing.T) {
 				}
 				for _, w := range speeds {
 					ratio := w / baseW
-					if ratio < 0.95 || ratio > 1.05 {
-						t.Fatalf("%d-star height=1 cluster speed %.6f diverged from 2-star baseline %.6f (ratio=%.3f)",
-							starCount, w, baseW, ratio)
+					if ratio < minRatio-1e-9 || ratio > maxRatio+1e-9 {
+						t.Fatalf("%d-star height=1 cluster speed %.6f outside node-jitter band around 2-star baseline %.6f (ratio=%.3f, band=[%.3f, %.3f])",
+							starCount, w, baseW, ratio, minRatio, maxRatio)
 					}
 				}
 			}
 		})
+	}
+}
+
+func TestHierarchySameHeightNodesHaveDistinctSpeeds(t *testing.T) {
+	tags := tagList(8)
+	stars, resources := exclusiveStarInput(tags, 2)
+	for i := 0; i+1 < len(tags); i++ {
+		resources = addShared(resources, fmt.Sprintf("res-pair-%02d", i), int64(1800000000+i), tags[i], tags[i+1])
+	}
+	resources = addShared(resources, "res-triple", 1800000100, tags[0], tags[1], tags[2])
+	resources = addShared(resources, "res-all", 1800000200, tags...)
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	sys := findSystemWithStars(res, 8)
+	if sys.ID == 0 {
+		t.Fatal("missing 8-star system")
+	}
+	nodes := nodesForSystem(res, sys.ID)
+	byID := make(map[string]StarNodeLayout, len(nodes))
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	heightByID := make(map[string]int, len(nodes))
+	var computeHeight func(id string) int
+	computeHeight = func(id string) int {
+		if h, ok := heightByID[id]; ok {
+			return h
+		}
+		n := byID[id]
+		if n.Kind == "leaf" {
+			heightByID[id] = 0
+			return 0
+		}
+		h := 1 + max(computeHeight(n.LeftID), computeHeight(n.RightID))
+		heightByID[id] = h
+		return h
+	}
+	for _, n := range nodes {
+		computeHeight(n.ID)
+	}
+	speedsByHeight := make(map[int][]float64)
+	for _, n := range nodes {
+		if n.Kind == "cluster" {
+			speedsByHeight[heightByID[n.ID]] = append(speedsByHeight[heightByID[n.ID]], math.Abs(n.AngularSpeed))
+		}
+	}
+	verifiedGroups := 0
+	for h, speeds := range speedsByHeight {
+		if len(speeds) < 2 {
+			continue
+		}
+		verifiedGroups++
+		sort.Float64s(speeds)
+		if speeds[len(speeds)-1]-speeds[0] <= 1e-4 {
+			t.Fatalf("height=%d cluster speeds are not distinguishable: %v", h, speeds)
+		}
+		for i := 1; i < len(speeds); i++ {
+			if speeds[i]-speeds[i-1] <= 1e-9 {
+				t.Fatalf("height=%d cluster speeds collide: %v", h, speeds)
+			}
+		}
+	}
+	if verifiedGroups == 0 {
+		t.Fatal("expected at least one height group with multiple cluster nodes")
+	}
+	for _, n := range nodes {
+		if n.Kind != "cluster" {
+			continue
+		}
+		if got := math.Abs(n.AngularSpeed); got <= 0 || got > hierarchyMaxNodeOmega+1e-9 {
+			t.Fatalf("node %s speed %f out of bounds", n.ID, got)
+		}
 	}
 }
 

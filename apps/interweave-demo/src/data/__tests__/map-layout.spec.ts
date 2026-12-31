@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { toRenderUniverse } from '../../../../interweave/frontend/src/pages/map/-utils/map-session'
 import { computeFitViewCamera } from '../../../../interweave/frontend/src/utils/map-engine/camera'
-import { evaluateUniversePositions } from '../../../../interweave/frontend/src/utils/map-engine/kinematics'
+import {
+  evaluateUniversePositions,
+  STAR_HIERARCHY_WOBBLE_MAX_OFFSET
+} from '../../../../interweave/frontend/src/utils/map-engine/kinematics'
 import { buildBridgeResources, buildLocalMapPage, buildUniverseDTO } from '../map-layout'
 import { createInitialDemoResources } from '../resources'
 
@@ -230,6 +233,11 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
     const dt = 0.5
     const atZero = evaluateUniversePositions(renderUniverse, 0)
     const atLater = evaluateUniversePositions(renderUniverse, dt)
+    const zeroNodes = atZero.nodes
+    const laterNodes = atLater.nodes
+    expect(zeroNodes).toBeDefined()
+    expect(laterNodes).toBeDefined()
+    if (!zeroNodes || !laterNodes) throw new Error('expected evaluated hierarchy nodes')
 
     for (const star of dto.stars) {
       const pos = atZero.stars.get(star.tag_id)!
@@ -239,13 +247,14 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
 
     const multiStarSystems = dto.systems.filter(sys => sys.multi_star)
     const distinctDeltaSystems: number[] = []
+    let rigidRotationChecks = 0
     for (const sys of multiStarSystems) {
       const byId = new Map(dto.nodes.filter(node => node.system_id === sys.id).map(node => [node.id, node] as const))
       const root = [...byId.values()].find(node => node.parent_id === '')!
       const sysZero = atZero.systems.get(sys.id)!
       const sysLater = atLater.systems.get(sys.id)!
       const angularDeltas: number[] = []
-      const rootChildDeltas: number[] = []
+      const rootChildDeltas: Array<{ delta: number; leafRadius: number }> = []
       for (const starId of sys.star_ids) {
         const p0 = atZero.stars.get(starId)!
         const p1 = atLater.stars.get(starId)!
@@ -260,11 +269,38 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         angularDeltas.push(delta)
         const leaf = byId.get(`star:${starId}`)!
         if (leaf.parent_id === root.id) {
-          rootChildDeltas.push(delta)
+          rootChildDeltas.push({ delta, leafRadius: Math.hypot(leaf.local_x, leaf.local_y) })
         }
       }
-      for (const delta of rootChildDeltas) {
-        expect(delta).toBeCloseTo(root.angular_speed * dt, 6)
+      for (const { delta, leafRadius } of rootChildDeltas) {
+        const maxWobbleAngle =
+          leafRadius <= STAR_HIERARCHY_WOBBLE_MAX_OFFSET
+            ? Math.PI
+            : Math.asin(STAR_HIERARCHY_WOBBLE_MAX_OFFSET / leafRadius)
+        expect(Math.abs(delta - root.angular_speed * dt)).toBeLessThanOrEqual(maxWobbleAngle + 1e-6)
+      }
+      // 非叶 cluster 子节点没有微扰，必须严格保持父节点角速度的刚体旋转，
+      // 避免叶节点较大的微扰上界掩盖旋转项丢失或角速度错误。
+      for (const node of byId.values()) {
+        if (node.kind === 'leaf' || node.parent_id === '') continue
+        const parent = byId.get(node.parent_id)!
+        const p0 = zeroNodes.get(parent.id)!
+        const p1 = laterNodes.get(parent.id)!
+        const n0 = zeroNodes.get(node.id)!
+        const n1 = laterNodes.get(node.id)!
+        const v0x = n0.x - p0.x
+        const v0y = n0.y - p0.y
+        const v1x = n1.x - p1.x
+        const v1y = n1.y - p1.y
+        expect(Math.hypot(v1x, v1y)).toBeCloseTo(Math.hypot(v0x, v0y), 6)
+        let delta = Math.atan2(v1y, v1x) - Math.atan2(v0y, v0x)
+        while (delta > Math.PI) delta -= 2 * Math.PI
+        while (delta < -Math.PI) delta += 2 * Math.PI
+        let diff = delta - parent.angular_speed * dt
+        while (diff > Math.PI) diff -= 2 * Math.PI
+        while (diff < -Math.PI) diff += 2 * Math.PI
+        expect(Math.abs(diff)).toBeLessThan(1e-5)
+        rigidRotationChecks += 1
       }
       if (sys.star_ids.length >= 3) {
         const spread = Math.max(...angularDeltas) - Math.min(...angularDeltas)
@@ -272,6 +308,7 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
       }
     }
     expect(distinctDeltaSystems.length).toBeGreaterThan(0)
+    expect(rigidRotationChecks).toBeGreaterThan(0)
   })
 
   it('spreads same-system planet angular speeds across a 20x dynamic range', async () => {

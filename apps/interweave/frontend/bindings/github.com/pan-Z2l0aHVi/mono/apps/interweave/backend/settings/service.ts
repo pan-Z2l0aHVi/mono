@@ -34,6 +34,22 @@ export function GetSettings(): $CancellablePromise<$models.Snapshot> {
 }
 
 /**
+ * ResetSettings 把指定分区恢复为默认值，并复用 UpdateSettings 的校验、OS 自启同步、
+ * 持久化、失败回滚与保序广播逻辑；支持一次传多个分区，重复分区自动去重。
+ * 
+ * 分区取值：general（语言、托盘、自启、更新检查、MCP 配置）与 appearance
+ * （主题、强调色、减少动画、缩略图随机截帧、缩放、界面/代码字号）。
+ * sections 为空（nil 或空切片）时等价于同时传入 general 与 appearance，恢复全部用户可配置设置；
+ * 内部的「跳过此版本」记录（SkippedUpdateVersion）不属于这两个分区，重置时保留不变。
+ * 只要包含未知分区就整体报错，不做部分重置，也不改动内存/磁盘/广播。
+ */
+export function ResetSettings(sections: string[]): $CancellablePromise<$models.Snapshot> {
+    return $Call.ByID(1760146416, sections).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * RetryMCP 在用户释放冲突端口后显式触发一次 MCP 协调重试。
  */
 export function RetryMCP(): $CancellablePromise<void> {

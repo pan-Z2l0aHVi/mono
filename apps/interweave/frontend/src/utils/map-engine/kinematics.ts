@@ -94,6 +94,17 @@ interface PrecomputedUniverseKinematics {
   nodeLocalY: Float64Array
   nodeAngularSpeed: Float64Array
   nodePauseKey: string[]
+  nodeWobbleAlong1: Float64Array
+  nodeWobbleAlong2: Float64Array
+  nodeWobbleAlongFreq1: Float64Array
+  nodeWobbleAlongFreq2: Float64Array
+  nodeWobbleRadialAmp: Float64Array
+  nodeWobbleRadialFreq: Float64Array
+  nodeWobbleInvR: Float64Array
+  nodeHasChildren: Uint8Array
+  nodeRotActive: Uint8Array
+  nodeRotCos: Float64Array
+  nodeRotSin: Float64Array
   nodeIndexById: Map<string, number>
   nodeRootIdxBySystem: Map<number, number>
   nodeStarIndices: Int32Array
@@ -174,6 +185,17 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
   const nodeLocalY = new Float64Array(nodeCount)
   const nodeAngularSpeed = new Float64Array(nodeCount)
   const nodePauseKey = Array.from({ length: nodeCount }, () => '')
+  const nodeWobbleAlong1 = new Float64Array(nodeCount)
+  const nodeWobbleAlong2 = new Float64Array(nodeCount)
+  const nodeWobbleAlongFreq1 = new Float64Array(nodeCount)
+  const nodeWobbleAlongFreq2 = new Float64Array(nodeCount)
+  const nodeWobbleRadialAmp = new Float64Array(nodeCount)
+  const nodeWobbleRadialFreq = new Float64Array(nodeCount)
+  const nodeWobbleInvR = new Float64Array(nodeCount)
+  const nodeHasChildren = new Uint8Array(nodeCount)
+  const nodeRotActive = new Uint8Array(nodeCount)
+  const nodeRotCos = new Float64Array(nodeCount)
+  const nodeRotSin = new Float64Array(nodeCount)
   const nodeIndexById = new Map<string, number>()
   const nodeRootIdxBySystem = new Map<number, number>()
   const nodeStarIndices = new Int32Array(nodeCount).fill(-1)
@@ -184,6 +206,7 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     nodeIds[i] = node.id
     nodeSystemId[i] = node.systemId
     nodeParentIdx[i] = node.parentId ? (nodeIndexById.get(node.parentId) ?? -1) : -1
+    if (nodeParentIdx[i] >= 0) nodeHasChildren[nodeParentIdx[i]!] = 1
     nodeLocalX[i] = node.localX
     nodeLocalY[i] = node.localY
     nodeAngularSpeed[i] = node.angularSpeed
@@ -195,6 +218,40 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
       nodeStars[i] = node.starId
       starNodeIdx.set(node.starId, i)
     }
+  }
+  // 层级路径下为每颗非单星叶恒星预计算有界独立微扰参数（按稳定 node id 哈希，t=0 恒为 0）。
+  // 参数只依赖拓扑，随 PrecomputedUniverseKinematics 一次性缓存，帧循环热路径零对象分配。
+  for (let i = 0; i < nodeCount; i++) {
+    if (!nodeStars[i]) continue
+    const parentIdx = nodeParentIdx[i]!
+    if (parentIdx < 0) continue
+    const parentNode = orderedNodes[parentIdx]!
+    if (parentNode.kind !== 'cluster' || parentNode.angularSpeed === 0) continue
+    const lx = nodeLocalX[i]!
+    const ly = nodeLocalY[i]!
+    const r = Math.hypot(lx, ly)
+    if (!(r > 1e-6)) continue
+    const seed = nodeIds[i]!
+    const alongBudget = Math.min(
+      HIERARCHY_WOBBLE_ALONG_MIN + hashUnit16(seed, 101) * (HIERARCHY_WOBBLE_ALONG_MAX - HIERARCHY_WOBBLE_ALONG_MIN),
+      r * 0.3
+    )
+    const radialBudget = Math.min(
+      HIERARCHY_WOBBLE_RADIAL_MIN + hashUnit16(seed, 107) * (HIERARCHY_WOBBLE_RADIAL_MAX - HIERARCHY_WOBBLE_RADIAL_MIN),
+      r * 0.12
+    )
+    const alongFreq = HIERARCHY_WOBBLE_ALONG_FREQ_MIN + hashUnit16(seed, 109) * HIERARCHY_WOBBLE_FREQ_SPAN
+    const radialFreq = HIERARCHY_WOBBLE_RADIAL_FREQ_MIN + hashUnit16(seed, 113) * HIERARCHY_WOBBLE_FREQ_SPAN
+    const alongDir1 = hashUnit16(seed, 127) >= 0.5 ? 1 : -1
+    const alongDir2 = hashUnit16(seed, 131) >= 0.5 ? 1 : -1
+    const radialDir = hashUnit16(seed, 137) >= 0.5 ? 1 : -1
+    nodeWobbleAlong1[i] = alongBudget * 0.62 * alongDir1
+    nodeWobbleAlongFreq1[i] = alongFreq
+    nodeWobbleAlong2[i] = alongBudget * 0.38 * alongDir2
+    nodeWobbleAlongFreq2[i] = alongFreq * 1.618
+    nodeWobbleRadialAmp[i] = radialBudget * radialDir
+    nodeWobbleRadialFreq[i] = radialFreq
+    nodeWobbleInvR[i] = 1 / r
   }
   const planetIndicesBySystem = new Map<number, number[]>()
   const planetIndexById = new Map<string, number>()
@@ -241,6 +298,17 @@ function getPrecomputedKinematics(universe: RenderUniverse): PrecomputedUniverse
     nodeLocalY,
     nodeAngularSpeed,
     nodePauseKey,
+    nodeWobbleAlong1,
+    nodeWobbleAlong2,
+    nodeWobbleAlongFreq1,
+    nodeWobbleAlongFreq2,
+    nodeWobbleRadialAmp,
+    nodeWobbleRadialFreq,
+    nodeWobbleInvR,
+    nodeHasChildren,
+    nodeRotActive,
+    nodeRotCos,
+    nodeRotSin,
     nodeIndexById,
     nodeRootIdxBySystem,
     nodeStarIndices,
@@ -330,6 +398,64 @@ export function evaluateSystemPosition(
 const STAR_WOBBLE_MIN_AMP = 36
 const STAR_WOBBLE_MAX_AMP = 68
 export const STAR_N_BODY_MAX_OFFSET = 88
+// 层级路径叶恒星切向/径向微扰：沿轨道切向双谐波 + 径向单谐波，逐星按稳定 node id 哈希；
+// 各分量幅度之和严格 ≤ 19px < STAR_HIERARCHY_WOBBLE_MAX_OFFSET，且 t=0 各 sin 项为 0。
+const HIERARCHY_WOBBLE_ALONG_MIN = 7
+const HIERARCHY_WOBBLE_ALONG_MAX = 14
+const HIERARCHY_WOBBLE_RADIAL_MIN = 2
+const HIERARCHY_WOBBLE_RADIAL_MAX = 5
+const HIERARCHY_WOBBLE_ALONG_FREQ_MIN = 0.24
+const HIERARCHY_WOBBLE_RADIAL_FREQ_MIN = 0.2
+const HIERARCHY_WOBBLE_FREQ_SPAN = 0.28
+export const STAR_HIERARCHY_WOBBLE_MAX_OFFSET = 20
+
+// 层级路径正弦查找表（2048 段，周期性闭包）：
+// - 微扰用线性插值，最大绝对误差约 1.2e-6，乘 ≤19px 位移幅度后 < 3e-5px，视觉与 Math.sin 无差别；
+// - 父节点旋转用三次 Hermite 插值（表值 + 导数），最大绝对误差约 2.3e-12，远低于亚像素阈值；
+// - 负角/大角通过 floor + 位掩码按周期自然回绕，表尾多留 1 点免分支。
+const SIN_LUT_SIZE = 2048
+const SIN_LUT_MASK = SIN_LUT_SIZE - 1
+const SIN_LUT_QUARTER = SIN_LUT_SIZE / 4
+const SIN_LUT_SCALE = SIN_LUT_SIZE / TWO_PI
+const SIN_LUT_STEP = TWO_PI / SIN_LUT_SIZE
+const SIN_LUT = new Float64Array(SIN_LUT_SIZE + 1)
+const SIN_LUT_DERIV = new Float64Array(SIN_LUT_SIZE + 1)
+for (let i = 0; i <= SIN_LUT_SIZE; i++) {
+  const angle = (i & SIN_LUT_MASK) * SIN_LUT_STEP
+  SIN_LUT[i] = Math.sin(angle)
+  SIN_LUT_DERIV[i] = Math.cos(angle) * SIN_LUT_STEP
+}
+
+function fastSin(angle: number): number {
+  const scaled = angle * SIN_LUT_SCALE
+  const index = Math.floor(scaled)
+  const frac = scaled - index
+  const base = index & SIN_LUT_MASK
+  const y0 = SIN_LUT[base]!
+  return y0 + (SIN_LUT[base + 1]! - y0) * frac
+}
+
+function fastSinHermiteScaled(scaled: number): number {
+  const index = Math.floor(scaled)
+  const frac = scaled - index
+  const frac2 = frac * frac
+  const frac3 = frac2 * frac
+  const base = index & SIN_LUT_MASK
+  const y0 = SIN_LUT[base]!
+  const y1 = SIN_LUT[base + 1]!
+  const m0 = SIN_LUT_DERIV[base]!
+  const m1 = SIN_LUT_DERIV[base + 1]!
+  return (
+    (2 * frac3 - 3 * frac2 + 1) * y0 +
+    (frac3 - 2 * frac2 + frac) * m0 +
+    (3 * frac2 - 2 * frac3) * y1 +
+    (frac3 - frac2) * m1
+  )
+}
+
+function fastCosHermiteScaled(scaled: number): number {
+  return fastSinHermiteScaled(scaled + SIN_LUT_QUARTER)
+}
 
 /**
  * 为 3 颗及以上恒星组成的多星星团计算单颗恒星在自身引力势阱内的独立有界混沌多体扰动：
@@ -623,6 +749,9 @@ export function evaluateUniversePositions(
 
     const rawX = pre.nodeScratchX
     const rawY = pre.nodeScratchY
+    const rotActive = pre.nodeRotActive
+    const rotCos = pre.nodeRotCos
+    const rotSin = pre.nodeRotSin
     for (let i = 0; i < pre.nodeCount; i++) {
       const parentIdx = pre.nodeParentIdx[i]!
       let x: number
@@ -632,25 +761,57 @@ export function evaluateUniversePositions(
         x = sysPos?.x ?? 0
         y = sysPos?.y ?? 0
       } else {
-        let coreTime = masterTime
-        if (hasNodeOffsets) {
-          coreTime = masterTime - (clocks.nodePauseOffsets!.get(pre.nodePauseKey[parentIdx]!) ?? 0)
+        let lx = pre.nodeLocalX[i]!
+        let ly = pre.nodeLocalY[i]!
+        const invR = pre.nodeWobbleInvR[i]!
+        if (invR !== 0) {
+          let coreTime = masterTime
+          if (hasNodeOffsets) {
+            coreTime = masterTime - (clocks.nodePauseOffsets!.get(pre.nodePauseKey[parentIdx]!) ?? 0)
+          }
+          if (coreTime !== 0) {
+            const along =
+              pre.nodeWobbleAlong1[i]! * fastSin(pre.nodeWobbleAlongFreq1[i]! * coreTime) +
+              pre.nodeWobbleAlong2[i]! * fastSin(pre.nodeWobbleAlongFreq2[i]! * coreTime)
+            const radial = pre.nodeWobbleRadialAmp[i]! * fastSin(pre.nodeWobbleRadialFreq[i]! * coreTime)
+            const ox = lx * invR
+            const oy = ly * invR
+            lx += radial * ox - along * oy
+            ly += radial * oy + along * ox
+          }
         }
-        const angle = pre.nodeAngularSpeed[parentIdx]! * coreTime
-        const lx = pre.nodeLocalX[i]!
-        const ly = pre.nodeLocalY[i]!
-        if (angle === 0) {
+        if (rotActive[parentIdx] === 0) {
           x = rawX[parentIdx]! + lx
           y = rawY[parentIdx]! + ly
         } else {
-          const cos = Math.cos(angle)
-          const sin = Math.sin(angle)
+          const cos = rotCos[parentIdx]!
+          const sin = rotSin[parentIdx]!
           x = rawX[parentIdx]! + lx * cos - ly * sin
           y = rawY[parentIdx]! + lx * sin + ly * cos
         }
       }
       rawX[i] = x
       rawY[i] = y
+      // 预序保证父节点先于子节点处理：每个有子节点的父节点每帧只算一次旋转，供所有直接子节点共享。
+      if (pre.nodeHasChildren[i] === 1) {
+        const angularSpeed = pre.nodeAngularSpeed[i]!
+        let angle = 0
+        if (angularSpeed !== 0) {
+          let coreTime = masterTime
+          if (hasNodeOffsets) {
+            coreTime = masterTime - (clocks.nodePauseOffsets!.get(pre.nodePauseKey[i]!) ?? 0)
+          }
+          angle = angularSpeed * coreTime
+        }
+        if (angle === 0) {
+          rotActive[i] = 0
+        } else {
+          const scaled = angle * SIN_LUT_SCALE
+          rotCos[i] = fastCosHermiteScaled(scaled)
+          rotSin[i] = fastSinHermiteScaled(scaled)
+          rotActive[i] = 1
+        }
+      }
       const off = transitionOffsets?.get(`node:${pre.nodeIds[i]!}`)
       const finalX = off ? x + off.x : x
       const finalY = off ? y + off.y : y

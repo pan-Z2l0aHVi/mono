@@ -3,12 +3,29 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
 )
+
+// RestoreSourceInputDTO 是批量找回中单项入口的输入：Snapshot 非空走扫描恢复，
+// 否则按 TargetType/Location 执行普通替换；冲突仍按 Result.Conflicts 返回给该 item。
+type RestoreSourceInputDTO struct {
+	SourceID   string             `json:"source_id"`
+	TargetType storage.SourceType `json:"target_type"`
+	Location   string             `json:"location"`
+	Snapshot   string             `json:"snapshot,omitempty"`
+}
+
+// RestoreSourceResultDTO 是批量找回按输入下标对齐的单项结果；单项失败只填 Error，不阻断整批。
+type RestoreSourceResultDTO struct {
+	Index  int                     `json:"index"`
+	Result *ReplaceSourceResultDTO `json:"result,omitempty"`
+	Error  string                  `json:"error,omitempty"`
+}
 
 // 作为 Wails 外观呈现 Source 能力，产品规则与写后完整视图回读由 core 承载。
 type SourceService struct {
@@ -87,6 +104,52 @@ func (s *SourceService) ReplaceResourceSource(
 		Resource:           resourceViewToDTOWithURLs(outcome.Resource, s.urls),
 		DisplacedResources: displaced,
 	}, nil
+}
+
+// RestoreSources 批量找回失效入口：逐项顺序执行以避免同批内位置冲突竞态，单条失败不阻断其余项，
+// 位置冲突作为该 item 的 Result.Conflicts 返回而不是整批报错；Snapshot 非空走扫描恢复。
+func (s *SourceService) RestoreSources(ctx context.Context, inputs []RestoreSourceInputDTO) ([]RestoreSourceResultDTO, error) {
+	results := make([]RestoreSourceResultDTO, 0, len(inputs))
+	for index, input := range inputs {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
+		results = append(results, s.restoreSource(ctx, index, input))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return results, ctxErr
+		}
+	}
+	return results, nil
+}
+
+func (s *SourceService) restoreSource(ctx context.Context, index int, input RestoreSourceInputDTO) RestoreSourceResultDTO {
+	result := RestoreSourceResultDTO{Index: index}
+	if strings.TrimSpace(input.SourceID) == "" {
+		result.Error = "source id is required"
+		return result
+	}
+	if strings.TrimSpace(input.Location) == "" {
+		result.Error = "location is required"
+		return result
+	}
+
+	if input.Snapshot != "" {
+		view, err := s.core.ReplaceScannedFileSource(ctx, input.SourceID, input.Location, input.Snapshot)
+		if err != nil {
+			result.Error = err.Error()
+			return result
+		}
+		result.Result = &ReplaceSourceResultDTO{Resource: resourceViewToDTOWithURLs(view, s.urls)}
+		return result
+	}
+
+	replaced, err := s.ReplaceResourceSource(ctx, input.SourceID, input.TargetType, input.Location, false)
+	if err != nil {
+		result.Error = err.Error()
+		return result
+	}
+	result.Result = replaced
+	return result
 }
 
 // 首选入口是用户的明确选择，不能出现多个候选。

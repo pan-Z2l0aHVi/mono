@@ -1123,6 +1123,25 @@ func TestDesktopShellInitStartsInLightModeWhenAutostartAndTrayEnabled(t *testing
 	}
 }
 
+func TestDesktopShellInitUsesStartInLightModeResolver(t *testing.T) {
+	host := &fakeDesktopHost{}
+	state := &fakeStateSource{minimizeToTray: true, locale: "zh-CN"}
+	lightRequested := false
+	sh := NewDesktopShell(host, state, Config{
+		MinSize:            WindowSize{Width: 400, Height: 600},
+		FallbackSize:       WindowSize{Width: 1280, Height: 800},
+		StartInLightMode:   false,
+		StartInLightModeFn: func() bool { return lightRequested },
+	})
+
+	// 延迟判定场景：构造时 false，Init 前才由启动事件解析为 true。
+	lightRequested = true
+	sh.Init()
+	if sh.Presence() != PresenceLightMode || len(host.createdIDs) != 0 {
+		t.Fatalf("expected resolver-driven light mode without window, got presence=%v created=%v", sh.Presence(), host.createdIDs)
+	}
+}
+
 func TestDesktopShellInitOpensWindowWhenAutostartWithoutTray(t *testing.T) {
 	host := &fakeDesktopHost{}
 	state := &fakeStateSource{minimizeToTray: false, locale: "zh-CN"}

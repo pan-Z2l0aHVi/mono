@@ -9,9 +9,10 @@ import {
   evaluateUniversePositions,
   planetOrbitKey,
   solveKeplerEccentricAnomaly,
+  STAR_HIERARCHY_WOBBLE_MAX_OFFSET,
   systemClockKey
 } from '../kinematics'
-import type { RenderUniverse } from '../types'
+import type { RenderPlanet, RenderStar, RenderStarNode, RenderUniverse } from '../types'
 
 function makeCosmologyUniverse(): RenderUniverse {
   const a = 120
@@ -642,5 +643,552 @@ describe('map/engine/kinematics', () => {
     expect(evaluateUniversePositions(uni, t, undefined, { visibleSystemIds: new Set() }).planets.size).toBe(0)
     expect(evaluateUniversePositions(uni, t, undefined, { visibleSystemIds: new Set([999]) }).planets.size).toBe(0)
     expect(evaluateUniversePositions(uni, t, undefined, { skipPlanets: true }).planets.size).toBe(0)
+  })
+})
+function rotatePoint(x: number, y: number, angle: number): { x: number; y: number } {
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  return { x: x * c - y * s, y: x * s + y * c }
+}
+
+function wrappedAngleDiff(a: number, b: number): number {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b))
+}
+
+function makeHierarchyNode(node: Partial<RenderStarNode> & Pick<RenderStarNode, 'id' | 'kind'>): RenderStarNode {
+  return {
+    systemId: 1,
+    parentId: '',
+    starId: '',
+    leftId: '',
+    rightId: '',
+    mass: 1,
+    envelopeRadius: 100,
+    localX: 0,
+    localY: 0,
+    angularSpeed: 0,
+    x: 0,
+    y: 0,
+    ...node
+  }
+}
+
+function makeHierarchyStar(id: string, node: RenderStarNode, centerX: number, centerY: number): RenderStar {
+  return {
+    id,
+    nodeId: node.id,
+    name: id,
+    color: 'blue' as TagColor,
+    systemId: 1,
+    x: node.x,
+    y: node.y,
+    localX: node.x - centerX,
+    localY: node.y - centerY,
+    radius: 14,
+    envelopeRadius: 60,
+    tiltAngle: 0,
+    degree: 1,
+    resourceCount: 2,
+    topPriority: true
+  }
+}
+
+function makeFourStarHierarchyUniverse(): RenderUniverse {
+  const centerX = 300
+  const centerY = -40
+  const root = makeHierarchyNode({
+    id: 'root',
+    kind: 'cluster',
+    leftId: 'left',
+    rightId: 'right',
+    mass: 4,
+    envelopeRadius: 300,
+    angularSpeed: 0.05,
+    x: centerX,
+    y: centerY
+  })
+  const left = makeHierarchyNode({
+    id: 'left',
+    kind: 'cluster',
+    parentId: 'root',
+    leftId: 'la',
+    rightId: 'lb',
+    mass: 2,
+    envelopeRadius: 140,
+    localX: -100,
+    localY: 0,
+    angularSpeed: 0.09,
+    x: centerX - 100,
+    y: centerY
+  })
+  const right = makeHierarchyNode({
+    id: 'right',
+    kind: 'cluster',
+    parentId: 'root',
+    leftId: 'lc',
+    rightId: 'ld',
+    mass: 2,
+    envelopeRadius: 140,
+    localX: 100,
+    localY: 0,
+    angularSpeed: 0.065,
+    x: centerX + 100,
+    y: centerY
+  })
+  const la = makeHierarchyNode({
+    id: 'la',
+    kind: 'leaf',
+    parentId: 'left',
+    starId: 'a',
+    localX: -45,
+    localY: 0,
+    x: left.x - 45,
+    y: centerY
+  })
+  const lb = makeHierarchyNode({
+    id: 'lb',
+    kind: 'leaf',
+    parentId: 'left',
+    starId: 'b',
+    localX: 45,
+    localY: 0,
+    x: left.x + 45,
+    y: centerY
+  })
+  const lc = makeHierarchyNode({
+    id: 'lc',
+    kind: 'leaf',
+    parentId: 'right',
+    starId: 'c',
+    localX: -55,
+    localY: 0,
+    x: right.x - 55,
+    y: centerY
+  })
+  const ld = makeHierarchyNode({
+    id: 'ld',
+    kind: 'leaf',
+    parentId: 'right',
+    starId: 'd',
+    localX: 55,
+    localY: 0,
+    x: right.x + 55,
+    y: centerY
+  })
+  const nodes = [root, left, right, la, lb, lc, ld]
+  const stars = [
+    makeHierarchyStar('a', la, centerX, centerY),
+    makeHierarchyStar('b', lb, centerX, centerY),
+    makeHierarchyStar('c', lc, centerX, centerY),
+    makeHierarchyStar('d', ld, centerX, centerY)
+  ]
+  const sOrbit = {
+    kind: 'exclusive' as const,
+    semiMajor: 50,
+    semiMinor: 40,
+    focusShift: 0,
+    rotation: 0.2,
+    initialPhase: 0.4,
+    angularSpeed: 0.18
+  }
+  const sOffset = rotatePoint(
+    Math.cos(sOrbit.initialPhase) * sOrbit.semiMajor,
+    Math.sin(sOrbit.initialPhase) * sOrbit.semiMinor,
+    sOrbit.rotation
+  )
+  const pOrbit = {
+    kind: 'shared' as const,
+    semiMajor: 80,
+    semiMinor: 65,
+    focusShift: 0,
+    rotation: -0.15,
+    initialPhase: 1.0,
+    angularSpeed: 0.1
+  }
+  const pOffset = rotatePoint(
+    Math.cos(pOrbit.initialPhase) * pOrbit.semiMajor,
+    Math.sin(pOrbit.initialPhase) * pOrbit.semiMinor,
+    pOrbit.rotation
+  )
+  const planets: RenderPlanet[] = [
+    {
+      id: 's-a',
+      title: 's-a',
+      kind: 'document' as ResourceKind,
+      thumbnailUrl: '',
+      available: true,
+      systemId: 1,
+      anchorNodeId: 'la',
+      starIds: ['a'],
+      shared: false,
+      x: la.x + sOffset.x,
+      y: la.y + sOffset.y,
+      radius: 8,
+      orbit: sOrbit
+    },
+    {
+      id: 'p-left',
+      title: 'p-left',
+      kind: 'web' as ResourceKind,
+      thumbnailUrl: '',
+      available: true,
+      systemId: 1,
+      anchorNodeId: 'left',
+      starIds: ['a', 'b'],
+      shared: true,
+      x: left.x + pOffset.x,
+      y: left.y + pOffset.y,
+      radius: 8,
+      orbit: pOrbit
+    }
+  ]
+  return {
+    systems: [
+      {
+        id: 1,
+        multiStar: true,
+        armIndex: 0,
+        spiralT: 1,
+        centerX,
+        centerY,
+        orbitRadius: Math.hypot(centerX, centerY),
+        initialAngle: Math.atan2(centerY, centerX),
+        angularSpeed: 0,
+        coreAngularSpeed: root.angularSpeed,
+        boundingRadius: 360,
+        starIds: ['a', 'b', 'c', 'd']
+      }
+    ],
+    stars,
+    nodes,
+    planets,
+    comets: [],
+    gravityLinks: [],
+    systemsEnvelopeRadius: 400,
+    maxSpiralT: 4.2,
+    galacticAngularSpeed: 0,
+    totalResourceCount: 6,
+    bounds: { minX: -400, maxX: 400, minY: -400, maxY: 400 },
+    topologyHash: 'hierarchy-motion'
+  }
+}
+
+function makeTwoStarHierarchyUniverse(): RenderUniverse {
+  const centerX = 120
+  const centerY = 80
+  const root = makeHierarchyNode({
+    id: 'root',
+    kind: 'cluster',
+    leftId: 'la',
+    rightId: 'lb',
+    mass: 2,
+    envelopeRadius: 240,
+    angularSpeed: 0.08,
+    x: centerX,
+    y: centerY
+  })
+  const la = makeHierarchyNode({
+    id: 'la',
+    kind: 'leaf',
+    parentId: 'root',
+    starId: 'a',
+    localX: -120,
+    localY: 0,
+    x: centerX - 120,
+    y: centerY
+  })
+  const lb = makeHierarchyNode({
+    id: 'lb',
+    kind: 'leaf',
+    parentId: 'root',
+    starId: 'b',
+    localX: 120,
+    localY: 0,
+    x: centerX + 120,
+    y: centerY
+  })
+  return {
+    systems: [
+      {
+        id: 1,
+        multiStar: true,
+        armIndex: 0,
+        spiralT: 1,
+        centerX,
+        centerY,
+        orbitRadius: Math.hypot(centerX, centerY),
+        initialAngle: Math.atan2(centerY, centerX),
+        angularSpeed: 0,
+        coreAngularSpeed: root.angularSpeed,
+        boundingRadius: 260,
+        starIds: ['a', 'b']
+      }
+    ],
+    stars: [makeHierarchyStar('a', la, centerX, centerY), makeHierarchyStar('b', lb, centerX, centerY)],
+    nodes: [root, la, lb],
+    planets: [],
+    comets: [],
+    gravityLinks: [],
+    systemsEnvelopeRadius: 300,
+    maxSpiralT: 4.2,
+    galacticAngularSpeed: 0,
+    totalResourceCount: 2,
+    bounds: { minX: -300, maxX: 300, minY: -300, maxY: 300 },
+    topologyHash: 'hierarchy-two-star'
+  }
+}
+
+describe('map/engine 层级多星运动差异', () => {
+  it('层级路径保留 t=0 静态布局、不同子簇角速度与恒星独立有界微扰，行星正确锚定', () => {
+    const uni = makeFourStarHierarchyUniverse()
+    const centerX = uni.systems[0]!.centerX
+    const centerY = uni.systems[0]!.centerY
+    const pos0 = evaluateUniversePositions(uni, 0)
+    for (const node of uni.nodes!) {
+      expect(pos0.nodes!.get(node.id)!.x).toBeCloseTo(node.x, 9)
+      expect(pos0.nodes!.get(node.id)!.y).toBeCloseTo(node.y, 9)
+    }
+    for (const star of uni.stars) {
+      expect(pos0.stars.get(star.id)!.x).toBeCloseTo(star.x, 9)
+      expect(pos0.stars.get(star.id)!.y).toBeCloseTo(star.y, 9)
+    }
+    for (const planet of uni.planets) {
+      expect(pos0.planets.get(planet.id)!.x).toBeCloseTo(planet.x, 9)
+      expect(pos0.planets.get(planet.id)!.y).toBeCloseTo(planet.y, 9)
+    }
+
+    const rootNode = uni.nodes!.find(n => n.id === 'root')!
+    const leftNode = uni.nodes!.find(n => n.id === 'left')!
+    const rightNode = uni.nodes!.find(n => n.id === 'right')!
+    expect(leftNode.angularSpeed).not.toBeCloseTo(rightNode.angularSpeed, 9)
+
+    const leaves: Array<[string, string, RenderStarNode, RenderStarNode]> = [
+      ['a', 'la', leftNode, uni.nodes!.find(n => n.id === 'la')!],
+      ['b', 'lb', leftNode, uni.nodes!.find(n => n.id === 'lb')!],
+      ['c', 'lc', rightNode, uni.nodes!.find(n => n.id === 'lc')!],
+      ['d', 'ld', rightNode, uni.nodes!.find(n => n.id === 'ld')!]
+    ]
+    const leafWobbleByTime = new Map<string, { angle: number; x: number; y: number }[]>()
+    let maxLeftPairAngleDiff = 0
+    let maxSpeedDiff = 0
+
+    const sampleTimes = [0.35, 0.8, 1.4, 2.3, 3.1, 4.2, 5.7, 7.4, 9.6, 12.5]
+    for (const t of sampleTimes) {
+      const pos = evaluateUniversePositions(uni, t)
+      const rootPos = pos.nodes!.get('root')!
+      expect(rootPos.x).toBeCloseTo(centerX, 9)
+      expect(rootPos.y).toBeCloseTo(centerY, 9)
+      const leftRigid = rotatePoint(leftNode.localX, leftNode.localY, rootNode.angularSpeed * t)
+      const rightRigid = rotatePoint(rightNode.localX, rightNode.localY, rootNode.angularSpeed * t)
+      const leftPos = pos.nodes!.get('left')!
+      const rightPos = pos.nodes!.get('right')!
+      expect(leftPos.x).toBeCloseTo(rootPos.x + leftRigid.x, 9)
+      expect(leftPos.y).toBeCloseTo(rootPos.y + leftRigid.y, 9)
+      expect(rightPos.x).toBeCloseTo(rootPos.x + rightRigid.x, 9)
+      expect(rightPos.y).toBeCloseTo(rootPos.y + rightRigid.y, 9)
+
+      for (const [starId, leafId, parent, leaf] of leaves) {
+        const starPos = pos.stars.get(starId)!
+        const leafPos = pos.nodes!.get(leafId)!
+        expect(starPos.x).toBeCloseTo(leafPos.x, 9)
+        expect(starPos.y).toBeCloseTo(leafPos.y, 9)
+        expect(Number.isFinite(starPos.x)).toBe(true)
+        expect(Number.isFinite(starPos.y)).toBe(true)
+
+        const parentPos = pos.nodes!.get(parent.id)!
+        const leafRigidOffset = rotatePoint(leaf.localX, leaf.localY, parent.angularSpeed * t)
+        const rigidX = parentPos.x + leafRigidOffset.x
+        const rigidY = parentPos.y + leafRigidOffset.y
+        const wobble = Math.hypot(starPos.x - rigidX, starPos.y - rigidY)
+        expect(wobble).toBeLessThanOrEqual(STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9)
+
+        const rigidAngle = Math.atan2(leafRigidOffset.y, leafRigidOffset.x)
+        const actualAngle = Math.atan2(starPos.y - parentPos.y, starPos.x - parentPos.x)
+        const wobbleAngle = wrappedAngleDiff(actualAngle, rigidAngle)
+        expect(Math.abs(wobbleAngle)).toBeLessThanOrEqual(Math.PI)
+        let bucket = leafWobbleByTime.get(starId)
+        if (!bucket) {
+          bucket = []
+          leafWobbleByTime.set(starId, bucket)
+        }
+        bucket.push({ angle: actualAngle, x: starPos.x, y: starPos.y })
+      }
+
+      const stars = ['a', 'b'].map(id => pos.stars.get(id)!)
+      const leftPosForPair = pos.nodes!.get('left')!
+      const angleA = Math.atan2(stars[0]!.y - leftPosForPair.y, stars[0]!.x - leftPosForPair.x)
+      const angleB = Math.atan2(stars[1]!.y - leftPosForPair.y, stars[1]!.x - leftPosForPair.x)
+      // 两颗星相对同一父簇仍近似对向，但独立微扰让二者角位移出现可见偏差。
+      const pairDiff = Math.abs(wrappedAngleDiff(angleA - angleB, Math.PI))
+      if (pairDiff > maxLeftPairAngleDiff) maxLeftPairAngleDiff = pairDiff
+
+      const next = evaluateUniversePositions(uni, t + 1 / 60)
+      const dtSec = 1 / 60
+      const speedA = Math.hypot(
+        (next.stars.get('a')!.x - stars[0]!.x) / dtSec,
+        (next.stars.get('a')!.y - stars[0]!.y) / dtSec
+      )
+      const speedB = Math.hypot(
+        (next.stars.get('b')!.x - stars[1]!.x) / dtSec,
+        (next.stars.get('b')!.y - stars[1]!.y) / dtSec
+      )
+      const speedDiff = Math.abs(speedA - speedB)
+      if (speedDiff > maxSpeedDiff) maxSpeedDiff = speedDiff
+      // 60Hz 单帧位移有界且无跳变。
+      expect(speedA * dtSec).toBeLessThan(2)
+      expect(speedB * dtSec).toBeLessThan(2)
+    }
+    expect(maxLeftPairAngleDiff).toBeGreaterThan(0.005)
+    expect(maxSpeedDiff).toBeGreaterThan(0.5)
+
+    // 不同父簇角速度不同：4.2s 后 a 与 c 绕各自父簇的基线角位移差显著。
+    const posT = evaluateUniversePositions(uni, 4.2)
+    const angleAround = (starId: string, parentId: string) => {
+      const sp = posT.stars.get(starId)!
+      const pp = posT.nodes!.get(parentId)!
+      return Math.atan2(sp.y - pp.y, sp.x - pp.x)
+    }
+    const angleAround0 = (starId: string, parentId: string) => {
+      const sp = pos0.stars.get(starId)!
+      const pp = pos0.nodes!.get(parentId)!
+      return Math.atan2(sp.y - pp.y, sp.x - pp.x)
+    }
+    const deltaA = wrappedAngleDiff(angleAround('a', 'left'), angleAround0('a', 'left'))
+    const deltaC = wrappedAngleDiff(angleAround('c', 'right'), angleAround0('c', 'right'))
+    expect(Math.abs(wrappedAngleDiff(deltaA, deltaC))).toBeGreaterThan(0.03)
+
+    // S 型行星随恒星微扰后的真实位置，P 型行星随 LCA cluster 节点位置。
+    const sPlanet = uni.planets.find(p => p.id === 's-a')!
+    const pPlanet = uni.planets.find(p => p.id === 'p-left')!
+    for (const t of [0, 1.3, 4.2]) {
+      const pos = evaluateUniversePositions(uni, t)
+      const starPos = pos.stars.get('a')!
+      const sOrbit = sPlanet.orbit
+      const theta = sOrbit.initialPhase + sOrbit.angularSpeed * t
+      const sOff = rotatePoint(Math.cos(theta) * sOrbit.semiMajor, Math.sin(theta) * sOrbit.semiMinor, sOrbit.rotation)
+      expect(pos.planets.get('s-a')!.x).toBeCloseTo(starPos.x + sOff.x, 8)
+      expect(pos.planets.get('s-a')!.y).toBeCloseTo(starPos.y + sOff.y, 8)
+
+      const leftPos = pos.nodes!.get('left')!
+      const pOrbit = pPlanet.orbit
+      const pTheta = pOrbit.initialPhase + pOrbit.angularSpeed * t
+      const pOff = rotatePoint(
+        Math.cos(pTheta) * pOrbit.semiMajor,
+        Math.sin(pTheta) * pOrbit.semiMinor,
+        pOrbit.rotation
+      )
+      expect(pos.planets.get('p-left')!.x).toBeCloseTo(leftPos.x + pOff.x, 8)
+      expect(pos.planets.get('p-left')!.y).toBeCloseTo(leftPos.y + pOff.y, 8)
+    }
+  })
+
+  it('双星层级路径不再刚体铁板一块：相对间距/质心微幅变化但仍受界且确定', () => {
+    const uni = makeTwoStarHierarchyUniverse()
+    const root = uni.nodes!.find(n => n.id === 'root')!
+    const la = uni.nodes!.find(n => n.id === 'la')!
+    const lb = uni.nodes!.find(n => n.id === 'lb')!
+    const pos0 = evaluateUniversePositions(uni, 0)
+    for (const node of uni.nodes!) {
+      expect(pos0.nodes!.get(node.id)!.x).toBeCloseTo(node.x, 9)
+      expect(pos0.nodes!.get(node.id)!.y).toBeCloseTo(node.y, 9)
+    }
+    const a0 = pos0.stars.get('a')!
+    const b0 = pos0.stars.get('b')!
+    const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y)
+
+    let minDist = d0
+    let maxDist = d0
+    let maxComDrift = 0
+    let maxAngularRateDiff = 0
+    let maxNonCollinear = 0
+    const sampleTimes = [0.3, 0.9, 1.6, 2.4, 3.5, 4.7, 6.2, 8.1, 10.3, 13.2]
+    const dt = 1 / 60
+
+    for (const t of sampleTimes) {
+      const pos = evaluateUniversePositions(uni, t)
+      const sys = pos.systems.get(1)!
+      const rootPos = pos.nodes!.get('root')!
+      expect(rootPos.x).toBeCloseTo(sys.x, 9)
+      expect(rootPos.y).toBeCloseTo(sys.y, 9)
+
+      const a = pos.stars.get('a')!
+      const b = pos.stars.get('b')!
+      expect(pos.nodes!.get('la')!.x).toBeCloseTo(a.x, 9)
+      expect(pos.nodes!.get('la')!.y).toBeCloseTo(a.y, 9)
+      expect(pos.nodes!.get('lb')!.x).toBeCloseTo(b.x, 9)
+      expect(pos.nodes!.get('lb')!.y).toBeCloseTo(b.y, 9)
+      expect(Number.isFinite(a.x)).toBe(true)
+      expect(Number.isFinite(b.x)).toBe(true)
+
+      const aRigid = rotatePoint(la.localX, la.localY, root.angularSpeed * t)
+      const bRigid = rotatePoint(lb.localX, lb.localY, root.angularSpeed * t)
+      expect(Math.hypot(a.x - rootPos.x - aRigid.x, a.y - rootPos.y - aRigid.y)).toBeLessThanOrEqual(
+        STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9
+      )
+      expect(Math.hypot(b.x - rootPos.x - bRigid.x, b.y - rootPos.y - bRigid.y)).toBeLessThanOrEqual(
+        STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9
+      )
+
+      const dist = Math.hypot(a.x - b.x, a.y - b.y)
+      if (dist < minDist) minDist = dist
+      if (dist > maxDist) maxDist = dist
+      expect(dist).toBeGreaterThan(d0 - 2 * STAR_HIERARCHY_WOBBLE_MAX_OFFSET)
+      expect(dist).toBeGreaterThan(100)
+
+      const comDrift = Math.hypot((a.x + b.x) * 0.5 - rootPos.x, (a.y + b.y) * 0.5 - rootPos.y)
+      if (comDrift > maxComDrift) maxComDrift = comDrift
+      expect(comDrift).toBeLessThanOrEqual(STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9)
+
+      const vecA = { x: a.x - rootPos.x, y: a.y - rootPos.y }
+      const vecB = { x: b.x - rootPos.x, y: b.y - rootPos.y }
+      const oppositeDeviation = Math.abs(
+        wrappedAngleDiff(Math.atan2(vecA.y, vecA.x) - Math.atan2(vecB.y, vecB.x), Math.PI)
+      )
+      if (oppositeDeviation > maxNonCollinear) maxNonCollinear = oppositeDeviation
+
+      const next = evaluateUniversePositions(uni, t + dt)
+      const aNext = next.stars.get('a')!
+      const bNext = next.stars.get('b')!
+      const angA0 = Math.atan2(vecA.y, vecA.x)
+      const angB0 = Math.atan2(vecB.y, vecB.x)
+      const angAN = Math.atan2(aNext.y - rootPos.y, aNext.x - rootPos.x)
+      const angBN = Math.atan2(bNext.y - rootPos.y, bNext.x - rootPos.x)
+      const rateA = wrappedAngleDiff(angAN, angA0) / dt
+      const rateB = wrappedAngleDiff(angBN, angB0) / dt
+      const rateDiff = Math.abs(rateA - rateB)
+      if (rateDiff > maxAngularRateDiff) maxAngularRateDiff = rateDiff
+      const stepA = Math.hypot(aNext.x - a.x, aNext.y - a.y)
+      const stepB = Math.hypot(bNext.x - b.x, bNext.y - b.y)
+      expect(Number.isFinite(stepA)).toBe(true)
+      expect(Number.isFinite(stepB)).toBe(true)
+      expect(stepA).toBeLessThan(2)
+      expect(stepB).toBeLessThan(2)
+    }
+
+    expect(maxDist - minDist).toBeGreaterThan(0.5)
+    expect(maxNonCollinear).toBeGreaterThan(0.005)
+    expect(maxComDrift).toBeGreaterThan(0.5)
+    expect(maxAngularRateDiff).toBeGreaterThan(0.005)
+    expect(d0).toBeGreaterThan(0)
+
+    // 确定性：相同输入/时间重复求值完全一致。
+    const t = 4.2
+    const first = evaluateUniversePositions(uni, t)
+    const second = evaluateUniversePositions(uni, t)
+    expect(second.stars.get('a')).toEqual(first.stars.get('a'))
+    expect(second.stars.get('b')).toEqual(first.stars.get('b'))
+
+    // 节点暂停偏移冻结父节点旋转与叶微扰，恢复后继续演进。
+    const sysKey = systemClockKey(uni.systems[0]!)
+    const frozen = evaluateUniversePositions(uni, {
+      masterTime: t,
+      galacticPauseOffset: 0,
+      nodePauseOffsets: new Map([[sysKey, t]]),
+      planetOrbitPauseOffsets: new Map()
+    })
+    expect(frozen.stars.get('a')!.x).toBeCloseTo(a0.x, 9)
+    expect(frozen.stars.get('a')!.y).toBeCloseTo(a0.y, 9)
+    expect(frozen.stars.get('b')!.x).toBeCloseTo(b0.x, 9)
+    expect(frozen.stars.get('b')!.y).toBeCloseTo(b0.y, 9)
   })
 })

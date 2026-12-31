@@ -36,6 +36,7 @@ function createRuntime(
         throw new Error('未使用')
       },
       remove: async () => {},
+      removeMany: async () => ({ deleted_ids: [], failed_ids: [], failed_items: [] }),
       setTags: async () => {
         throw new Error('未使用')
       },
@@ -61,6 +62,7 @@ function createRuntime(
       replaceScannedFile: async () => {
         throw new Error('not implemented')
       },
+      restoreSources: async () => [],
       refreshSource: async () => {
         throw new Error('未使用')
       },

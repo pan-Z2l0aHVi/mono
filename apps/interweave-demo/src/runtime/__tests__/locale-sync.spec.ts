@@ -98,6 +98,63 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
     expect(zhGuideAfterCustom?.sources[0]?.media_url).toMatch(/samples\/mcp-integration\.en\.md$/)
   })
 
+  it('resetSettings restores each section independently and keeps the other section intact', async () => {
+    const settings = createSettingsRuntime()
+    await settings.update({
+      locale: 'en',
+      appearance: 'dark',
+      accent: '#ffbe00',
+      reducedMotion: true,
+      videoThumbnailRandomFrame: true,
+      minimizeToTrayOnClose: true,
+      autoLaunch: true,
+      autoCheckUpdates: true,
+      zoom: 120,
+      uiFontSize: 18,
+      codeFontSize: 16,
+      mcpEnabled: true,
+      mcpPort: 39000
+    })
+
+    const generalReset = await settings.resetSettings(['general'])
+    expect(generalReset.locale).toBe('system')
+    expect(generalReset.minimizeToTrayOnClose).toBe(false)
+    expect(generalReset.autoLaunch).toBe(false)
+    expect(generalReset.autoCheckUpdates).toBe(false)
+    expect(generalReset.mcpEnabled).toBe(false)
+    expect(generalReset.mcpPort).toBe(38415)
+    expect(generalReset.appearance).toBe('dark')
+    expect(generalReset.accent).toBe('#ffbe00')
+    expect(generalReset.reducedMotion).toBe(true)
+    expect(generalReset.videoThumbnailRandomFrame).toBe(true)
+    expect(generalReset.zoom).toBe(120)
+    expect(generalReset.uiFontSize).toBe(18)
+    expect(generalReset.codeFontSize).toBe(16)
+
+    await settings.update({
+      locale: 'en',
+      minimizeToTrayOnClose: true,
+      autoLaunch: true,
+      autoCheckUpdates: true,
+      mcpEnabled: true,
+      mcpPort: 39001
+    })
+    const appearanceReset = await settings.resetSettings(['appearance'])
+    expect(appearanceReset.appearance).toBe('system')
+    expect(appearanceReset.accent).toBe('#0088fe')
+    expect(appearanceReset.reducedMotion).toBe(false)
+    expect(appearanceReset.videoThumbnailRandomFrame).toBe(false)
+    expect(appearanceReset.zoom).toBe(100)
+    expect(appearanceReset.uiFontSize).toBe(14)
+    expect(appearanceReset.codeFontSize).toBe(12)
+    expect(appearanceReset.locale).toBe('en')
+    expect(appearanceReset.minimizeToTrayOnClose).toBe(true)
+    expect(appearanceReset.autoLaunch).toBe(true)
+    expect(appearanceReset.autoCheckUpdates).toBe(true)
+    expect(appearanceReset.mcpEnabled).toBe(true)
+    expect(appearanceReset.mcpPort).toBe(39001)
+  })
+
   it('recognizes both ?chrome=macos and ?chrome=mac in System.IsMac()', () => {
     vi.stubGlobal('window', { location: { search: '?chrome=macos' } })
     expect(System.IsMac()).toBe(true)
@@ -156,5 +213,38 @@ describe('interweave-demo bilingual runtime & web resource size', () => {
       channel.port1.close()
       channel.port2.close()
     }
+  })
+
+  it('resetSettings supports multiple sections and empty array resets all defaults', async () => {
+    const settings = createSettingsRuntime()
+    await settings.update({
+      locale: 'en',
+      appearance: 'dark',
+      accent: '#ffbe00',
+      reducedMotion: true,
+      videoThumbnailRandomFrame: true,
+      minimizeToTrayOnClose: true,
+      autoLaunch: true,
+      autoCheckUpdates: true,
+      zoom: 120,
+      uiFontSize: 18,
+      codeFontSize: 16,
+      mcpEnabled: true,
+      mcpPort: 39000
+    })
+
+    const both = await settings.resetSettings(['general', 'appearance', 'general'])
+    expect(both.locale).toBe('system')
+    expect(both.mcpPort).toBe(38415)
+    expect(both.appearance).toBe('system')
+    expect(both.zoom).toBe(100)
+
+    await settings.update({ locale: 'en', appearance: 'dark', accent: '#ffbe00', mcpPort: 39002, zoom: 120 })
+    const all = await settings.resetSettings([])
+    expect(all.locale).toBe('system')
+    expect(all.appearance).toBe('system')
+    expect(all.accent).toBe('#0088fe')
+    expect(all.mcpPort).toBe(38415)
+    expect(all.zoom).toBe(100)
   })
 })

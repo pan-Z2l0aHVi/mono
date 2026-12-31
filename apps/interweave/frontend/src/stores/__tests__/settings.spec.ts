@@ -2,7 +2,13 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { isSnapshot, type MCPStatus, type SettingsRuntime, type Snapshot } from '@/services/settings'
+import {
+  isSnapshot,
+  type MCPStatus,
+  type SettingsResetSection,
+  type SettingsRuntime,
+  type Snapshot
+} from '@/services/settings'
 import { getThumbnailVersion, resetThumbnailState } from '@/utils/library/thumbnail-state'
 
 import { onAccentFor, useSettingsStore } from '../settings'
@@ -49,6 +55,7 @@ function mcpStatus(overrides: Partial<MCPStatus> = {}): MCPStatus {
 /** 只实现 store 真正用到的方法，用来观察转发而不是启动 Wails runtime。 */
 function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus()) {
   const updates: unknown[] = []
+  const resetSectionCalls: SettingsResetSection[][] = []
   let current = initial
   let currentMCPStatus = initialMCPStatus
   const listeners = new Set<(next: Snapshot) => void>()
@@ -60,6 +67,38 @@ function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus(
     update: async patch => {
       updates.push(patch)
       current = fromPartial<Snapshot>({ ...current, ...patch })
+      for (const listener of listeners) listener(current)
+      return current
+    },
+    resetSettings: async (sections = []) => {
+      resetSectionCalls.push(sections)
+      const resetAll = sections.length === 0
+      let next = { ...current }
+      if (resetAll || sections.includes('general')) {
+        next = {
+          ...next,
+          locale: 'system',
+          resolvedLocale: 'zh-CN',
+          minimizeToTrayOnClose: false,
+          autoLaunch: false,
+          autoCheckUpdates: false,
+          mcpEnabled: false,
+          mcpPort: 38416
+        }
+      }
+      if (resetAll || sections.includes('appearance')) {
+        next = {
+          ...next,
+          appearance: 'system',
+          accent: '#0088fe',
+          reducedMotion: false,
+          videoThumbnailRandomFrame: false,
+          zoom: 100,
+          uiFontSize: 14,
+          codeFontSize: 12
+        }
+      }
+      current = fromPartial<Snapshot>(next)
       for (const listener of listeners) listener(current)
       return current
     },
@@ -78,7 +117,7 @@ function fakeRuntime(initial: Snapshot, initialMCPStatus: MCPStatus = mcpStatus(
     currentMCPStatus = next
     for (const listener of mcpListeners) listener(next)
   }
-  return { runtime, updates, retryMCP, emitMCPStatus }
+  return { runtime, updates, resetSectionCalls, retryMCP, emitMCPStatus }
 }
 
 describe('settings store', () => {
@@ -242,6 +281,7 @@ describe('settings store', () => {
         }
         return snapshot({ appearance: 'dark' })
       },
+      resetSettings: async () => snapshot(),
       onChanged: () => () => {},
       getMCPStatus: async () => mcpStatus(),
       retryMCP: async () => {},
@@ -255,6 +295,193 @@ describe('settings store', () => {
     expect(store.appearance).toBe('system')
   })
 
+  it('resetSettings 恢复常规分区并保留外观分区', async () => {
+    const { runtime, resetSectionCalls } = fakeRuntime(
+      snapshot({
+        locale: 'en',
+        appearance: 'dark',
+        accent: '#ffbe00',
+        reducedMotion: true,
+        videoThumbnailRandomFrame: true,
+        minimizeToTrayOnClose: true,
+        autoLaunch: true,
+        autoCheckUpdates: true,
+        zoom: 120,
+        uiFontSize: 18,
+        codeFontSize: 16,
+        mcpEnabled: true,
+        mcpPort: 39000
+      })
+    )
+    const store = useSettingsStore()
+    await store.load(runtime)
+
+    await store.resetSettings(['general'], runtime)
+
+    expect(resetSectionCalls).toEqual([['general']])
+    expect(store.locale).toBe('system')
+    expect(store.minimizeToTrayOnClose).toBe(false)
+    expect(store.autoLaunch).toBe(false)
+    expect(store.autoCheckUpdates).toBe(false)
+    expect(store.mcpEnabled).toBe(false)
+    expect(store.mcpPort).toBe(38416)
+    expect(store.appearance).toBe('dark')
+    expect(store.accent).toBe('#ffbe00')
+    expect(store.reducedMotion).toBe(true)
+    expect(store.videoThumbnailRandomFrame).toBe(true)
+    expect(store.zoom).toBe(120)
+    expect(store.uiFontSize).toBe(18)
+    expect(store.codeFontSize).toBe(16)
+  })
+
+  it('resetSettings 恢复外观分区并保留常规分区', async () => {
+    const { runtime, resetSectionCalls } = fakeRuntime(
+      snapshot({
+        locale: 'en',
+        appearance: 'dark',
+        accent: '#ffbe00',
+        reducedMotion: true,
+        videoThumbnailRandomFrame: true,
+        minimizeToTrayOnClose: true,
+        autoLaunch: true,
+        autoCheckUpdates: true,
+        zoom: 120,
+        uiFontSize: 18,
+        codeFontSize: 16,
+        mcpEnabled: true,
+        mcpPort: 39000
+      })
+    )
+    const store = useSettingsStore()
+    await store.load(runtime)
+
+    await store.resetSettings(['appearance'], runtime)
+
+    expect(resetSectionCalls).toEqual([['appearance']])
+    expect(store.appearance).toBe('system')
+    expect(store.accent).toBe('#0088fe')
+    expect(store.reducedMotion).toBe(false)
+    expect(store.videoThumbnailRandomFrame).toBe(false)
+    expect(store.zoom).toBe(100)
+    expect(store.uiFontSize).toBe(14)
+    expect(store.codeFontSize).toBe(12)
+    expect(store.locale).toBe('en')
+    expect(store.minimizeToTrayOnClose).toBe(true)
+    expect(store.autoLaunch).toBe(true)
+    expect(store.autoCheckUpdates).toBe(true)
+    expect(store.mcpEnabled).toBe(true)
+    expect(store.mcpPort).toBe(39000)
+  })
+
+  it('resetSettings 支持多分区与空数组恢复全部设置', async () => {
+    const { runtime, resetSectionCalls } = fakeRuntime(
+      snapshot({ locale: 'en', appearance: 'dark', accent: '#ffbe00', mcpPort: 39000, zoom: 120 })
+    )
+    const store = useSettingsStore()
+    await store.load(runtime)
+
+    await store.resetSettings(['general', 'appearance', 'general'], runtime)
+    expect(resetSectionCalls).toEqual([['general', 'appearance', 'general']])
+    expect(store.locale).toBe('system')
+    expect(store.appearance).toBe('system')
+    expect(store.mcpPort).toBe(38416)
+    expect(store.zoom).toBe(100)
+
+    await store.patch({ locale: 'en', appearance: 'dark', accent: '#ffbe00', mcpPort: 39002, zoom: 120 }, runtime)
+    await store.resetSettings([], runtime)
+    expect(resetSectionCalls.at(-1)).toEqual([])
+    expect(store.locale).toBe('system')
+    expect(store.appearance).toBe('system')
+    expect(store.mcpPort).toBe(38416)
+    expect(store.zoom).toBe(100)
+  })
+
+  it('resetSettings 排在未完成的 patch 之后执行并回写最终快照', async () => {
+    const order: string[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>(resolve => {
+      releaseFirst = resolve
+    })
+    const { runtime } = fakeRuntime(snapshot({ appearance: 'dark' }))
+    runtime.update = async patch => {
+      order.push(`update:${patch.appearance ?? ''}`)
+      await firstGate
+      return snapshot({ appearance: patch.appearance ?? 'system' })
+    }
+    runtime.resetSettings = async (sections = []) => {
+      order.push(`reset:${sections.join(',')}`)
+      return snapshot({ appearance: 'system' })
+    }
+    const store = useSettingsStore()
+
+    const p1 = store.setAppearance('dark', runtime)
+    const p2 = store.resetSettings(['appearance'], runtime)
+    await Promise.resolve()
+    expect(order).toEqual(['update:dark'])
+
+    releaseFirst()
+    await Promise.all([p1, p2])
+
+    expect(order).toEqual(['update:dark', 'reset:appearance'])
+    expect(store.appearance).toBe('system')
+  })
+
+  it('resetSettings 后紧跟 patch 时较早的 reset 响应不会覆盖新快照', async () => {
+    const order: string[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>(resolve => {
+      releaseFirst = resolve
+    })
+    const { runtime } = fakeRuntime(snapshot({ appearance: 'dark' }))
+    runtime.resetSettings = async (sections = []) => {
+      order.push(`reset:${sections.join(',')}`)
+      await firstGate
+      return snapshot({ appearance: 'system' })
+    }
+    runtime.update = async patch => {
+      order.push(`update:${patch.appearance ?? ''}`)
+      return snapshot({ appearance: patch.appearance ?? 'system' })
+    }
+    const store = useSettingsStore()
+
+    const p1 = store.resetSettings(['appearance'], runtime)
+    const p2 = store.setAppearance('dark', runtime)
+    await Promise.resolve()
+    expect(order).toEqual(['reset:appearance'])
+
+    releaseFirst()
+    await Promise.all([p1, p2])
+
+    expect(order).toEqual(['reset:appearance', 'update:dark'])
+    expect(store.appearance).toBe('dark')
+  })
+
+  it('resetSettings 失败时记录原因并回读', async () => {
+    let resetCalls = 0
+    const runtime: SettingsRuntime = {
+      isAvailable: true,
+      get: async () => snapshot({ appearance: 'system', accent: '#0088fe' }),
+      update: async () => snapshot(),
+      resetSettings: async () => {
+        resetCalls++
+        throw new Error('磁盘只读')
+      },
+      onChanged: () => () => {},
+      getMCPStatus: async () => mcpStatus(),
+      retryMCP: async () => {},
+      onMCPStatusChanged: () => () => {}
+    }
+    const store = useSettingsStore()
+    store.applySnapshot(snapshot({ appearance: 'dark', accent: '#ffbe00' }))
+
+    await store.resetSettings(['appearance'], runtime)
+
+    expect(resetCalls).toBe(1)
+    expect(store.error).toBe('磁盘只读')
+    expect(store.appearance).toBe('system')
+    expect(store.accent).toBe('#0088fe')
+  })
+
   it('读取失败保留默认快照并记录原因', async () => {
     const runtime: SettingsRuntime = {
       isAvailable: true,
@@ -262,6 +489,7 @@ describe('settings store', () => {
         throw new Error('读取失败')
       },
       update: async () => snapshot(),
+      resetSettings: async () => snapshot(),
       onChanged: () => () => {},
       getMCPStatus: async () => mcpStatus(),
       retryMCP: async () => {},

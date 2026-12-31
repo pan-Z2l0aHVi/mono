@@ -236,6 +236,124 @@ describe('SettingsDialog', () => {
     }
   })
 
+  it('常规分区底部提供「恢复默认」卡片按钮，点击后调用 resetSettings 并回写默认快照', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    settings.applySnapshot({
+      ...settings.snapshot,
+      locale: 'en',
+      resolvedLocale: 'en',
+      minimizeToTrayOnClose: true,
+      autoLaunch: true,
+      autoCheckUpdates: true,
+      mcpEnabled: true,
+      mcpPort: 39000
+    })
+    const resetSettings = vi.spyOn(settings, 'resetSettings').mockImplementation(async sections => {
+      if (!sections?.includes('general')) return
+      settings.applySnapshot({
+        ...settings.snapshot,
+        locale: 'system',
+        resolvedLocale: 'zh-CN',
+        minimizeToTrayOnClose: false,
+        autoLaunch: false,
+        autoCheckUpdates: false,
+        mcpEnabled: false,
+        mcpPort: 38416
+      })
+    })
+
+    try {
+      await nextTick()
+      expect(mounted.host.querySelector('[data-settings-reset-section="appearance"]')).toBeNull()
+      const panel = dialogElement(mounted.host).querySelector('.overflow-y-auto .flex.min-h-full.flex-col > div')
+      const button = panel?.querySelector<HTMLButtonElement>('[data-settings-reset-section="general"]')
+      if (!button || !panel) throw new Error('常规分区「恢复默认」按钮未渲染')
+      expect(button.type).toBe('button')
+      expect(button.textContent?.trim()).toBe('恢复默认')
+      expect(button.parentElement).toBe(panel.lastElementChild)
+      expect(button.parentElement?.className).toContain('rounded-[18px]')
+      expect(button.parentElement?.className).toContain('bg-(--wui-color-surface)')
+      expect(button.className).toContain('text-(--wui-color-text-secondary)')
+
+      const localeSelect = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="语言"]')
+      const autoLaunchSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="开机自启"]')
+      if (!localeSelect || !autoLaunchSwitch) throw new Error('常规分区控件未渲染')
+      expect(localeSelect.value).toBe('en')
+      expect(autoLaunchSwitch.checked).toBe(true)
+
+      button.click()
+      await nextTick()
+
+      expect(resetSettings).toHaveBeenCalledWith(['general'])
+      expect(localeSelect.value).toBe('system')
+      expect(autoLaunchSwitch.checked).toBe(false)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('外观分区底部提供「恢复默认」卡片按钮，点击后调用 resetSettings 并回写默认快照', async () => {
+    const mounted = mountDialog(() => {})
+    const settings = useSettingsStore()
+    settings.applySnapshot({
+      ...settings.snapshot,
+      appearance: 'dark',
+      accent: '#ffbe00',
+      reducedMotion: true,
+      videoThumbnailRandomFrame: true,
+      zoom: 120,
+      uiFontSize: 18,
+      codeFontSize: 16
+    })
+    const resetSettings = vi.spyOn(settings, 'resetSettings').mockImplementation(async sections => {
+      if (!sections?.includes('appearance')) return
+      settings.applySnapshot({
+        ...settings.snapshot,
+        appearance: 'system',
+        accent: '#0088fe',
+        reducedMotion: false,
+        videoThumbnailRandomFrame: false,
+        zoom: 100,
+        uiFontSize: 14,
+        codeFontSize: 12
+      })
+    })
+
+    try {
+      await nextTick()
+      selectTrigger(segmentedByLabel(mounted.host, '设置分区'), 'appearance')
+      await nextTick()
+
+      expect(mounted.host.querySelector('[data-settings-reset-section="general"]')).toBeNull()
+      const panel = dialogElement(mounted.host).querySelector('.overflow-y-auto .flex.min-h-full.flex-col > div')
+      const button = panel?.querySelector<HTMLButtonElement>('[data-settings-reset-section="appearance"]')
+      if (!button || !panel) throw new Error('外观分区「恢复默认」按钮未渲染')
+      expect(button.type).toBe('button')
+      expect(button.textContent?.trim()).toBe('恢复默认')
+      expect(button.parentElement).toBe(panel.lastElementChild)
+      expect(button.parentElement?.className).toContain('rounded-[18px]')
+      expect(button.parentElement?.className).toContain('bg-(--wui-color-surface)')
+      expect(button.className).toContain('text-(--wui-color-text-secondary)')
+
+      const reducedMotionSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="减少动画"]')
+      const zoomSlider = mounted.host.querySelector<WebUiSlider>('web-ui-slider[aria-label="界面缩放"]')
+      if (!reducedMotionSwitch || !zoomSlider) throw new Error('外观分区控件未渲染')
+      expect(reducedMotionSwitch.checked).toBe(true)
+      expect(zoomSlider.value).toBe(120)
+
+      button.click()
+      await nextTick()
+
+      expect(resetSettings).toHaveBeenCalledWith(['appearance'])
+      expect(segmentedByLabel(mounted.host, '主题模式').value).toBe('system')
+      expect(reducedMotionSwitch.checked).toBe(false)
+      expect(zoomSlider.value).toBe(100)
+    } finally {
+      mounted.close()
+    }
+  })
+
   it('常规分区通用组内展示开机自启与自动检查更新开关（无独立网络分组），复用 HelpTooltip 并回写 store', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
@@ -565,6 +683,9 @@ describe('SettingsDialog', () => {
       expect(mounted.host.textContent).toContain('Status')
       expect(mounted.host.textContent).toContain('Port')
       expect(mounted.host.textContent).toContain('Stopped')
+      expect(mounted.host.querySelector('[data-settings-reset-section="general"]')?.textContent?.trim()).toBe(
+        'Restore defaults'
+      )
 
       const select = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="Language"]')
       if (!select) throw new Error('Language select 未渲染')
