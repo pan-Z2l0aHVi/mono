@@ -3,6 +3,11 @@
 import type { WebUiDropdown } from '@greypan/web-ui'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+import closeIcon from '@/assets/icons/window-close.svg?raw'
+import maximizeIcon from '@/assets/icons/window-maximize.svg?raw'
+import menuIcon from '@/assets/icons/window-menu.svg?raw'
+import minimizeIcon from '@/assets/icons/window-minimize.svg?raw'
+import restoreIcon from '@/assets/icons/window-restore.svg?raw'
 import { createMenuTreeRuntime, type MenuTreeRuntime } from '@/services/menu/tree'
 
 import WindowsMenuItems from './components/windows-menu-items/index.vue'
@@ -66,9 +71,7 @@ const captionButtonClass =
           data-windows-menu-hamburger
           @pointerdown="controller.captureFocusAndSelection"
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M2 3.5h10M2 7h10M2 10.5h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-          </svg>
+          <span class="inline-flex" v-html="menuIcon"></span>
         </button>
         <WindowsMenuItems :items="menuItems" @select="controller.selectItem" />
       </web-ui-dropdown>
@@ -96,9 +99,7 @@ const captionButtonClass =
 
     <div aria-label="窗口控制" class="relative z-10 flex shrink-0 items-center">
       <button type="button" :class="captionButtonClass" aria-label="最小化" @click="controller.minimise">
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-          <path d="M1 5h8" stroke="currentColor" stroke-width="1" stroke-linecap="square" />
-        </svg>
+        <span class="inline-flex" v-html="minimizeIcon"></span>
       </button>
       <!--
         Snap Layouts：只有最大化键需要标非客户区。Wails 在 composition hosting 就绪时把这块
@@ -113,17 +114,8 @@ const captionButtonClass =
         :aria-label="isMaximised ? '还原' : '最大化'"
         @click="controller.toggleMaximise"
       >
-        <svg v-if="isMaximised" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-          <path
-            d="M3 3V1.5h5.5V7H7M1.5 3H7v5.5H1.5V3Z"
-            stroke="currentColor"
-            stroke-width="1"
-            stroke-linejoin="miter"
-          />
-        </svg>
-        <svg v-else width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-          <rect x="1.5" y="1.5" width="7" height="7" stroke="currentColor" stroke-width="1" />
-        </svg>
+        <span v-if="isMaximised" class="inline-flex" v-html="restoreIcon"></span>
+        <span v-else class="inline-flex" v-html="maximizeIcon"></span>
       </button>
       <button
         type="button"
@@ -131,9 +123,7 @@ const captionButtonClass =
         aria-label="关闭"
         @click="controller.close"
       >
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-          <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1" stroke-linecap="square" />
-        </svg>
+        <span class="inline-flex" v-html="closeIcon"></span>
       </button>
     </div>
   </header>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
+import cornerGripIcon from '@/assets/interweave/icon-corner-grip.svg?raw'
 import { useSiteLocale } from '@/i18n/locale'
 import { useSiteTheme } from '@/utils/theme'
 
@@ -7,6 +8,7 @@ import { SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { buildInterweaveDemoUrl, postInterweaveDemoSettings } from '../-utils/demo-url'
 import { MAX_HEIGHT, MIN_HEIGHT, MIN_WIDTH, type ResizeEdge, useResizableFrame } from '../-utils/use-resizable-frame'
 
+import { InlineSvg } from './InlineSvg'
 import { InterweaveWindowSkeleton } from './InterweaveWindowSkeleton'
 
 export function LiveDemoSection() {
@@ -262,19 +264,11 @@ export function LiveDemoSection() {
             [
               {
                 edge: 'bottom-left' as const,
-                pos: 'right-[calc(100%+8px)] cursor-nesw-resize',
-                lines: [
-                  [2.5, 2.5, 9.5, 9.5],
-                  [2.5, 7, 5, 9.5]
-                ]
+                pos: 'right-[calc(100%+8px)] cursor-nesw-resize'
               },
               {
                 edge: 'bottom-right' as const,
-                pos: 'left-[calc(100%+8px)] cursor-nwse-resize',
-                lines: [
-                  [9.5, 2.5, 2.5, 9.5],
-                  [9.5, 7, 7, 9.5]
-                ]
+                pos: 'left-[calc(100%+8px)] cursor-nwse-resize'
               }
             ] as const
           ).map(corner => (
@@ -288,21 +282,12 @@ export function LiveDemoSection() {
               onKeyDown={event => handleResizeKeyDown(corner.edge, event)}
               className={`${SITE_FOCUS_RING_CLASS} group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
             >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 12 12"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                aria-hidden="true"
-                className={`transition-colors duration-150 ${cornerGripClass(corner.edge)}`}
-              >
-                {corner.lines.map(([x1, y1, x2, y2], idx) => (
-                  <line key={idx} x1={x1} y1={y1} x2={x2} y2={y2} />
-                ))}
-              </svg>
+              <InlineSvg
+                markup={cornerGripIcon}
+                className={`inline-flex transition-colors duration-150 ${
+                  corner.edge === 'bottom-left' ? '-scale-x-100' : ''
+                } ${cornerGripClass(corner.edge)}`}
+              />
             </div>
           ))}
         </div>

@@ -1,4 +1,11 @@
+import layersIcon from '@/assets/interweave/icon-why-layers.svg?raw'
+import unionIcon from '@/assets/interweave/icon-why-union.svg?raw'
+import unlockedIcon from '@/assets/interweave/icon-why-unlocked.svg?raw'
+
 import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
+
+import { InlineSvg } from './InlineSvg'
+
 export function WhyInterweaveSection() {
   const pillars = [
     {
@@ -6,45 +13,14 @@ export function WhyInterweaveSection() {
       eyebrow: '多维归属',
       title: '一份资料，多重归属',
       description: '不再为放进哪个文件夹纠结。贴上多个标签，同一份资料自然融入每个相关主题。',
-      icon: (
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 3 4 7.5 12 12l8-4.5L12 3Z" />
-          <path d="m4 12.5 8 4.5 8-4.5" />
-          <path d="m4 17 8 4.5 8-4.5" />
-        </svg>
-      )
+      icon: <InlineSvg markup={layersIcon} />
     },
     {
       id: 'fragmented-sources',
       eyebrow: '一处相逢',
       title: '本地与网页，不再分隔',
       description: '本地的图像、音视频与文档，连同收藏的网页灵感，都在同一片空间里自由交汇。',
-      icon: (
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="8" cy="12" r="5" />
-          <circle cx="16" cy="12" r="5" />
-        </svg>
-      )
+      icon: <InlineSvg markup={unionIcon} />
     },
     {
       id: 'lock-in-dilemma',
@@ -52,22 +28,7 @@ export function WhyInterweaveSection() {
       title: '文件始终属于你',
       description:
         '不把素材锁进私有库。应用运行时自由编辑、改名或移动目录，依然静默跟随；即便原件走散，也能随时扫描找回。',
-      icon: (
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M10 13a5 5 0 0 0 7.54.54l2.92-2.92a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-2.92 2.92a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-        </svg>
-      )
+      icon: <InlineSvg markup={unlockedIcon} />
     }
   ]
 

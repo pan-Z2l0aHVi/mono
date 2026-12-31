@@ -6,6 +6,8 @@ export interface TextSegment {
   numeric: boolean
 }
 
+// 与 apps/interweave/extensions/rich-text-editor/src/components/numeric-segments.ts 的
+// splitNumericSegments 保持同构；扩展独立打包无法导入宿主实现，修改规则时两处同步。
 const NUMERIC_SEGMENT_PATTERN = /\d+(?:[.,:-]\d+)*(?:\s*\/\s*\d+(?:[.,:-]\d+)*)*/g
 
 /**

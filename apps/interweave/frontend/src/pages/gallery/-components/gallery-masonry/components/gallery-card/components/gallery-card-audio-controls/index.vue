@@ -2,6 +2,7 @@
 import { lucidePlay } from '@greypan/icons/lucide'
 import { computed } from 'vue'
 
+import pauseIcon from '@/assets/icons/pause.svg?raw'
 import type { GalleryCardSize } from '@/stores/gallery'
 
 const AUDIO_RIPPLE_LAYERS = [0, 1, 2, 3] as const
@@ -50,17 +51,12 @@ const playMetrics = computed(() => AUDIO_PLAY_METRICS[props.cardSize])
         :aria-label="playing ? `暂停 ${title}` : `播放 ${title}`"
         @click.stop="emit('toggle')"
       >
-        <svg
+        <span
           v-if="playing"
-          :width="playMetrics.icon"
-          :height="playMetrics.icon"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <rect x="6" y="5" width="4" height="14" rx="1" />
-          <rect x="14" y="5" width="4" height="14" rx="1" />
-        </svg>
+          class="inline-flex [&_svg]:size-full"
+          :style="{ width: `${playMetrics.icon}px`, height: `${playMetrics.icon}px` }"
+          v-html="pauseIcon"
+        ></span>
         <web-ui-icon v-else :icon="lucidePlay" :size="playMetrics.icon" />
       </web-ui-button>
     </div>

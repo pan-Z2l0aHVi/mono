@@ -44,10 +44,8 @@ import { shake } from '@greypan/web-ui/components/shake'
 import { toast } from '@greypan/web-ui/components/toast'
 import { useRef, useState } from 'react'
 
+import avatarSvg from '@/assets/avatar.svg'
 import { useUiStore } from '@/stores/ui'
-
-const AVATAR_SVG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' fill='%234f46e5'/%3E%3Ccircle cx='48' cy='42' r='18' fill='%23c7d2fe'/%3E%3Ccircle cx='48' cy='86' r='26' fill='%23a5b4fc'/%3E%3C/svg%3E"
 
 const gradientImage = (label: string, from: string, to: string) =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -615,7 +613,7 @@ export function ComponentsOverview() {
         text={ELLIPSIS_TEXT}
       ></web-ui-middle-ellipsis>
 
-      <web-ui-avatar data-overview-component="avatar" src={AVATAR_SVG} alt="Grey" size={36}></web-ui-avatar>
+      <web-ui-avatar data-overview-component="avatar" src={avatarSvg} alt="Grey" size={36}></web-ui-avatar>
       <web-ui-avatar name="Grey Pan" size={36}></web-ui-avatar>
       <web-ui-avatar shape="square" alt="Web UI" size={36}></web-ui-avatar>
 
@@ -626,7 +624,7 @@ export function ComponentsOverview() {
         <web-ui-icon icon={lucideBell} size={22}></web-ui-icon>
       </web-ui-badge>
       <web-ui-badge className="mr-1" dot>
-        <web-ui-avatar src={AVATAR_SVG} alt="Grey" size={32}></web-ui-avatar>
+        <web-ui-avatar src={avatarSvg} alt="Grey" size={32}></web-ui-avatar>
       </web-ui-badge>
 
       <web-ui-spinner data-overview-component="spinner" size={16}></web-ui-spinner>

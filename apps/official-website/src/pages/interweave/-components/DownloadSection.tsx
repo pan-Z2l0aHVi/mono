@@ -1,9 +1,12 @@
 import { lucideArrowUpRight } from '@greypan/icons/lucide'
 
+import shieldIcon from '@/assets/interweave/icon-download-shield.svg?raw'
 import { interweaveImageUrl } from '@/utils/media'
 
 import { IW_SECTION_HEADING_CLASS, SITE_FOCUS_RING_CLASS } from '../-styles/classes'
 import { RELEASES_FALLBACK_URL, REPO_URL, formatFileSize, useLatestInterweaveRelease } from '../-utils/releases'
+
+import { InlineSvg } from './InlineSvg'
 
 export function DownloadSection() {
   const { status, release, platform } = useLatestInterweaveRelease()
@@ -255,20 +258,7 @@ export function DownloadSection() {
             className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f59e0b]/15 text-[#b45309] dark:text-[#fbbf24]"
             aria-hidden="true"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
+            <InlineSvg markup={shieldIcon} />
           </div>
           <div>
             <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--site-ink)]">首次打开须知</h3>

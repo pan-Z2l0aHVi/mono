@@ -121,6 +121,26 @@ async function mountEditor(content: string, appearance: 'light' | 'dark' = 'ligh
 }
 
 describe('builtin.rich-text-editor inside <web-ui-theme> ShadowRoot (browser)', () => {
+  it('protects lossy Markdown and renders the syntax count in monospace tabular numerals', async () => {
+    const lossyMd = '---\ntitle: Test\n---\n\n正文含 ![img](./a.png) 内嵌图片'
+    const { app } = await mountEditor(lossyMd)
+    try {
+      await vi.waitFor(() => {
+        expect(container!.querySelector('[data-testid="status-protected"]')).not.toBeNull()
+      })
+      const pill = container!.querySelector<HTMLElement>('[data-testid="status-protected"]')!
+      const count = pill.querySelector<HTMLElement>('.iw-rte-numeric')
+      expect(count).not.toBeNull()
+      expect(count?.textContent?.trim()).toBe('2')
+      expect(pill.textContent?.replace(/\s+/g, ' ')).toContain('检测到 2 类扩展 Markdown 语法')
+      const cs = getComputedStyle(count!)
+      expect(cs.fontFamily).toMatch(/ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas/i)
+      expect(cs.fontVariantNumeric).toContain('tabular-nums')
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('renders GFM + <iw-callout> Shadow DOM, opens floating toolbar on selection, supports slash menu & resource switch', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)

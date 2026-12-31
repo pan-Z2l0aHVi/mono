@@ -4,6 +4,7 @@ import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiEvent, WebUiInput } from '@greypan/web-ui'
 import { computed, nextTick, ref } from 'vue'
 
+import checkIcon from '@/assets/icons/check.svg?raw'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import ResourceFilterPanel from '@/components/resource-filter-panel/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
@@ -230,14 +231,7 @@ function handleSearchInput(event: WebUiEvent<WebUiInput, 'input'>) {
               aria-label="完成选择"
               @click="handleSelectionToggle"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  fill-rule="evenodd"
-                  d="M18.381 5.354a.75.75 0 0 1 .265 1.027l-7.087 12a.75.75 0 0 1-1.164.16L5.48 13.838a.75.75 0 0 1 1.038-1.084l4.23 4.051L17.353 5.62a.75.75 0 0 1 1.027-.265"
-                  clip-rule="evenodd"
-                />
-              </svg>
+              <span class="inline-flex" v-html="checkIcon"></span>
             </web-ui-button>
           </web-ui-tooltip>
         </template>

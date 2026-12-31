@@ -18,6 +18,7 @@ import {
 } from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils/pending-exclusions'
 import FolderTileIcon from '@/components/folder-tile-icon/index.vue'
 import HelpTooltip from '@/components/help-tooltip/index.vue'
+import { MonoDigits } from '@/components/mono-digits'
 import ResourceThumbnail from '@/components/resource-thumbnail/index.vue'
 import { useLingering } from '@/composables/use-lingering'
 import { scheduleUndoable } from '@/composables/use-undo-toast'
@@ -297,9 +298,12 @@ async function handleClearDeletedFiles() {
         @change="handleExclusionsTabChange"
       >
         <web-ui-segmented-trigger value="manual">排除列表</web-ui-segmented-trigger>
-        <web-ui-segmented-trigger value="deleted">{{
-          deletedFileExclusions.length > 0 ? `已移除（${deletedFileExclusions.length}）` : '已移除'
-        }}</web-ui-segmented-trigger>
+        <web-ui-segmented-trigger value="deleted">
+          <span
+            ><MonoDigits
+              :text="deletedFileExclusions.length > 0 ? `已移除（${deletedFileExclusions.length}）` : '已移除'"
+          /></span>
+        </web-ui-segmented-trigger>
       </web-ui-segmented>
       <div v-if="exclusionsTab === 'manual'" class="flex min-h-0 flex-1 flex-col">
         <div class="mx-3.5 mb-1.5 flex shrink-0 items-center">

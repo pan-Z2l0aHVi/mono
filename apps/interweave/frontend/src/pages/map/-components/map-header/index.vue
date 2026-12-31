@@ -6,6 +6,7 @@ import { materialSymbolsMotionSensorActiveRounded } from '@greypan/icons/materia
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 
+import { MonoDigits } from '@/components/mono-digits'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
 import { useExpandingField } from '@/composables/use-expanding-field'
@@ -328,7 +329,7 @@ defineExpose({
                     <span class="truncate font-medium">{{ item.name }}</span>
                   </span>
                   <span class="flex shrink-0 items-center gap-1.5 text-xs text-(--wui-color-text-secondary)">
-                    <span class="tabular-nums">{{ item.resourceCount }}</span>
+                    <MonoDigits :text="item.resourceCount" whole />
                   </span>
                 </button>
               </template>

@@ -38,6 +38,7 @@ import { toast } from '@greypan/web-ui/components/toast'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 
+import avatarSvg from '@/assets/avatar-gradient.svg'
 import Codeblock from '@/components/codeblock/index.vue'
 import { useUiStore } from '@/stores/ui'
 
@@ -70,9 +71,6 @@ const AGENT_SKILL_COMMAND_NODES = [
       '<pre class="shiki mdm-code"><code><span class="line"><span class="line-number">1</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">npx</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF"> skills add pan-Z2l0aHVi/mono --skill greypan-ui</span></span></code></pre>'
   }
 ]
-
-const AVATAR_SVG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' fill='url(%23g)'/%3E%3Ccircle cx='48' cy='40' r='16' fill='%23eef2ff' fill-opacity='0.95'/%3E%3Ccircle cx='48' cy='84' r='26' fill='%23e0e7ff' fill-opacity='0.9'/%3E%3C/svg%3E"
 
 // 精选模式展示 16 张卡（4 组 × 4 张：core=general+layout、form、display、feedback），桌面端固定 2 列对称大卡。
 const FEATURED_COMPONENT_PATHS = new Set([
@@ -567,7 +565,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
               </div>
 
               <div v-else-if="link.path === '/components/avatar'" class="flex items-center gap-3">
-                <web-ui-avatar :src="AVATAR_SVG" alt="Grey" :size="40"></web-ui-avatar>
+                <web-ui-avatar :src="avatarSvg" alt="Grey" :size="40"></web-ui-avatar>
                 <web-ui-avatar name="Grey Pan" :size="40"></web-ui-avatar>
                 <web-ui-avatar shape="square" alt="Web UI" :size="40"></web-ui-avatar>
               </div>

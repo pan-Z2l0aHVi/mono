@@ -4,6 +4,8 @@ import { heroiconsXMark16Solid } from '@greypan/icons/heroicons'
 import { lucideLock } from '@greypan/icons/lucide'
 import { computed } from 'vue'
 
+import { MONO_DIGITS_CLASS } from '@/components/mono-digits'
+
 export type TagPillState = 'default' | 'include' | 'exclude'
 export type TagPillPrefixTone = 'accent' | 'danger' | 'muted'
 
@@ -201,9 +203,12 @@ const containerClass = computed(() => {
         aria-hidden="true"
       />
     </span>
-    <span v-if="count !== undefined" class="ml-0.5 shrink-0 opacity-55 tabular-nums" :class="TAG_PILL_TEXT_CLASS">{{
-      count
-    }}</span>
+    <span
+      v-if="count !== undefined"
+      class="ml-0.5 shrink-0 opacity-55"
+      :class="[TAG_PILL_TEXT_CLASS, MONO_DIGITS_CLASS]"
+      >{{ count }}</span
+    >
     <web-ui-button
       v-if="showClose"
       class="shrink-0 opacity-65 transition-opacity hover:opacity-100 [--wui-button-color:currentColor]"

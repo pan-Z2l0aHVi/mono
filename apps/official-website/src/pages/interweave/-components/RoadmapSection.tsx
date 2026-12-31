@@ -1,4 +1,11 @@
+import feedsIcon from '@/assets/interweave/icon-roadmap-feeds.svg?raw'
+import formatsIcon from '@/assets/interweave/icon-roadmap-formats.svg?raw'
+import sourcesIcon from '@/assets/interweave/icon-roadmap-sources.svg?raw'
+
 import { IW_SECTION_HEADING_CLASS } from '../-styles/classes'
+
+import { InlineSvg } from './InlineSvg'
+
 // cspell:words webdav epub
 export function RoadmapSection() {
   const tracks = [
@@ -8,23 +15,7 @@ export function RoadmapSection() {
       title: '更多专业格式与阅读器',
       description: '为深度阅读与创作格式提供原生级预览、批注与编辑能力，按需装配、各司其职。',
       items: ['PDF 深度阅读与批注', 'EPUB / 电子书', 'Markdown 笔记', 'Office 文档', '设计稿与 3D 预览'],
-      icon: (
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-          <path d="M8 7h6" />
-          <path d="M8 11h8" />
-        </svg>
-      )
+      icon: <InlineSvg markup={formatsIcon} />
     },
     {
       id: 'sources',
@@ -32,21 +23,7 @@ export function RoadmapSection() {
       title: '私有云与流媒体直连',
       description: '不止于本机硬盘。通过协议扩展直连私有存储与媒体库，不搬运文件即可同库检索与流畅播放。',
       items: ['WebDAV / SMB', 'NAS 私有云', 'S3 / 对象存储', '私有云流媒体播放'],
-      icon: (
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-        </svg>
-      )
+      icon: <InlineSvg markup={sourcesIcon} />
     },
     {
       id: 'feeds',
@@ -54,23 +31,7 @@ export function RoadmapSection() {
       title: '信息订阅与开放生态',
       description: '将持续更新的订阅源与社区灵感汇入同一座星图，并向开发者开放标准扩展协议。',
       items: ['RSS / Atom 订阅', '播客与稍后阅读', '第三方扩展包', '自定义工作流'],
-      icon: (
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 11a9 9 0 0 1 9 9" />
-          <path d="M4 4a16 16 0 0 1 16 16" />
-          <circle cx="5" cy="19" r="1" />
-        </svg>
-      )
+      icon: <InlineSvg markup={feedsIcon} />
     }
   ]
 

@@ -27,6 +27,7 @@ import { toast } from '@greypan/web-ui/components/toast'
 import { useNavigate } from '@tanstack/react-router'
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
+import avatarSvg from '@/assets/avatar-gradient.svg'
 import Codeblock from '@/components/codeblock'
 import { useUiStore } from '@/stores/ui'
 
@@ -58,9 +59,6 @@ const AGENT_SKILL_COMMAND_NODES = [
 
 const AGENT_SKILL_TITLE = 'Agent Skill'
 const AGENT_SKILL_NAME = 'greypan-ui'
-
-const AVATAR_SVG =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' fill='url(%23g)'/%3E%3Ccircle cx='48' cy='40' r='16' fill='%23eef2ff' fill-opacity='0.95'/%3E%3Ccircle cx='48' cy='84' r='26' fill='%23e0e7ff' fill-opacity='0.9'/%3E%3C/svg%3E"
 
 // 产品名、图片替代文本与组件名都是专有名词，中英两版保持一致，因此不进 wuchale 语料。
 const PRODUCT_NAME = 'Web UI'
@@ -399,7 +397,7 @@ function Home() {
       case '/components/avatar':
         return (
           <div className="flex items-center gap-3">
-            <web-ui-avatar src={AVATAR_SVG} alt="Grey" size={40}></web-ui-avatar>
+            <web-ui-avatar src={avatarSvg} alt="Grey" size={40}></web-ui-avatar>
             <web-ui-avatar name="Grey Pan" size={40}></web-ui-avatar>
             <web-ui-avatar shape="square" alt="Web UI" size={40}></web-ui-avatar>
           </div>
