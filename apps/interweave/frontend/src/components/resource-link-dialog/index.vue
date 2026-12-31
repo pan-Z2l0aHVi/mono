@@ -291,7 +291,7 @@ function submit() {
     </div>
 
     <web-ui-button slot="footer" variant="primary" full :disabled="submitDisabled" @click="submit">
-      {{ submitButtonLabel }}
+      <MonoDigits :text="submitButtonLabel" />
     </web-ui-button>
     <web-ui-button slot="footer" variant="secondary" full @click="emit('update:open', false)">取消</web-ui-button>
   </web-ui-dialog>

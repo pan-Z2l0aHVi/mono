@@ -9,14 +9,19 @@ import { MONO_DIGITS_CLASS, MonoDigits, splitNumericSegments } from '@/component
 import type { LibraryQueueItem, LibraryRuntime } from '@/services/library'
 import type { ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  TagColor
+} from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ConfirmDialog from '../components/confirm-dialog/index.vue'
 import DetailDrawer from '../components/detail-drawer/index.vue'
 import ResourceLinkDialog from '../components/resource-link-dialog/index.vue'
 import ResourceRow from '../components/resource-row/index.vue'
 import RestoreRow from '../components/restore-dialog/components/restore-row/index.vue'
 import RestoreDialog from '../components/restore-dialog/index.vue'
+import TagPill from '../components/tag-pill/index.vue'
 import AddDialog from '../pages/library/-components/add-dialog/index.vue'
+import MapHeader from '../pages/map/-components/map-header/index.vue'
 import { createPreviewLease } from '../utils/library/preview-lease'
 import type { LibraryRestoreQueueItem } from '../utils/library/restore'
 
@@ -345,7 +350,38 @@ describe('全局等宽数字字体（mono-digits）', () => {
     expect(emptyHost.querySelectorAll('.font-mono.tabular-nums')).toHaveLength(0)
   })
 
-  it('ResourceLinkDialog：识别、去重与无效链接计数使用等宽数字', async () => {
+  it('TagPill：计数使用等宽数字', async () => {
+    const host = mountComponent(() => h(TagPill, { label: '设计', count: 5 }))
+    await nextTick()
+    const countNode = [...host.querySelectorAll<HTMLElement>('.font-mono.tabular-nums')].find(
+      node => node.textContent?.trim() === '5'
+    )
+    expect(countNode).toBeTruthy()
+    expect(countNode?.classList.contains('font-mono')).toBe(true)
+    expect(countNode?.classList.contains('tabular-nums')).toBe(true)
+  })
+
+  it('MapHeader：搜索候选标签的资源数使用等宽数字', async () => {
+    const host = mountComponent(() =>
+      h(MapHeader, {
+        candidates: [{ kind: 'star', id: 'tag-a', name: '设计', color: TagColor.TagColorBlue, resourceCount: 5 }],
+        canGoBack: false,
+        canGoForward: false,
+        motionEnabled: false,
+        mobile: false
+      })
+    )
+    await nextTick()
+    host.querySelector<HTMLElement>('[data-testid="map-search-trigger"]')!.click()
+    await nextTick()
+    const option = host.querySelector<HTMLElement>('[data-testid="map-search-option-tag-a"]')
+    expect(option).not.toBeNull()
+    expect(option?.textContent).toContain('设计')
+    const countNode = option?.querySelector<HTMLElement>('.font-mono.tabular-nums')
+    expect(countNode?.textContent?.trim()).toBe('5')
+  })
+
+  it('ResourceLinkDialog：识别、去重、无效链接与提交按钮计数使用等宽数字', async () => {
     const host = mountComponent(() =>
       h(ResourceLinkDialog, {
         open: true,
@@ -354,7 +390,15 @@ describe('全局等宽数字字体（mono-digits）', () => {
       })
     )
     await nextTick()
-    expect(monoDigitTexts(host)).toEqual(['2', '1', '1'])
+    const summary = [...host.querySelectorAll<HTMLElement>('p')].find(node => node.textContent?.includes('识别到'))
+    expect(summary).toBeTruthy()
+    expect(monoDigitTexts(summary!)).toEqual(['2', '1', '1'])
+    const submitButton = [...host.querySelectorAll<HTMLElement>('web-ui-button')].find(node =>
+      node.textContent?.includes('添加 2 条链接')
+    )
+    expect(submitButton).toBeTruthy()
+    expect(submitButton?.textContent?.replace(/\s+/g, ' ').trim()).toBe('添加 2 条链接')
+    expect(monoDigitTexts(submitButton!)).toEqual(['2'])
   })
 
   it('ConfirmDialog：动态文案中的数字片段使用等宽数字', async () => {

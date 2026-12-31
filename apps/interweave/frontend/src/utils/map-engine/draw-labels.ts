@@ -192,6 +192,7 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
 
   const starFs = lod === 'macro' ? 12 : 13
   const starFont = `700 ${starFs}px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif`
+  const starCountFont = `700 ${starFs}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace`
   const resourceFont = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif'
 
   const drawStarLabel = (s: RenderStar, force: boolean, alpha = 1) => {
@@ -201,18 +202,29 @@ export function drawUniverseLabels(ctx: CanvasRenderingContext2D, params: DrawLa
     const sy = (p.y - camera.y) * z + height * 0.5
     const screenR = s.radius * z
     const spec = getNodeColorSpec(theme, s.color)
+    const name = s.name
+    const countText = ` (${s.resourceCount})`
     setFont(starFont)
-    const text = `${s.name} (${s.resourceCount})`
-    const tw = measureLabel(text)
+    const nameW = measureLabel(name)
+    setFont(starCountFont)
+    const countW = measureLabel(countText)
+    const tw = nameW + countW
     const bw = tw + 14
     const bh = starFs + 8
     const below: Box2D = { x: sx - bw * 0.5, y: sy + screenR + 6, w: bw, h: bh }
     const above: Box2D = { x: sx - bw * 0.5, y: sy - screenR - bh - 6, w: bw, h: bh }
     const chosen = tryReserveCandidates([below, above], force)
     if (!chosen) return
+    const x = sx - tw * 0.5
+    const baselineY = chosen.y + bh * 0.5 + 0.5
     ctx.globalAlpha = alpha
     ctx.fillStyle = spec.labelText
-    ctx.fillText(text, sx, chosen.y + bh * 0.5 + 0.5)
+    ctx.textAlign = 'left'
+    setFont(starFont)
+    ctx.fillText(name, x, baselineY)
+    setFont(starCountFont)
+    ctx.fillText(countText, x + nameW, baselineY)
+    ctx.textAlign = 'center'
   }
 
   const drawResourceLabel = (

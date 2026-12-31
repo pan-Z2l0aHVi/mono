@@ -575,7 +575,7 @@ msgstr "Confirm Sync Folder"
 msgid "勾选需要同步的子目录"
 msgstr "Select subdirectories to sync"
 
-#. 0: sub.file_count
+#. 0: count
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue
 msgid "{0} 个文件"
 msgstr "{0} files"
@@ -2817,7 +2817,7 @@ msgstr "Duplicate block"
 msgid "删除当前块"
 msgstr "Delete block"
 
-#. 0: lossyFindings.length
+#. 0: props.lossyFindings.length
 #: ../extensions/rich-text-editor/src/components/FloatingStatusPill.vue
 msgid "检测到 {0} 类扩展 Markdown 语法，当前为只读保护"
 msgstr "Detected {0} extended Markdown syntax type(s); read-only protection active"
@@ -3286,7 +3286,7 @@ msgstr "Parsing…"
 msgid "解析"
 msgstr "Preview"
 
-#. 0: preview.item_count
+#. 0: current.item_count
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "当前包含 {0} 条内容"
 msgstr "Currently contains {0} items"
