@@ -44,7 +44,8 @@
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@greypan/app-scrollbars": "workspace:*",
-    "@lezer/highlight": "catalog:"
+    "@lezer/highlight": "catalog:",
+    "@replit/codemirror-indentation-markers": "catalog:"
   },
   "peerDependencies": {
     "@greypan/interweave-extension-sdk": "workspace:*",

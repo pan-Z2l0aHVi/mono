@@ -52,12 +52,25 @@ function makeHost(id: string, filePath: string, content: string, appearance: 'li
   }
 }
 
-const LONG_CODE = Array.from({ length: 120 }, (_, i) => {
-  const n = i + 1
-  return n % 5 === 0
-    ? `export const longLine${n} = "${'abcdefghijklmnopqrstuvwxyz0123456789_'.repeat(6)}";`
-    : `const value${n}: number = ${n};`
-}).join('\n')
+const LONG_CODE = [
+  'function demo() {',
+  '  if (cond) {',
+  `    const nestedLongLine = "${'abcdefghijklmnopqrstuvwxyz0123456789_'.repeat(5)}";`,
+  '    return nestedLongLine;',
+  '  }',
+  '}',
+  'function second() {',
+  '  if (other) {',
+  '    return 3;',
+  '  }',
+  '}',
+  ...Array.from({ length: 120 }, (_, i) => {
+    const n = i + 1
+    return n % 5 === 0
+      ? `export const longLine${n} = "${'abcdefghijklmnopqrstuvwxyz0123456789_'.repeat(6)}";`
+      : `const value${n}: number = ${n};`
+  })
+].join('\n')
 
 let container: HTMLElement | null = null
 
@@ -79,7 +92,7 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
         h(
           'web-ui-theme',
           {
-            appearance: 'dark',
+            appearance: activeHost.value.ui.theme.appearance,
             style: 'display:block;height:600px;width:800px;'
           },
           [
@@ -132,6 +145,81 @@ describe('builtin.code-editor inside <web-ui-theme> ShadowRoot (browser)', () =>
     const shortLine = lines.find(line => line.textContent?.includes('value1:'))
     if (!longLine || !shortLine) throw new Error('Expected both long and short code lines to be rendered')
     expect(longLine.getBoundingClientRect().height).toBeGreaterThan(shortLine.getBoundingClientRect().height * 1.5)
+
+    const indentMarkedLines = [...container.querySelectorAll<HTMLElement>('.cm-line.cm-indent-markers')]
+    expect(indentMarkedLines.length).toBeGreaterThan(0)
+    expect(indentMarkedLines[0]!.getAttribute('style')).toContain('--indent-markers')
+    expect(indentMarkedLines[0]!.getAttribute('style')).toContain('repeating-linear-gradient')
+    expect(getComputedStyle(indentMarkedLines[0]!, '::before').backgroundImage).not.toBe('none')
+    const nestedLongLine = lines.find(line => line.textContent?.includes('nestedLongLine'))
+    if (!nestedLongLine) throw new Error('Expected the indented wrapped long line to be rendered')
+    expect(nestedLongLine.classList.contains('cm-indent-markers')).toBe(true)
+    expect(nestedLongLine.getBoundingClientRect().height).toBeGreaterThan(
+      shortLine.getBoundingClientRect().height * 1.5
+    )
+
+    const guideLineWith = (text: string): HTMLElement => {
+      const line = [...container!.querySelectorAll<HTMLElement>('.cm-line.cm-indent-markers')].find(el =>
+        el.textContent?.includes(text)
+      )
+      if (!line) throw new Error(`Expected indentation-guide line containing ${text}`)
+      return line
+    }
+    const activeGuideLine = guideLineWith('if (cond)')
+    const inactiveGuideLine = guideLineWith('if (other)')
+    expect(activeGuideLine.getAttribute('style')).toContain('var(--indent-marker-active-bg-color)')
+    expect(activeGuideLine.getAttribute('style')).not.toContain('var(--indent-marker-bg-color)')
+    expect(inactiveGuideLine.getAttribute('style')).toContain('var(--indent-marker-bg-color)')
+    expect(inactiveGuideLine.getAttribute('style')).not.toContain('--indent-marker-active-bg-color')
+    const lineComputed = getComputedStyle(inactiveGuideLine)
+    const beforeComputed = getComputedStyle(inactiveGuideLine, '::before')
+    expect(beforeComputed.left).not.toBe('2px')
+    expect(Number.parseFloat(beforeComputed.left) + Number.parseFloat(beforeComputed.backgroundPositionX)).toBeCloseTo(
+      Number.parseFloat(lineComputed.paddingLeft),
+      0
+    )
+
+    const darkGuideColor = getComputedStyle(inactiveGuideLine).getPropertyValue('--indent-marker-bg-color')
+    const darkActiveColor = getComputedStyle(activeGuideLine).getPropertyValue('--indent-marker-active-bg-color')
+    const darkTokenColor = getComputedStyle(inactiveGuideLine).getPropertyValue('--wui-color-text-secondary').trim()
+    const darkAccentColor = getComputedStyle(activeGuideLine).getPropertyValue('--wui-color-accent').trim()
+    expect(darkTokenColor).not.toBe('')
+    expect(darkAccentColor).not.toBe('')
+    expect(darkGuideColor).toContain('color-mix')
+    expect(darkGuideColor).toContain('28%')
+    expect(darkGuideColor).toContain(darkTokenColor)
+    expect(darkActiveColor).toContain('color-mix')
+    expect(darkActiveColor).toContain('55%')
+    expect(darkActiveColor).toContain(darkAccentColor)
+    const darkBackground = getComputedStyle(inactiveGuideLine, '::before').backgroundImage
+
+    activeHost.value = {
+      ...activeHost.value,
+      ui: { ...activeHost.value.ui, theme: { ...activeHost.value.ui.theme, appearance: 'light' } }
+    }
+    await vi.waitFor(() => {
+      const lightLine = guideLineWith('if (other)')
+      const lightGuideColor = getComputedStyle(lightLine).getPropertyValue('--indent-marker-bg-color')
+      const lightTokenColor = getComputedStyle(lightLine).getPropertyValue('--wui-color-text-secondary').trim()
+      expect(lightTokenColor).not.toBe('')
+      expect(lightTokenColor).not.toBe(darkTokenColor)
+      expect(lightGuideColor).toContain('color-mix')
+      expect(lightGuideColor).toContain('22%')
+      expect(lightGuideColor).toContain(lightTokenColor)
+      expect(
+        getComputedStyle(guideLineWith('if (cond)')).getPropertyValue('--indent-marker-active-bg-color')
+      ).toContain('45%')
+      expect(getComputedStyle(lightLine, '::before').backgroundImage).not.toBe(darkBackground)
+    })
+    activeHost.value = {
+      ...activeHost.value,
+      ui: { ...activeHost.value.ui, theme: { ...activeHost.value.ui.theme, appearance: 'dark' } }
+    }
+    await vi.waitFor(() => {
+      expect(getComputedStyle(guideLineWith('if (other)')).getPropertyValue('--indent-marker-bg-color')).toBe(
+        darkGuideColor
+      )
+    })
 
     await vi.waitFor(() => {
       const spans = [...container!.querySelectorAll('.cm-content .cm-line span')]

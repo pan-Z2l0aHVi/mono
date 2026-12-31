@@ -79,6 +79,7 @@ export const DARK_HIGHLIGHT_STYLE = HighlightStyle.define([
  */
 export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolean): Extension {
   const { tokens } = theme
+  const lineInlinePadding = '4px'
   const activeLineBg = isDark
     ? `color-mix(in srgb, ${tokens.text} 6%, transparent)`
     : `color-mix(in srgb, ${tokens.text} 4%, transparent)`
@@ -118,7 +119,12 @@ export function createEditorThemeExtension(theme: ExtensionTheme, isDark: boolea
         caretColor: tokens.accent
       },
       '.cm-line': {
-        padding: '0 4px'
+        padding: `0 ${lineInlinePadding}`
+      },
+      // 插件把参考线伪元素固定为 left: 2px + 0.5ch 背景偏移；本主题的 .cm-line 左 padding 为 4px，
+      // 抵消 0.5ch 偏移后让第 0 列参考线正好对齐文本内容起点。
+      '.cm-line.cm-indent-markers::before': {
+        left: `calc(${lineInlinePadding} - 0.5ch)`
       },
       '.cm-cursor, .cm-dropCursor': {
         borderLeftColor: tokens.accent,

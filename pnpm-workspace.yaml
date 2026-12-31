@@ -70,6 +70,7 @@ catalog:
   '@iconify-json/vscode-icons': ^1.2.110
   '@iconify-json/withicons': ^1.2.4
   '@iconify/types': ^2.0.0
+  '@replit/codemirror-indentation-markers': ^6.5.3
   '@shadcn/lint': ^0.2.5
   '@shikijs/transformers': ^4.8.2
   '@tailwindcss/vite': ^4.3.5
