@@ -173,7 +173,12 @@ describe('loadRawDocument', () => {
       })
     })
     const controller = new AbortController()
+    let markFetchStarted!: () => void
+    const fetchStarted = new Promise<void>(resolve => {
+      markFetchStarted = resolve
+    })
     const fetchText = vi.fn<(url: string, signal?: AbortSignal) => Promise<Response>>((_url, signal) => {
+      markFetchStarted()
       return new Promise((_resolve, reject) => {
         signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
       })
@@ -186,8 +191,10 @@ describe('loadRawDocument', () => {
       signal: controller.signal,
       fetchText
     })
+    await fetchStarted
     controller.abort()
 
     await expect(pending).rejects.toThrow('Aborted')
+    expect(fetchText).toHaveBeenCalledTimes(1)
   })
 })

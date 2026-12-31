@@ -388,6 +388,31 @@ describe('PreviewDrawer', () => {
     expect(text.host.querySelector<HTMLTextAreaElement>('textarea')?.readOnly).toBe(false)
   })
 
+  it('shows the raw editor failure view and resets load state when switching to a healthy resource', async () => {
+    const readResourceText = vi.fn<ExtensionsRuntime['readResourceText']>(async resourceId => {
+      if (resourceId === 'resource-1') throw new Error('file is not valid UTF-8 text')
+      return { content: 'healthy content', revision: 'rev-2', lineEnding: '\n', hasBOM: false }
+    })
+    const runtime = fromPartial<ExtensionsRuntime>({ isAvailable: true, readResourceText })
+    const bad = resourceOf(fileSource({ location: '/tmp/bad.txt' }), ResourceKind.ResourceKindDocument)
+    const good = {
+      ...resourceOf(fileSource({ location: '/tmp/good.txt' }), ResourceKind.ResourceKindDocument),
+      id: 'resource-2',
+      title: '健康文件'
+    }
+    const drawer = await mountDrawer(bad, { extensionsRuntime: runtime })
+    await vi.waitFor(() => {
+      expect(drawer.host.querySelector('web-ui-empty')?.getAttribute('title')).toBe('无法解析文本编码')
+    })
+    expect(drawer.host.querySelector('[data-preview-raw-editor]')).toBeNull()
+
+    await drawer.setResource(good)
+    await vi.waitFor(() => {
+      expect(drawer.host.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('healthy content')
+    })
+    expect(drawer.host.querySelector('web-ui-empty')).toBeNull()
+  })
+
   it('预览未打开时不挂载媒体节点', async () => {
     const video = await mountDrawer(
       resourceOf(fileSource({ location: '/tmp/a.mp4' }), ResourceKind.ResourceKindVideo),
