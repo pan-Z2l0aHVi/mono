@@ -41,20 +41,12 @@
 }
 
 /*
- * WebKit 下状态态 backdrop 提亮收敛（原因与系数见 classes/glass.css）：成员按钮在
- * Light DOM 的 slot 里，Shadow DOM 的 :host(:has(...)) 在 Chromium 不命中，因此由组件只在
- * 指针实际悬停或按压启用成员时（状态机见 shared/glass-state-sync）同步
- * data-wui-glass-hover / data-wui-glass-active；空白区与禁用成员不会误改轨道提亮。回收容器
- * 提亮后成员上的 4%/10% 透明状态层才能按原色显色。
+ * 轨道常驻 hover 档亮度（原因与系数见 classes/glass.css），与 segmented 凹轨道同法：
+ * 成员按钮在 Light DOM 的 slot 里，其 4%/10% 透明状态层叠在轨道下方；把轨道回收到校准后的
+ * hover 档后，WebKit 实时合成也能按原色显示状态层。亮度不随成员悬停/按压变化——整条轨道
+ * 在静止与交互态保持同色，只有当前悬停或按压的成员按钮自己叠状态层。
  */
-@media (hover: hover) and (pointer: fine) {
-  :host([data-wui-glass-hover]) .wui-button-group-inner.wui-glass {
-    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-      brightness(var(--wui-internal-glass-brightness-active));
-  }
-}
-
-:host([data-wui-glass-active]) .wui-button-group-inner.wui-glass {
+.wui-button-group-inner.wui-glass {
   backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-    brightness(var(--wui-internal-glass-brightness-active));
+    brightness(var(--wui-internal-glass-brightness-hover));
 }

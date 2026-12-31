@@ -192,10 +192,11 @@ body {
 }
 
 /*
- * 设置 → 资源库入口行位于 overflow-hidden 圆角卡片内，外扩 focus ring 会被裁成压在分隔线上的横条。
- * 同层（@layer 外）覆盖全局外扩规则，改用内缩 3px 描边贴合按钮圆角。
+ * 设置 → 资源库入口行与高级筛选抽屉的标签折叠标题行位于 overflow-hidden 圆角卡片内，
+ * 外扩 focus ring 会被卡片裁切。同层（@layer 外）覆盖全局外扩规则，改用内缩 3px 描边贴合按钮圆角。
  */
-[data-settings-library-entry]:focus-visible {
+[data-settings-library-entry]:focus-visible,
+[data-tag-filter-toggle]:focus-visible {
   outline-width: var(--wui-focus-ring-width, 3px);
   outline-offset: -3px;
 }

@@ -1,4 +1,5 @@
 import '@/components/button'
+import '@/components/button-group'
 import '@/components/checkbox'
 import '@/components/combobox'
 import '@/components/input'
@@ -15,6 +16,7 @@ import '@/components/theme'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
+import type { WebUiButton } from '@/components/button'
 import type { WebUiCombobox } from '@/components/combobox'
 import type { WebUiMultiSelect } from '@/components/multi-select'
 import type { WebUiSegmentedTrigger } from '@/components/segmented-trigger'
@@ -27,8 +29,8 @@ import { pollUntil, query, queryA11y, type TestableElement, waitForUpdate } from
  * 组件在状态态按比例回收 brightness，让状态层重新显色：
  * - 自身玻璃底色混合的状态态（glass button / select / multi-select）：hover ×0.962，active ×0.943
  * - 内部透明状态层（子控件 hover/active）：×0.943
- * - segmented 凹 variant track（长期位于 trigger 透明状态层下方）：常驻取 hover 档 ×0.962，
- *   悬停时不再切换整轨亮度
+ * - segmented 凹 variant track 与 button-group 轨道（长期位于成员透明状态层下方）：常驻取
+ *   hover 档 ×0.962，悬停时不再切换整轨亮度
  * 下面守护各组件的具体命中范围与反向边界。
  */
 
@@ -262,6 +264,60 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     expect(getComputedStyle(indicator).backdropFilter).toBe('none')
     await userEvent.hover(control)
     expect(getComputedStyle(indicator).backdropFilter).toBe('none')
+  })
+
+  it('button-group：轨道亮度恒定，悬停/按压只让当前成员按钮自身叠状态层', async () => {
+    const theme = await mountTheme()
+    const group = document.createElement('web-ui-button-group')
+    const first = document.createElement('web-ui-button')
+    first.textContent = 'One'
+    const second = document.createElement('web-ui-button')
+    second.textContent = 'Two'
+    const disabled = document.createElement('web-ui-button')
+    disabled.textContent = 'Disabled'
+    disabled.disabled = true
+    group.append(first, second, disabled)
+    const outside = document.createElement('div')
+    outside.textContent = 'Outside'
+    outside.style.cssText = 'width: 100px; height: 40px; margin-top: 48px'
+    theme.append(group, outside)
+    document.body.append(theme)
+    await Promise.all([waitForUpdate(group), waitForUpdate(first), waitForUpdate(second), waitForUpdate(disabled)])
+
+    const track = query<HTMLElement>(group.shadowRoot, '.wui-button-group-inner')
+    const surfaceOf = (button: WebUiButton): HTMLElement => query<HTMLElement>(button.shadowRoot, 'button')
+    const alphaOf = (button: WebUiButton): number => readAlpha(getComputedStyle(surfaceOf(button)).backgroundColor)
+    const waitForAlpha = (button: WebUiButton, expected: number, label: string) =>
+      pollUntil(() => Math.abs(alphaOf(button) - expected) < 0.01, label)
+    const expectedBrightness = REST_BRIGHTNESS * HOVER_SCALE
+
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+    expect(alphaOf(first)).toBe(0)
+    expect(alphaOf(second)).toBe(0)
+
+    await userEvent.hover(outside)
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+
+    await userEvent.hover(group)
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+
+    await userEvent.hover(first)
+    await waitForAlpha(first, 0.04, '悬停成员应叠 4% hover 状态层')
+    expect(alphaOf(second)).toBe(0)
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+    expect(group.hasAttribute('data-wui-glass-hover')).toBe(false)
+
+    await userEvent.pointer([{ target: first, keys: '[MouseLeft>]' }])
+    await waitForAlpha(first, 0.1, '按压成员应切到 10% active 状态层')
+    expect(alphaOf(second)).toBe(0)
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
+    await userEvent.pointer([{ target: first, keys: '[/MouseLeft]' }])
+    expect(group.hasAttribute('data-wui-glass-active')).toBe(false)
+
+    await userEvent.hover(disabled)
+    await pollUntil(() => alphaOf(first) === 0 && alphaOf(disabled) === 0, '禁用成员与已离开成员均无状态层')
+    expect(readBrightness(track)).toBeCloseTo(expectedBrightness, 4)
   })
 
   it('segmented：凹 variant track 亮度恒定，悬停/按压只让未选中 trigger 自身显色', async () => {

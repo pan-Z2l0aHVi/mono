@@ -2,7 +2,7 @@ import '@greypan/web-ui'
 
 import type { WebUiCheckbox, WebUiCheckboxGroup, WebUiInput } from '@greypan/web-ui'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 
 import { TagColor } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import ResourceAdvancedFilterDrawer from '../index.vue'
@@ -24,34 +24,49 @@ async function clickCheckbox(host: HTMLElement, selector: string) {
   await nextTick()
 }
 
+async function waitFor(predicate: () => boolean, label: string): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (predicate()) return
+    await new Promise<void>(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error(`等待超时：${label}`)
+}
+
 async function mountDrawer(scope: 'library' | 'gallery', overrides: Record<string, unknown> = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   hosts.push(host)
 
+  const state = reactive({
+    scope,
+    open: true,
+    mobile: false,
+    includeTags: ['design'] as string[],
+    excludeTags: [] as string[],
+    tagMatchMode: 'and' as 'and' | 'or',
+    untaggedOnly: false,
+    selectedFormats: ['png'] as string[],
+    allTagNames: ['design', 'travel', 'archive'] as string[],
+    tagColors: { design: TagColor.TagColorBlue } as Record<string, TagColor>,
+    availableFormats: ['png', 'mp4'] as string[],
+    hasActiveFilter: true
+  })
+  Object.assign(state, overrides)
+
   const app = createApp({
-    render: () =>
-      h(ResourceAdvancedFilterDrawer, {
-        scope,
-        open: true,
-        mobile: false,
-        includeTags: ['design'],
-        excludeTags: [],
-        tagMatchMode: 'and',
-        untaggedOnly: false,
-        selectedFormats: ['png'],
-        allTagNames: ['design', 'travel', 'archive'],
-        tagColors: { design: TagColor.TagColorBlue },
-        availableFormats: ['png', 'mp4'],
-        hasActiveFilter: true,
-        ...overrides
-      })
+    render: () => h(ResourceAdvancedFilterDrawer, { ...state })
   })
   app.mount(host)
   await nextTick()
 
+  async function update(patch: Record<string, unknown>) {
+    Object.assign(state, patch)
+    await nextTick()
+  }
+
   return {
     host,
+    update,
     unmount: () => {
       app.unmount()
       host.remove()
@@ -154,6 +169,131 @@ describe('ResourceAdvancedFilterDrawer', () => {
       }
     }
   )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域标签选择面板可通过标题行折叠与展开，摘要与无标签开关保留',
+    async scope => {
+      const mounted = await mountDrawer(scope)
+      try {
+        const collapse = mounted.host.querySelector<
+          HTMLElement & { open?: boolean; disabled?: boolean; updateComplete?: Promise<unknown> }
+        >('web-ui-collapse')!
+        const toggle = mounted.host.querySelector<HTMLButtonElement>('[data-tag-filter-toggle]')!
+        expect(collapse).not.toBeNull()
+        expect(toggle).not.toBeNull()
+        expect(toggle.textContent).toContain('标签')
+        expect(toggle.textContent).toContain('包含 1')
+        await waitFor(() => toggle.getAttribute('aria-expanded') === 'true', '标签面板初始应展开')
+        expect(collapse.open).toBe(true)
+
+        toggle.click()
+        await waitFor(
+          () => collapse.open === false && toggle.getAttribute('aria-expanded') === 'false',
+          '点击标题行后标签面板应收起并同步 aria-expanded'
+        )
+        await waitFor(
+          () => Boolean(collapse.shadowRoot?.querySelector('.wui-collapse-content')?.hasAttribute('hidden')),
+          '收起后内容容器应进入 hidden 稳态'
+        )
+        expect(mounted.host.querySelector('web-ui-switch[aria-label="只看无标签"]')).not.toBeNull()
+        expect(toggle.textContent).toContain('包含 1')
+
+        toggle.click()
+        await waitFor(
+          () => collapse.open === true && toggle.getAttribute('aria-expanded') === 'true',
+          '再次点击后标签面板应展开'
+        )
+        await waitFor(
+          () => !collapse.shadowRoot?.querySelector('.wui-collapse-content')?.hasAttribute('hidden'),
+          '展开后内容容器应可见'
+        )
+        expect(mounted.host.querySelectorAll('web-ui-segmented')).toHaveLength(2)
+      } finally {
+        mounted.unmount()
+      }
+    }
+  )
+
+  it.each(['library', 'gallery'] as const)(
+    '%s 作用域在 untaggedOnly 时禁用标签面板标题行，取消后自动展开',
+    async scope => {
+      const mounted = await mountDrawer(scope, {
+        untaggedOnly: true,
+        includeTags: [],
+        excludeTags: []
+      })
+      try {
+        const collapse = mounted.host.querySelector<
+          HTMLElement & { open?: boolean; disabled?: boolean; updateComplete?: Promise<unknown> }
+        >('web-ui-collapse')!
+        const toggle = mounted.host.querySelector<HTMLButtonElement>('[data-tag-filter-toggle]')!
+        await waitFor(
+          () =>
+            collapse.open === false &&
+            collapse.disabled === true &&
+            toggle.disabled &&
+            toggle.getAttribute('aria-expanded') === 'false',
+          'untaggedOnly 时标签面板应保持收起且 trigger 禁用'
+        )
+        expect(toggle.textContent).toContain('只看无标签')
+
+        await mounted.update({ untaggedOnly: false })
+        await waitFor(
+          () =>
+            collapse.open === true &&
+            collapse.disabled === false &&
+            !toggle.disabled &&
+            toggle.getAttribute('aria-expanded') === 'true',
+          '取消只看无标签后标签面板应恢复可用并自动展开'
+        )
+      } finally {
+        mounted.unmount()
+      }
+    }
+  )
+
+  it('抽屉关闭再打开时重置手动折叠状态与标签搜索/点选动作', async () => {
+    const mounted = await mountDrawer('library')
+    try {
+      const collapse = mounted.host.querySelector<
+        HTMLElement & { open?: boolean; disabled?: boolean; updateComplete?: Promise<unknown> }
+      >('web-ui-collapse')!
+      const toggle = mounted.host.querySelector<HTMLButtonElement>('[data-tag-filter-toggle]')!
+      toggle.click()
+      await waitFor(
+        () => collapse.open === false && toggle.getAttribute('aria-expanded') === 'false',
+        '标签面板应手动收起'
+      )
+
+      const searchInput = mounted.host.querySelector<WebUiInput>('web-ui-input[aria-label="搜索标签"]')!
+      searchInput.value = 'travel'
+      searchInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      await nextTick()
+      const actionSegmented = mounted.host.querySelector<HTMLElement & { value?: string }>(
+        'web-ui-segmented[aria-label="标签点选"]'
+      )!
+      actionSegmented.value = 'exclude'
+      actionSegmented.dispatchEvent(new CustomEvent('change', { bubbles: true }))
+      await nextTick()
+
+      await mounted.update({ open: false })
+      await waitFor(
+        () => searchInput.value === '' && actionSegmented.value === 'include',
+        '关闭抽屉应复位标签搜索与点选动作'
+      )
+      expect(searchInput.value).toBe('')
+      expect(actionSegmented.value).toBe('include')
+      await mounted.update({ open: true })
+      await waitFor(
+        () => collapse.open === true && toggle.getAttribute('aria-expanded') === 'true',
+        '重新打开抽屉应复位为展开'
+      )
+      expect(collapse.open).toBe(true)
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    } finally {
+      mounted.unmount()
+    }
+  })
 
   it.each(['library', 'gallery'] as const)(
     '%s 作用域标签搜索仅过滤标签云，点选操作位于标签云上方并按当前模式触发 toggle 事件',
