@@ -218,6 +218,9 @@ other = "Failed to save settings: {{.Err}}"
 ["settings.err.invalidMCPPort"]
 other = "MCP port must be between 1024 and 65535 (got {{.Port}})"
 
+["settings.err.invalidSection"]
+other = "Unknown settings section: {{.Section}}"
+
 ["settings.err.autoLaunchFailed"]
 other = "Failed to update launch at startup setting: {{.Err}}"
 

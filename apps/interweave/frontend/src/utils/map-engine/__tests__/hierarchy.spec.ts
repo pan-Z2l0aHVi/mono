@@ -13,7 +13,12 @@ import {
   getHierarchyNodeIndex
 } from '../draw-bodies'
 import { __labelCollisionInternals } from '../draw-labels'
-import { evaluateUniversePositions, planetOrbitKey, systemClockKey } from '../kinematics'
+import {
+  evaluateUniversePositions,
+  planetOrbitKey,
+  STAR_HIERARCHY_WOBBLE_MAX_OFFSET,
+  systemClockKey
+} from '../kinematics'
 import type { HighlightSets } from '../metrics'
 import { MAP_PALETTES } from '../palette'
 import { buildSystemClockKeyMap, computeHasUnpausedMotion, resolveMotionPauseScope } from '../pause-scope'
@@ -715,15 +720,20 @@ describe('map/engine 层级多恒星运动学', () => {
     const leafLa = uni.nodes!.find(n => n.id === 'la')!
     const laOff = rotate(leafLa.localX, leafLa.localY, left.angularSpeed * t)
     const laPos = pos.nodes!.get('la')!
-    expect(laPos.x).toBeCloseTo(leftPos.x + laOff.x, 9)
-    expect(laPos.y).toBeCloseTo(leftPos.y + laOff.y, 9)
+    const laRigid = { x: leftPos.x + laOff.x, y: leftPos.y + laOff.y }
+    const laWobble = Math.hypot(laPos.x - laRigid.x, laPos.y - laRigid.y)
+    expect(laWobble).toBeGreaterThan(0)
+    expect(laWobble).toBeLessThanOrEqual(STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9)
     expect(pos.stars.get('a')!.x).toBeCloseTo(laPos.x, 9)
+    expect(pos.stars.get('a')!.y).toBeCloseTo(laPos.y, 9)
 
     const leafLc = uni.nodes!.find(n => n.id === 'lc')!
     const lcOff = rotate(leafLc.localX, leafLc.localY, right.angularSpeed * t)
     const lcPos = pos.nodes!.get('lc')!
-    expect(lcPos.x).toBeCloseTo(rightPos.x + lcOff.x, 9)
-    expect(lcPos.y).toBeCloseTo(rightPos.y + lcOff.y, 9)
+    const lcRigid = { x: rightPos.x + lcOff.x, y: rightPos.y + lcOff.y }
+    const lcWobble = Math.hypot(lcPos.x - lcRigid.x, lcPos.y - lcRigid.y)
+    expect(lcWobble).toBeGreaterThan(0)
+    expect(lcWobble).toBeLessThanOrEqual(STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9)
 
     const pRight = uni.planets.find(p => p.id === 'p-right')!
     const pRightPos = pos.planets.get('p-right')!
@@ -799,8 +809,13 @@ describe('map/engine 层级多恒星运动学', () => {
     const la = uni.nodes!.find(n => n.id === 'la')!
     const expectedLa = rotate(la.localX, la.localY, left.angularSpeed * t)
     const frozenLa = frozen.nodes!.get('la')!
-    expect(frozenLa.x).toBeCloseTo(frozen.nodes!.get('left')!.x + expectedLa.x, 9)
-    expect(frozenLa.y).toBeCloseTo(frozen.nodes!.get('left')!.y + expectedLa.y, 9)
+    const rigidLa = {
+      x: frozen.nodes!.get('left')!.x + expectedLa.x,
+      y: frozen.nodes!.get('left')!.y + expectedLa.y
+    }
+    const frozenWobble = Math.hypot(frozenLa.x - rigidLa.x, frozenLa.y - rigidLa.y)
+    expect(frozenWobble).toBeGreaterThan(0)
+    expect(frozenWobble).toBeLessThanOrEqual(STAR_HIERARCHY_WOBBLE_MAX_OFFSET + 1e-9)
     expect(frozenLa.x).not.toBeCloseTo(base.nodes!.get('la')!.x, 2)
   })
 

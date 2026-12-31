@@ -2,7 +2,12 @@ import { toast } from '@greypan/web-ui/components/toast'
 import { computed, onScopeDispose, type Ref } from 'vue'
 
 import { openReplaceResource, useReplaceResourceHost } from '@/composables/use-replace-resource-host'
-import type { LibraryRuntime, ReplaceSourceResultDTO } from '@/services/library'
+import type {
+  LibraryRuntime,
+  ReplaceSourceResultDTO,
+  RestoreSourceInputDTO,
+  RestoreSourceResultDTO
+} from '@/services/library'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
 import { isEmptySource } from '@/utils/library/presentation'
 import { createPreviewLease, type PreviewLease } from '@/utils/library/preview-lease'
@@ -22,6 +27,7 @@ export interface RestoreDialogHostOptions {
     forceTakeover?: boolean
   ) => Promise<ReplaceSourceResultDTO>
   replaceScannedFileSource: (sourceId: string, path: string, snapshot: string) => Promise<ResourceDTO>
+  restoreSources: (inputs: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>
   reportError: (cause: unknown, fallback?: string) => void
   previewLease?: PreviewLease
 }
@@ -56,6 +62,7 @@ export function useRestoreDialogHost(options: RestoreDialogHostOptions) {
         options.replaceResourceSource(sourceId, targetType, input, forceTakeover),
       replaceScannedFileSource: (sourceId, path, snapshot) =>
         options.replaceScannedFileSource(sourceId, path, snapshot),
+      restoreSources: inputs => options.restoreSources(inputs),
       upsertResources: resources => store.upsertResources(resources),
       lease,
       notifyInfo: message => toast.info(message, { position: 'top-center' }),

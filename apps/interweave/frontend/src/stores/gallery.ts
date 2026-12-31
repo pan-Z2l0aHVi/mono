@@ -1,3 +1,4 @@
+import { defineLocal } from '@greypan/browser-kit'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -30,15 +31,12 @@ export const GALLERY_CARD_SIZE_WIDTH: Record<GalleryCardSize, number> = {
 }
 
 const CARD_SIZE_STORAGE_KEY = 'interweave.gallery.cardSize'
+// 沿用旧键名不迁移历史数据：browser-kit codec 对旧版裸字符串会原文返回，首次写入后升级为统一信封。
+const galleryStorage = defineLocal()
 
 function readPersistedCardSize(): GalleryCardSize {
-  if (typeof window === 'undefined') return 'medium'
-  try {
-    const raw = window.localStorage.getItem(CARD_SIZE_STORAGE_KEY)
-    if (raw === 'small' || raw === 'medium' || raw === 'large') return raw
-  } catch {
-    // 忽略受限环境下的 localStorage 读取异常
-  }
+  const raw = galleryStorage.get<unknown>(CARD_SIZE_STORAGE_KEY)
+  if (raw === 'small' || raw === 'medium' || raw === 'large') return raw
   return 'medium'
 }
 
@@ -165,12 +163,7 @@ export const useGalleryStore = defineStore('gallery', () => {
   watch(
     cardSize,
     next => {
-      if (typeof window === 'undefined') return
-      try {
-        window.localStorage.setItem(CARD_SIZE_STORAGE_KEY, next)
-      } catch {
-        // 忽略写入异常
-      }
+      galleryStorage.set(CARD_SIZE_STORAGE_KEY, next)
     },
     { flush: 'sync' }
   )

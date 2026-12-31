@@ -206,6 +206,11 @@ function createMockRuntime(initialUniverse: UniverseDTO = makeUniverse()) {
       updateTitle: vi.fn<LibraryRuntime['resources']['updateTitle']>(),
       updateNote: vi.fn<LibraryRuntime['resources']['updateNote']>(),
       remove: vi.fn<LibraryRuntime['resources']['remove']>(async () => {}),
+      removeMany: vi.fn<LibraryRuntime['resources']['removeMany']>(async () => ({
+        deleted_ids: [],
+        failed_ids: [],
+        failed_items: []
+      })),
       setTags: vi.fn<LibraryRuntime['resources']['setTags']>(),
       findLocationMatches: vi.fn<LibraryRuntime['resources']['findLocationMatches']>(async () => []),
       expandImportEntries: vi.fn<LibraryRuntime['resources']['expandImportEntries']>(async () => ({

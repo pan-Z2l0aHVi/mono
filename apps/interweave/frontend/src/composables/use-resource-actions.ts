@@ -6,6 +6,8 @@ import {
   createLibraryRuntime,
   type LibraryRuntime,
   type ReplaceSourceResultDTO,
+  type RestoreSourceInputDTO,
+  type RestoreSourceResultDTO,
   type SourceLocationConflictDTO
 } from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
@@ -16,6 +18,11 @@ import {
   primarySource,
   suggestedDownloadFilename
 } from '@/utils/library/presentation'
+import {
+  enqueueResourceDelete,
+  isResourceNotFoundMessage,
+  restoreResourceSources
+} from '@/utils/library/resource-batch-queue'
 import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import { SourceProbeOutcome } from '../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
@@ -49,8 +56,7 @@ export interface DeleteResourcesResult {
 }
 
 export function isResourceNotFoundError(cause: unknown): boolean {
-  const raw = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
-  return raw.toLowerCase().includes('resource not found')
+  return isResourceNotFoundMessage(cause)
 }
 
 export type ConvertToLocalFileResult =
@@ -201,9 +207,10 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
   }
 
   /**
-   * 批量删除并发派发并返回结构化结果 `{ deletedIds, failedIds, error? }`：
-   * - 首个 await 前同步将全部 remove 请求压入 IPC 队列，提升关窗冲刷送达率；
-   * - 后端返回 `resource not found` 时按幂等已删除处理，不弹错误 toast；
+   * 批量删除经共享 js-kit 批量队列合并：同一同步动作内的多个 ID 会在微任务批中合并为一次
+   * `runtime.resources.removeMany(ids)` 调用，并返回结构化结果 `{ deletedIds, failedIds, error? }`：
+   * - 首个 await 前同步将全部 ID 入队，保证同轮次请求进入同一微任务批；
+   * - 后端把 `resource not found` 视为幂等已删除；队列层也保留同一兜底语义；
    * - 遇到真实错误时不中断剩余项，结束后统一上报首个真实错误一次。
    */
   async function deleteResources(resourceIds: string[]): Promise<DeleteResourcesResult> {
@@ -214,15 +221,19 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     resourceIds.forEach(id => setPending(id, true))
     try {
       const settled = await Promise.allSettled(
-        resourceIds.map(async resourceId => {
-          await runtime.resources.remove(resourceId)
-          return resourceId
-        })
+        resourceIds.map(resourceId => enqueueResourceDelete(runtime, resourceId))
       )
       settled.forEach((result, index) => {
         const resourceId = resourceIds[index]!
         if (result.status === 'fulfilled') {
-          deletedIds.push(resourceId)
+          if (result.value.deleted) {
+            deletedIds.push(resourceId)
+            return
+          }
+          failedIds.push(resourceId)
+          if (firstError === undefined) {
+            firstError = new Error(result.value.error ?? '')
+          }
           return
         }
         if (isResourceNotFoundError(result.reason)) {
@@ -294,6 +305,36 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     } finally {
       activeReplacingSourceIds.delete(sourceId)
       replacingSourceIds.value = replacingSourceIds.value.filter(id => id !== sourceId)
+    }
+  }
+
+  /**
+   * 批量找回统一入口：经共享微任务批量队列合并成一次 restoreSources 调用，
+   * 并补齐与单条 replace wrapper 一致的在途状态与成功后缩略图缓存清理。
+   */
+  async function restoreSources(inputs: RestoreSourceInputDTO[]): Promise<RestoreSourceResultDTO[]> {
+    const sourceIds = [...new Set(inputs.map(input => input.source_id))]
+    sourceIds.forEach(id => activeReplacingSourceIds.add(id))
+    replacingSourceIds.value = [...new Set([...replacingSourceIds.value, ...sourceIds])]
+    try {
+      const results = await restoreResourceSources(runtime, inputs)
+      for (const result of results) {
+        const input = inputs[result.index]
+        const payload = result.result
+        if (result.error || !payload || (payload.conflicts?.length ?? 0) > 0) continue
+        if (input) clearThumbnailStateForSource(input.source_id)
+        for (const displaced of payload.displaced_resources ?? []) {
+          for (const src of displaced.sources) clearThumbnailStateForSource(src.id)
+        }
+      }
+      return results
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      sourceIds.forEach(id => activeReplacingSourceIds.delete(id))
+      const sourceIdSet = new Set(sourceIds)
+      replacingSourceIds.value = replacingSourceIds.value.filter(id => !sourceIdSet.has(id))
     }
   }
 
@@ -651,6 +692,7 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     refreshSource,
     replaceResourceSource,
     replaceScannedFileSource,
+    restoreSources,
     defaultOpenWith,
     defaultOpenWithIcon,
     fileManagerIcon,

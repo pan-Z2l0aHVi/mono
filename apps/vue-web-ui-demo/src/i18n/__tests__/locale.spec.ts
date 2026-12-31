@@ -1,3 +1,4 @@
+import { local } from '@greypan/browser-kit'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
 
 /*
@@ -25,7 +26,7 @@ it('切换提交后三个只读视图跟着快照更新，偏好落进 localStor
   await request
   expect(currentLocale.value).toBe('en')
   expect(localePending.value).toBe(false)
-  expect(localStorage.getItem('locale')).toBe('en')
+  expect(local.get('locale')).toBe('en')
 })
 
 it('注册的组件补载后出现在文档视图里', async () => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { getResourceDownloadProgress, resetAllResourceDownloadProgress } from '@/composables/download-progress'
 import type { LibraryRuntime } from '@/services/library'
 import { toResourceView, type ResourceSourceView } from '@/stores/library'
+import { getResourceDeleteBatchQueue, resetResourceBatchQueuesForTests } from '@/utils/library/resource-batch-queue'
 import { clearThumbnailStateForSource } from '@/utils/library/thumbnail-state'
 
 import {
@@ -78,6 +79,7 @@ function createRuntime(
       updateTitle: async () => createResource(),
       updateNote: async () => createResource(),
       remove: async () => {},
+      removeMany: async () => ({ deleted_ids: [], failed_ids: [], failed_items: [] }),
       setTags: async () => createResource(),
       findLocationMatches: async () => [],
       expandImportEntries: async () => ({ files: [], folders: 0 }),
@@ -158,6 +160,7 @@ function createNotifier(): ResourceActionsNotifier & {
 
 afterEach(() => {
   vi.clearAllMocks()
+  resetResourceBatchQueuesForTests()
 })
 
 describe('useResourceActions', () => {
@@ -368,17 +371,23 @@ describe('useResourceActions', () => {
     expect(notifier.error).not.toHaveBeenCalled()
   })
 
-  it('deleteResources 部分失败：返回已删除 deletedIds 与 error，上报一次错误并清空簿记', async () => {
-    const remove = vi.fn<LibraryRuntime['resources']['remove']>()
-    remove.mockImplementationOnce(async () => {})
-    remove.mockImplementationOnce(async () => {
-      throw new Error('第二条删除失败')
-    })
+  it('deleteResources 部分失败：走一次批量 API 并返回已删除 deletedIds 与 error，上报一次错误并清空簿记', async () => {
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async () => ({
+      deleted_ids: ['r-1', 'r-3'],
+      failed_ids: ['r-2'],
+      failed_items: [{ id: 'r-2', error: '第二条删除失败' }]
+    }))
     const notifier = createNotifier()
-    const actions = useResourceActions(createRuntime({ resources: { remove } }), { notifier })
+    const runtime = createRuntime({ resources: { removeMany } })
+    const actions = useResourceActions(runtime, { notifier })
 
-    const result = await actions.deleteResources(['r-1', 'r-2', 'r-3'])
+    const pending = actions.deleteResources(['r-1', 'r-2', 'r-3'])
+    expect(actions.pendingResourceIds.value).toEqual(['r-1', 'r-2', 'r-3'])
+    expect(removeMany).not.toHaveBeenCalled()
+    await getResourceDeleteBatchQueue(runtime).flush()
+    const result = await pending
 
+    expect(removeMany).toHaveBeenCalledExactlyOnceWith(['r-1', 'r-2', 'r-3'])
     expect(result.deletedIds).toEqual(['r-1', 'r-3'])
     expect(result.failedIds).toEqual(['r-2'])
     expect(result.error).toBeInstanceOf(Error)
@@ -392,19 +401,91 @@ describe('useResourceActions', () => {
   })
 
   it('deleteResources 遇到 resource not found 视为幂等成功，不中断后续删除且不弹错', async () => {
-    const remove = vi.fn<LibraryRuntime['resources']['remove']>()
-    remove.mockRejectedValueOnce(new Error('resource not found'))
-    remove.mockResolvedValueOnce(undefined)
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async () => ({
+      deleted_ids: ['r-alive'],
+      failed_ids: ['r-gone'],
+      failed_items: [{ id: 'r-gone', error: 'resource not found' }]
+    }))
     const notifier = createNotifier()
-    const actions = useResourceActions(createRuntime({ resources: { remove } }), { notifier })
+    const runtime = createRuntime({ resources: { removeMany } })
+    const actions = useResourceActions(runtime, { notifier })
 
-    const result = await actions.deleteResources(['r-gone', 'r-alive'])
+    const pending = actions.deleteResources(['r-gone', 'r-alive'])
+    await getResourceDeleteBatchQueue(runtime).flush()
+    const result = await pending
 
+    expect(removeMany).toHaveBeenCalledExactlyOnceWith(['r-gone', 'r-alive'])
     expect(result.deletedIds).toEqual(['r-gone', 'r-alive'])
     expect(result.failedIds).toEqual([])
     expect(result.error).toBeUndefined()
     expect(notifier.error).not.toHaveBeenCalled()
     expect(actions.pendingResourceIds.value).toEqual([])
+  })
+
+  it('同一同步轮次内同一 runtime 的两次 deleteResources 共享队列并合并为一次 removeMany 调用', async () => {
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async resourceIds => ({
+      deleted_ids: [...resourceIds],
+      failed_ids: [],
+      failed_items: []
+    }))
+    const notifier = createNotifier()
+    const runtime = createRuntime({ resources: { removeMany } })
+    const firstActions = useResourceActions(runtime, { notifier })
+    const secondActions = useResourceActions(runtime, { notifier })
+
+    const first = firstActions.deleteResources(['r-1'])
+    const second = secondActions.deleteResources(['r-2', 'r-3'])
+    expect(removeMany).not.toHaveBeenCalled()
+    await getResourceDeleteBatchQueue(runtime).flush()
+    const [firstResult, secondResult] = await Promise.all([first, second])
+
+    expect(removeMany).toHaveBeenCalledExactlyOnceWith(['r-1', 'r-2', 'r-3'])
+    expect(firstResult).toEqual({ deletedIds: ['r-1'], failedIds: [] })
+    expect(secondResult).toEqual({ deletedIds: ['r-2', 'r-3'], failedIds: [] })
+    expect(firstActions.pendingResourceIds.value).toEqual([])
+    expect(secondActions.pendingResourceIds.value).toEqual([])
+    expect(notifier.error).not.toHaveBeenCalled()
+  })
+
+  it('removeMany 整批异常时全部 ID 记失败、只上报一次并清空在途簿记', async () => {
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async () => {
+      throw new Error('ipc down')
+    })
+    const notifier = createNotifier()
+    const runtime = createRuntime({ resources: { removeMany } })
+    const actions = useResourceActions(runtime, { notifier })
+
+    const pending = actions.deleteResources(['r-a', 'r-b'])
+    await getResourceDeleteBatchQueue(runtime).flush()
+    const result = await pending
+
+    expect(removeMany).toHaveBeenCalledOnce()
+    expect(result).toEqual({
+      deletedIds: [],
+      failedIds: ['r-a', 'r-b'],
+      error: expect.any(Error)
+    })
+    expect((result.error as Error).message).toBe('ipc down')
+    expect(notifier.error).toHaveBeenCalledTimes(1)
+    expect(actions.pendingResourceIds.value).toEqual([])
+  })
+
+  it('removeMany 整批返回 resource not found 异常时按幂等已删除处理', async () => {
+    const removeMany = vi.fn<LibraryRuntime['resources']['removeMany']>(async () => {
+      throw new Error('resource not found')
+    })
+    const notifier = createNotifier()
+    const runtime = createRuntime({ resources: { removeMany } })
+    const actions = useResourceActions(runtime, { notifier })
+
+    const pending = actions.deleteResources(['r-gone', 'r-also-gone'])
+    await getResourceDeleteBatchQueue(runtime).flush()
+    const result = await pending
+
+    expect(result.deletedIds).toEqual(['r-gone', 'r-also-gone'])
+    expect(result.failedIds).toEqual([])
+    expect(result.error).toBeUndefined()
+    expect(notifier.error).not.toHaveBeenCalled()
   })
 
   it('refreshSource / replaceResourceSource / replaceScannedFileSource：维护在途簿记并在替换成功后清理缩略图缓存', async () => {
@@ -426,6 +507,53 @@ describe('useResourceActions', () => {
     await actions.replaceScannedFileSource('source-2', '/new/b.png', 'snap-1')
     expect(clearThumbnailStateForSource).toHaveBeenCalledWith('source-2')
     expect(actions.replacingSourceIds.value).toEqual([])
+  })
+
+  it('restoreSources 批量入口维护在途状态，并只清理成功项及被置换来源的缩略图缓存', async () => {
+    let resolveBatch!: (results: Awaited<ReturnType<LibraryRuntime['sources']['restoreSources']>>) => void
+    const restoreSources = vi.fn<LibraryRuntime['sources']['restoreSources']>(
+      async () =>
+        new Promise(resolve => {
+          resolveBatch = resolve
+        })
+    )
+    const notifier = createNotifier()
+    const actions = useResourceActions(createRuntime({ sources: { restoreSources } }), { notifier })
+    const inputs = [
+      {
+        source_id: 'source-1',
+        target_type: SourceType.SourceTypeFile,
+        location: '/new/a.txt'
+      },
+      {
+        source_id: 'source-2',
+        target_type: SourceType.SourceTypeFile,
+        location: '/new/b.txt'
+      }
+    ]
+
+    const pending = actions.restoreSources(inputs)
+    expect(actions.replacingSourceIds.value).toEqual(['source-1', 'source-2'])
+    expect(actions.isBusy.value).toBe(true)
+    await Promise.resolve()
+    resolveBatch([
+      {
+        index: 0,
+        result: {
+          resource: createResource(),
+          conflicts: [],
+          displaced_resources: [createResource({ sources: [{ id: 'displaced-source' }] as any })]
+        }
+      },
+      { index: 1, error: 'source not found' }
+    ])
+    await expect(pending).resolves.toHaveLength(2)
+
+    expect(clearThumbnailStateForSource).toHaveBeenCalledWith('source-1')
+    expect(clearThumbnailStateForSource).toHaveBeenCalledWith('displaced-source')
+    expect(clearThumbnailStateForSource).not.toHaveBeenCalledWith('source-2')
+    expect(actions.replacingSourceIds.value).toEqual([])
+    expect(actions.isBusy.value).toBe(false)
   })
 
   it('copyResource：本地文件走 writeClipboardFilePath，首选失效时回退可用来源，URL 走 writeClipboardText', async () => {

@@ -6,6 +6,8 @@
       "@/services/library": ["./src/runtime/library.ts"],
       "@/services/settings": ["./src/runtime/settings.ts"],
       "@/services/runtime": ["./src/runtime/runtime.ts"],
+      "@/services/extensions": ["./src/runtime/extensions.ts"],
+      "@greypan/interweave-ext-rich-text-editor/preview": ["../interweave/extensions/rich-text-editor/src/preview.vue"],
       "@wailsio/runtime": ["./src/stubs/wails-runtime.ts"],
       "@/*": ["../interweave/frontend/src/*"]
     }

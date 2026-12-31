@@ -1,8 +1,13 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
+import type { RestoreSourceInputDTO, RestoreSourceResultDTO } from '@/services/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  SourceType
+} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import {
   createLibraryRestoreQueue,
   normalizeLibraryURL,
@@ -94,5 +99,99 @@ describe('library restore queue', () => {
     expect(replaceSource).toHaveBeenCalledWith('source-first', '/new/file.txt')
     expect(result.completedIds).toEqual(['first', 'third'])
     expect(result.failures).toEqual([{ item: items[1], cause: failure }])
+  })
+
+  it('批量优先路径：一次提交合并为一次 restoreSources，混合 snapshot 与普通替换并保留部分失败', async () => {
+    const items = [
+      { ...queueItem('first', 'file'), replacementLocation: '/new/first.txt', scanSnapshot: 'snap-first' },
+      queueItem('second', 'url'),
+      { ...queueItem('third', 'file'), replacementLocation: '' },
+      { ...queueItem('fourth', 'file'), replacementLocation: '/new/fourth.txt' }
+    ]
+    const restoreSources = vi.fn<(inputs: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>>(async () => [
+      fromPartial<RestoreSourceResultDTO>({
+        index: 0,
+        result: { resource: { id: 'res-first' }, conflicts: [], displaced_resources: [] }
+      }),
+      fromPartial<RestoreSourceResultDTO>({ index: 1, error: 'source not found' }),
+      fromPartial<RestoreSourceResultDTO>({
+        index: 2,
+        result: { resource: { id: 'res-fourth' }, conflicts: [], displaced_resources: [] }
+      })
+    ])
+
+    const result = await restoreLibraryQueue(items, { restoreSources })
+
+    expect(restoreSources).toHaveBeenCalledExactlyOnceWith([
+      {
+        source_id: 'source-first',
+        target_type: SourceType.SourceTypeFile,
+        location: '/new/first.txt',
+        snapshot: 'snap-first'
+      },
+      {
+        source_id: 'source-second',
+        target_type: SourceType.SourceTypeURL,
+        location: 'https://example.com/second'
+      },
+      {
+        source_id: 'source-fourth',
+        target_type: SourceType.SourceTypeFile,
+        location: '/new/fourth.txt'
+      }
+    ])
+    expect(result.completedIds).toEqual(['first', 'fourth'])
+    expect(result.results.map(entry => entry.item.id)).toEqual(['first', 'fourth'])
+    expect(result.failures.map(failure => failure.item.id)).toEqual(['second', 'third'])
+    expect((result.failures[0]!.cause as Error).message).toBe('source not found')
+    expect((result.failures[1]!.cause as Error).message).toBe('请选择新文件')
+  })
+
+  it('批量路径把位置冲突保留在该项 result.conflicts 而不是记失败', async () => {
+    const item = { ...queueItem('conflict', 'file'), replacementLocation: '/taken.txt' }
+    const conflicts = [
+      { resource_id: 'other', resource_title: 'Other', source_id: 'source-other', location: '/taken.txt' }
+    ]
+    const restoreSources = vi.fn<(inputs: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>>(async () => [
+      fromPartial<RestoreSourceResultDTO>({
+        index: 0,
+        result: { conflicts, displaced_resources: [] }
+      })
+    ])
+
+    const result = await restoreLibraryQueue([item], { restoreSources })
+
+    expect(result.completedIds).toEqual(['conflict'])
+    expect(result.failures).toEqual([])
+    expect(result.results).toHaveLength(1)
+    expect(result.results[0]!.result.conflicts).toEqual(conflicts)
+  })
+
+  it('批量路径空队列不调用批量 API', async () => {
+    const restoreSources = vi.fn<(inputs: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>>(async () => [])
+
+    const result = await restoreLibraryQueue([], { restoreSources })
+
+    expect(restoreSources).not.toHaveBeenCalled()
+    expect(result).toEqual({ completedIds: [], failures: [], results: [] })
+  })
+
+  it('批量 API 整体拒绝时所有有效项都记为失败且保留输入顺序', async () => {
+    const items = [
+      { ...queueItem('first', 'file'), replacementLocation: '/new/first.txt' },
+      { ...queueItem('second', 'file'), replacementLocation: '/new/second.txt' }
+    ]
+    const failure = new Error('ipc down')
+    const restoreSources = vi.fn<(inputs: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>>(async () => {
+      throw failure
+    })
+
+    const result = await restoreLibraryQueue(items, { restoreSources })
+
+    expect(result.completedIds).toEqual([])
+    expect(result.failures).toEqual([
+      { item: items[0], cause: failure },
+      { item: items[1], cause: failure }
+    ])
   })
 })

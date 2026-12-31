@@ -133,6 +133,7 @@ const {
   saveTags,
   replaceResourceSource,
   replaceScannedFileSource,
+  restoreSources,
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
   openExternal,
@@ -204,6 +205,7 @@ const {
   replacingSourceIds,
   replaceResourceSource,
   replaceScannedFileSource,
+  restoreSources,
   reportError,
   previewLease
 })

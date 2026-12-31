@@ -19,6 +19,7 @@ import {
   type MCPStatus,
   type ResolvedLocale,
   type SettingsPatchInput,
+  type SettingsResetSection,
   type SettingsRuntime,
   type Snapshot,
   type ZoomPreset
@@ -26,7 +27,7 @@ import {
 import { bumpVideoThumbnailVersion } from '@/utils/library/thumbnail-state'
 
 export type ThemeAppearance = Appearance
-export type { AccentPreset, LocalePreference, MCPState, MCPStatus, ResolvedLocale, ZoomPreset }
+export type { AccentPreset, LocalePreference, MCPState, MCPStatus, ResolvedLocale, SettingsResetSection, ZoomPreset }
 
 let latestPatchSeq = 0
 let patchQueue: Promise<void> = Promise.resolve()
@@ -184,11 +185,19 @@ export const useSettingsStore = defineStore('settings', {
      * runtime 可选只是为了测试能注入假实现；生产路径一律走默认的 createSettingsRuntime()。
      */
     async patch(patch: SettingsPatchInput, runtime: SettingsRuntime = createSettingsRuntime()) {
+      await this.commit(runtime, () => runtime.update(patch))
+    },
+    /** 恢复指定分区默认值；省略/空数组恢复全部设置。与 patch() 共用串行队列，避免快速切换后乱序覆盖。 */
+    async resetSettings(sections: SettingsResetSection[] = [], runtime: SettingsRuntime = createSettingsRuntime()) {
+      await this.commit(runtime, () => runtime.resetSettings(sections))
+    },
+    /** 串行提交一次设置写入；失败时记录原因并回读磁盘真实状态。 */
+    async commit(runtime: SettingsRuntime, write: () => Promise<Snapshot>) {
       const seq = ++latestPatchSeq
       const task = patchQueue.then(async () => {
         this.error = ''
         try {
-          const next = await runtime.update(patch)
+          const next = await write()
           if (seq === latestPatchSeq) {
             this.applySnapshot(next)
           }

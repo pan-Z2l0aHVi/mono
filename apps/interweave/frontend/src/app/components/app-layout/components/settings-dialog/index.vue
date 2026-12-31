@@ -28,7 +28,12 @@ import HelpTooltip from '@/components/help-tooltip/index.vue'
 import { useCopiedState } from '@/composables/use-copied-state'
 import { webUiCloseLabel } from '@/i18n'
 import { createLibraryRuntime } from '@/services/library'
-import { useSettingsStore, type LocalePreference, type ThemeAppearance } from '@/stores/settings'
+import {
+  useSettingsStore,
+  type LocalePreference,
+  type SettingsResetSection,
+  type ThemeAppearance
+} from '@/stores/settings'
 
 const props = defineProps<{
   open: boolean
@@ -65,6 +70,9 @@ const settingsRowDividerClass =
 const settingsCollapseRowDividerClass =
   "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
 const settingsRowClass = `relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1 ${settingsRowDividerClass}`
+const settingsResetCardClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) last:mb-0'
+const settingsResetButtonClass =
+  'min-h-10 w-full border-0 bg-transparent px-4 py-2 text-center text-sm text-(--wui-color-text-secondary) [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 type LibrarySubPage = 'root' | 'sync' | 'rss'
@@ -288,6 +296,10 @@ function handleMCPPortInput(event: Event) {
 
 function handleMCPPortChange(event: Event) {
   void commitMCPPort((event.currentTarget as WebUiInputNumber).value)
+}
+
+function handleResetSection(section: SettingsResetSection) {
+  void settings.resetSettings([section])
 }
 
 function copyMCPEndpoint() {
@@ -580,6 +592,17 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                 </div>
               </web-ui-collapse>
             </div>
+
+            <div :class="settingsResetCardClass">
+              <button
+                type="button"
+                data-settings-reset-section="general"
+                :class="settingsResetButtonClass"
+                @click="handleResetSection('general')"
+              >
+                恢复默认
+              </button>
+            </div>
           </div>
 
           <div v-else-if="activeTab === 'appearance'" class="flex flex-col">
@@ -732,6 +755,17 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                 <span class="text-sm text-(--wui-color-text)">减少动画</span>
                 <web-ui-switch :checked="reducedMotion" aria-label="减少动画" @change="handleReducedMotionChange" />
               </div>
+            </div>
+
+            <div :class="settingsResetCardClass">
+              <button
+                type="button"
+                data-settings-reset-section="appearance"
+                :class="settingsResetButtonClass"
+                @click="handleResetSection('appearance')"
+              >
+                恢复默认
+              </button>
             </div>
           </div>
 

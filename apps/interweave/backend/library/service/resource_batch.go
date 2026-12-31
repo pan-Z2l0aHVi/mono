@@ -21,6 +21,57 @@ const (
 	ResourceBatchStatusCancelled ResourceBatchStatus = "cancelled"
 )
 
+// DeleteResourceFailureDTO 是批量删除中单项失败的原因；按输入去重后的顺序记录。
+type DeleteResourceFailureDTO struct {
+	ID    string `json:"id"`
+	Error string `json:"error"`
+}
+
+// DeleteResourcesResultDTO 是批量删除的结构化结果：删除成功（含原本已不存在）的 ID 与失败明细。
+// 空输入或全部成功时切片仍为非 nil 空切片，方便 Wails 绑定直接消费。
+type DeleteResourcesResultDTO struct {
+	DeletedIDs  []string                   `json:"deleted_ids"`
+	FailedIDs   []string                   `json:"failed_ids"`
+	FailedItems []DeleteResourceFailureDTO `json:"failed_items"`
+}
+
+// DeleteResources 批量删除 Resource：按输入顺序去重后逐条调用 core.DeleteResource，
+// 保留事务、事件、deleted_file 排除、RSS tombstone 与孤儿标签清理语义；
+// 单条失败不阻断其余项，`resource not found` 按幂等成功计入 deleted_ids。
+func (s *ResourceService) DeleteResources(ctx context.Context, resourceIDs []string) (DeleteResourcesResultDTO, error) {
+	result := DeleteResourcesResultDTO{
+		DeletedIDs:  make([]string, 0, len(resourceIDs)),
+		FailedIDs:   make([]string, 0),
+		FailedItems: make([]DeleteResourceFailureDTO, 0),
+	}
+	seen := make(map[string]struct{}, len(resourceIDs))
+	for _, resourceID := range resourceIDs {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		if _, duplicated := seen[resourceID]; duplicated {
+			continue
+		}
+		seen[resourceID] = struct{}{}
+
+		err := s.core.DeleteResource(ctx, resourceID)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return result, ctxErr
+		}
+		switch {
+		case err == nil, errors.Is(err, core.ErrResourceNotFound):
+			result.DeletedIDs = append(result.DeletedIDs, resourceID)
+		default:
+			result.FailedIDs = append(result.FailedIDs, resourceID)
+			result.FailedItems = append(result.FailedItems, DeleteResourceFailureDTO{
+				ID:    resourceID,
+				Error: err.Error(),
+			})
+		}
+	}
+	return result, nil
+}
+
 // CreateResourceBatchResultDTO 是批量纳入的单项最终结果，按输入下标对齐。
 // 失败不返回 RPC 错误：一批里混有坏链接是常态，调用方要的是逐项明细。
 type CreateResourceBatchResultDTO struct {

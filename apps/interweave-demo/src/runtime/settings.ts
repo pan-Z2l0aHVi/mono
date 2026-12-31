@@ -43,10 +43,13 @@ export interface SettingsPatchInput {
   mcpPort?: number
 }
 
+export type SettingsResetSection = 'general' | 'appearance'
+
 export interface SettingsRuntime {
   readonly isAvailable: boolean
   get(): Promise<Snapshot>
   update(patch: SettingsPatchInput): Promise<Snapshot>
+  resetSettings(sections?: SettingsResetSection[]): Promise<Snapshot>
   onChanged(listener: (snapshot: Snapshot) => void): () => void
   getMCPStatus(): Promise<MCPStatus>
   retryMCP(): Promise<void>
@@ -203,6 +206,44 @@ class DemoSettingsRuntime implements SettingsRuntime {
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }
+    for (const listener of this.listeners) listener(this.snapshot)
+    return this.snapshot
+  }
+
+  async resetSettings(sections: SettingsResetSection[] = []): Promise<Snapshot> {
+    const resetAll = sections.length === 0
+    const resetGeneral = resetAll || sections.includes('general')
+    const resetAppearance = resetAll || sections.includes('appearance')
+    let next = { ...this.snapshot }
+    if (resetGeneral) {
+      const nextLocale = PLACEHOLDER_SNAPSHOT.locale
+      const nextResolvedLocale = resolveBrowserLocale(nextLocale)
+      next = {
+        ...next,
+        locale: nextLocale,
+        resolvedLocale: nextResolvedLocale,
+        presets: buildPresets(nextResolvedLocale),
+        zoomPresets: buildZoomPresets(nextResolvedLocale),
+        minimizeToTrayOnClose: PLACEHOLDER_SNAPSHOT.minimizeToTrayOnClose,
+        autoLaunch: PLACEHOLDER_SNAPSHOT.autoLaunch,
+        autoCheckUpdates: PLACEHOLDER_SNAPSHOT.autoCheckUpdates,
+        mcpEnabled: PLACEHOLDER_SNAPSHOT.mcpEnabled,
+        mcpPort: PLACEHOLDER_SNAPSHOT.mcpPort
+      }
+    }
+    if (resetAppearance) {
+      next = {
+        ...next,
+        appearance: PLACEHOLDER_SNAPSHOT.appearance,
+        accent: PLACEHOLDER_SNAPSHOT.accent,
+        reducedMotion: PLACEHOLDER_SNAPSHOT.reducedMotion,
+        videoThumbnailRandomFrame: PLACEHOLDER_SNAPSHOT.videoThumbnailRandomFrame,
+        zoom: PLACEHOLDER_SNAPSHOT.zoom,
+        uiFontSize: PLACEHOLDER_SNAPSHOT.uiFontSize,
+        codeFontSize: PLACEHOLDER_SNAPSHOT.codeFontSize
+      }
+    }
+    this.snapshot = next
     for (const listener of this.listeners) listener(this.snapshot)
     return this.snapshot
   }

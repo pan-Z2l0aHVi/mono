@@ -53,13 +53,24 @@ export function DeleteResource(resourceID: string): $CancellablePromise<void> {
 }
 
 /**
+ * DeleteResources 批量删除 Resource：按输入顺序去重后逐条调用 core.DeleteResource，
+ * 保留事务、事件、deleted_file 排除、RSS tombstone 与孤儿标签清理语义；
+ * 单条失败不阻断其余项，`resource not found` 按幂等成功计入 deleted_ids。
+ */
+export function DeleteResources(resourceIDs: string[]): $CancellablePromise<$models.DeleteResourcesResultDTO> {
+    return $Call.ByID(2031083040, resourceIDs).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * ExpandImportPaths 把用户选中的一批文件与文件夹展开为可纳入的文件位置清单。
  * 隐藏项、符号链接与非普通文件由 core 过滤；空输入返回空列表。
  * Folders 是实际递归展开的顶层文件夹数，供前端决定是否在确认文案里补展开说明。
  */
 export function ExpandImportPaths(paths: string[]): $CancellablePromise<$models.ImportExpansionDTO> {
     return $Call.ByID(2068604587, paths).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -68,7 +79,7 @@ export function ExpandImportPaths(paths: string[]): $CancellablePromise<$models.
  */
 export function FindResourceLocationMatches(input: string, srcType: storage$0.SourceType): $CancellablePromise<$models.ResourceLocationMatchDTO[]> {
     return $Call.ByID(3399008553, input, srcType).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -86,7 +97,7 @@ export function GetResource(resourceID: string): $CancellablePromise<$models.Res
  */
 export function GetResourcesByIDs(resourceIDs: string[]): $CancellablePromise<$models.ResourceDTO[]> {
     return $Call.ByID(4088702470, resourceIDs).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -95,7 +106,7 @@ export function GetResourcesByIDs(resourceIDs: string[]): $CancellablePromise<$m
  */
 export function ListResources(): $CancellablePromise<$models.ResourceDTO[]> {
     return $Call.ByID(196096737).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -104,7 +115,7 @@ export function ListResources(): $CancellablePromise<$models.ResourceDTO[]> {
  */
 export function PrepareFilePreview(inputPath: string): $CancellablePromise<$models.FilePreviewDTO | null> {
     return $Call.ByID(965214835, inputPath).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -152,9 +163,10 @@ const $$createType0 = $models.ResourceDTO.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
 const $$createType2 = $models.CreateResourceBatchResultDTO.createFrom;
 const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $models.ImportExpansionDTO.createFrom;
-const $$createType5 = $models.ResourceLocationMatchDTO.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = $Create.Array($$createType0);
-const $$createType8 = $models.FilePreviewDTO.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
+const $$createType4 = $models.DeleteResourcesResultDTO.createFrom;
+const $$createType5 = $models.ImportExpansionDTO.createFrom;
+const $$createType6 = $models.ResourceLocationMatchDTO.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = $Create.Array($$createType0);
+const $$createType9 = $models.FilePreviewDTO.createFrom;
+const $$createType10 = $Create.Nullable($$createType9);

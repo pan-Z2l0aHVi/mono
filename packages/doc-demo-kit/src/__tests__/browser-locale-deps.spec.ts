@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { local } from '@greypan/browser-kit'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import { createBrowserLocaleDependencies } from '../locale'
@@ -27,13 +28,13 @@ describe('浏览器默认依赖', () => {
     expect(detectLocale(deps)).toBe('zh-CN')
   })
 
-  it('languages 兜底到 navigator.language，偏好写入是裸字符串', () => {
+  it('languages 兜底到 navigator.language，偏好写入经 browser-kit storage', () => {
     Object.defineProperty(navigator, 'languages', { value: [], configurable: true })
     Object.defineProperty(navigator, 'language', { value: 'zh-CN', configurable: true })
     expect(deps.languages()).toEqual(['zh-CN'])
 
     deps.writePreference('en')
-    expect(localStorage.getItem('locale')).toBe('en')
+    expect(local.get('locale')).toBe('en')
   })
 
   it('setDocumentLanguage 同步 documentElement.lang', () => {

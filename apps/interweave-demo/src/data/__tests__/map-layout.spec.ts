@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { toRenderUniverse } from '../../../../interweave/frontend/src/pages/map/-utils/map-session'
 import { computeFitViewCamera } from '../../../../interweave/frontend/src/utils/map-engine/camera'
-import { evaluateUniversePositions } from '../../../../interweave/frontend/src/utils/map-engine/kinematics'
+import {
+  evaluateUniversePositions,
+  STAR_HIERARCHY_WOBBLE_MAX_OFFSET
+} from '../../../../interweave/frontend/src/utils/map-engine/kinematics'
 import { buildBridgeResources, buildLocalMapPage, buildUniverseDTO } from '../map-layout'
 import { createInitialDemoResources } from '../resources'
 
@@ -245,7 +248,7 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
       const sysZero = atZero.systems.get(sys.id)!
       const sysLater = atLater.systems.get(sys.id)!
       const angularDeltas: number[] = []
-      const rootChildDeltas: number[] = []
+      const rootChildDeltas: Array<{ delta: number; leafRadius: number }> = []
       for (const starId of sys.star_ids) {
         const p0 = atZero.stars.get(starId)!
         const p1 = atLater.stars.get(starId)!
@@ -260,11 +263,15 @@ describe('map-layout hierarchy parity with Go maplayout', () => {
         angularDeltas.push(delta)
         const leaf = byId.get(`star:${starId}`)!
         if (leaf.parent_id === root.id) {
-          rootChildDeltas.push(delta)
+          rootChildDeltas.push({ delta, leafRadius: Math.hypot(leaf.local_x, leaf.local_y) })
         }
       }
-      for (const delta of rootChildDeltas) {
-        expect(delta).toBeCloseTo(root.angular_speed * dt, 6)
+      for (const { delta, leafRadius } of rootChildDeltas) {
+        const maxWobbleAngle =
+          leafRadius <= STAR_HIERARCHY_WOBBLE_MAX_OFFSET
+            ? Math.PI
+            : Math.asin(STAR_HIERARCHY_WOBBLE_MAX_OFFSET / leafRadius)
+        expect(Math.abs(delta - root.angular_speed * dt)).toBeLessThanOrEqual(maxWobbleAngle + 1e-6)
       }
       if (sys.star_ids.length >= 3) {
         const spread = Math.max(...angularDeltas) - Math.min(...angularDeltas)

@@ -181,6 +181,7 @@ func TestBundleKeysParityAndTemplates(t *testing.T) {
 		"Target":     "1.2.3",
 		"Value":      "bad",
 		"Fallback":   "system",
+		"Section":    "general",
 		"Port":       80,
 		"Err":        "io error",
 		"Downloaded": "1.2 MB",

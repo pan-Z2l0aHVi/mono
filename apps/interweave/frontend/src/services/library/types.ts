@@ -9,6 +9,7 @@ import type {
   CooccurringTagDTO,
   CreateResourceBatchResultDTO,
   CreateResourceInputDTO,
+  DeleteResourcesResultDTO,
   FilePreviewDTO,
   GravityLinkDTO,
   LibraryChangedEventDTO,
@@ -19,6 +20,8 @@ import type {
   ResourceBatchProgressDTO,
   ResourceDTO,
   ResourceLocationMatchDTO,
+  RestoreSourceInputDTO,
+  RestoreSourceResultDTO,
   RSSFeedDTO,
   RSSFeedEventDTO,
   RSSFeedPreviewDTO,
@@ -61,6 +64,9 @@ import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0a
  * source 派生，带上它可以让前端不必为刷新一个数字再往返一次。
  */
 export type { ReplaceSourceResultDTO, SourceAvailabilityEventDTO, SourceLocationConflictDTO }
+
+/** 批量删除与批量找回的入参/结果；类型取生成绑定，前后端契约只有 Go 一份源。 */
+export type { DeleteResourcesResultDTO, RestoreSourceInputDTO, RestoreSourceResultDTO }
 
 /** 批量纳入的逐项结果与逐项进度；类型取生成绑定，前后端契约只有 Go 一份源。 */
 export type { CreateResourceBatchResultDTO, ResourceBatchProgressDTO }
@@ -139,6 +145,8 @@ export interface LibraryResourceCapabilities {
   updateTitle(resourceId: string, newTitle: string): Promise<ResourceDTO>
   updateNote(resourceId: string, note: string): Promise<ResourceDTO>
   remove(resourceId: string): Promise<void>
+  /** 批量删除：单条失败不阻断其余项；不存在视为幂等成功，结果按输入去重顺序对齐。 */
+  removeMany(resourceIds: string[]): Promise<DeleteResourcesResultDTO>
   /** 替换式集合语义：提交的名称集合成为该 Resource 的完整标签集合，规则在后端。 */
   setTags(resourceId: string, tagNames: string[]): Promise<ResourceDTO>
   findLocationMatches(input: string, sourceType: SourceType): Promise<ResourceLocationMatchDTO[]>
@@ -178,6 +186,8 @@ export interface LibrarySourceCapabilities {
   cancelRecoveryScan(scanId: string): Promise<void>
   discardRecoveryScan(scanId: string): Promise<void>
   replaceScannedFile(sourceId: string, path: string, snapshot: string): Promise<ResourceDTO>
+  /** 批量找回：逐项顺序执行，冲突返回该 item 的 result.conflicts，单项失败不阻断整批。 */
+  restoreSources(items: RestoreSourceInputDTO[]): Promise<RestoreSourceResultDTO[]>
   probeOnOpen(sourceId: string): Promise<SourceProbeResultDTO>
 }
 

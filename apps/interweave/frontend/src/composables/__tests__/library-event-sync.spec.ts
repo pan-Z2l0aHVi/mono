@@ -80,6 +80,7 @@ function createHarness(
       updateTitle: async () => createResource('r1'),
       updateNote: async () => createResource('r1'),
       remove: async () => {},
+      removeMany: async () => ({ deleted_ids: [], failed_ids: [], failed_items: [] }),
       setTags: async () => createResource('r1'),
       findLocationMatches: async () => [],
       expandImportEntries: async () => ({ files: [], folders: 0 }),

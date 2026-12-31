@@ -135,10 +135,15 @@ export interface SettingsPatchInput {
   mcpPort?: number
 }
 
+/** 设置分区：用于把对应分区恢复默认值；字段归属与默认值由 Go 侧 settings.Service.ResetSettings 决定。 */
+export type SettingsResetSection = 'general' | 'appearance'
+
 export interface SettingsRuntime {
   readonly isAvailable: boolean
   get(): Promise<Snapshot>
   update(patch: SettingsPatchInput): Promise<Snapshot>
+  /** 恢复指定分区默认值；省略或传空数组时恢复全部设置。 */
+  resetSettings(sections?: SettingsResetSection[]): Promise<Snapshot>
   /** 订阅变更推送；返回 unsubscribe。 */
   onChanged(listener: (snapshot: Snapshot) => void): () => void
   getMCPStatus(): Promise<MCPStatus>
@@ -219,6 +224,10 @@ class WailsSettingsRuntime implements SettingsRuntime {
         mcpPort: patch.mcpPort ?? null
       })
     )
+  }
+
+  async resetSettings(sections: SettingsResetSection[] = []): Promise<Snapshot> {
+    return toSnapshot(await SettingsService.ResetSettings(sections))
   }
 
   onChanged(listener: (snapshot: Snapshot) => void): () => void {
@@ -305,6 +314,40 @@ class PreviewSettingsRuntime implements SettingsRuntime {
       ...(patch.codeFontSize === undefined ? {} : { codeFontSize: patch.codeFontSize }),
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
+    }
+    const next = this.buildSnapshot()
+    for (const listener of this.listeners) listener(next)
+    return next
+  }
+
+  async resetSettings(sections: SettingsResetSection[] = []): Promise<Snapshot> {
+    const resetAll = sections.length === 0
+    const resetGeneral = resetAll || sections.includes('general')
+    const resetAppearance = resetAll || sections.includes('appearance')
+    this.state = {
+      ...this.state,
+      ...(resetGeneral
+        ? {
+            locale: PLACEHOLDER_SNAPSHOT.locale,
+            resolvedLocale: resolveBrowserPreviewLocale(PLACEHOLDER_SNAPSHOT.locale),
+            minimizeToTrayOnClose: PLACEHOLDER_SNAPSHOT.minimizeToTrayOnClose,
+            autoLaunch: PLACEHOLDER_SNAPSHOT.autoLaunch,
+            autoCheckUpdates: PLACEHOLDER_SNAPSHOT.autoCheckUpdates,
+            mcpEnabled: PLACEHOLDER_SNAPSHOT.mcpEnabled,
+            mcpPort: PLACEHOLDER_SNAPSHOT.mcpPort
+          }
+        : {}),
+      ...(resetAppearance
+        ? {
+            appearance: PLACEHOLDER_SNAPSHOT.appearance,
+            accent: PLACEHOLDER_SNAPSHOT.accent,
+            reducedMotion: PLACEHOLDER_SNAPSHOT.reducedMotion,
+            videoThumbnailRandomFrame: PLACEHOLDER_SNAPSHOT.videoThumbnailRandomFrame,
+            zoom: PLACEHOLDER_SNAPSHOT.zoom,
+            uiFontSize: PLACEHOLDER_SNAPSHOT.uiFontSize,
+            codeFontSize: PLACEHOLDER_SNAPSHOT.codeFontSize
+          }
+        : {})
     }
     const next = this.buildSnapshot()
     for (const listener of this.listeners) listener(next)

@@ -86,6 +86,7 @@ const {
   deleteResources,
   replaceResourceSource,
   replaceScannedFileSource,
+  restoreSources,
   probeURLSourceOnOpen,
   probeURLSourceOnPlaybackError,
   reportError
@@ -441,6 +442,7 @@ const { restoreSession, combinedReplacingSourceIds, handleReplaceSource, handleR
   replacingSourceIds,
   replaceResourceSource,
   replaceScannedFileSource,
+  restoreSources,
   reportError
 })
 

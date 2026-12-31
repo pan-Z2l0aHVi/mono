@@ -233,14 +233,25 @@ func layoutSharedOrbitsAtNode(node *hierarchyNode, resources []ResourceInput, ma
 	return maxExtent
 }
 
+// hierarchyNodeSpeedFactor 按稳定 node id 确定性派生出 [1-jitter, 1+jitter] 的角速度倍率，
+// 让同 height 的兄弟集群/子树不再共享完全相同的角速度，同时刷新与输入顺序变化后保持不变。
+func hierarchyNodeSpeedFactor(nodeID string) float64 {
+	unit := hierarchyUnit(nodeID + ":hierarchy-node-speed")
+	return 1 + (unit*2-1)*hierarchyNodeSpeedJitter
+}
+
 func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 	root := sys.root
 	if root == nil || !sys.multiStar {
 		sys.coreAngularSpeed = 0
 		return
 	}
-	targetBase := coreMinAngularSpeed +
-		hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(coreMaxAngularSpeed-coreMinAngularSpeed)
+	// 将基准区间收窄为 [coreMin/(1-j), coreMax/(1+j)]，使 height=1 节点在叠加
+	// ±jitter 倍率后仍严格落在 [coreMin, coreMax] 内，且各 height 的角速度上界仍为
+	// hierarchyMaxNodeOmega * hierarchyHeightDecay^(h-1)，累计角速度上界保持 0.40 rad/s。
+	baseMin := coreMinAngularSpeed / (1 - hierarchyNodeSpeedJitter)
+	baseMax := coreMaxAngularSpeed / (1 + hierarchyNodeSpeedJitter)
+	targetBase := baseMin + hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(baseMax-baseMin)
 	spin := spinDirection(sys.minTagID + ":system-spin")
 
 	// 计算每个集群节点到其子树最远叶恒星的最坏情况共线杠杆半径（沿父链累加边长）。
@@ -262,14 +273,16 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		}
 	}
 
-	// 自底向上高度锚定：height=1 的最内层叶恒星父节点直接对齐 2 星小星系基准速率，
-	// 逐层向外按 hierarchyHeightDecay / hierarchyLinearVDecay 衰减，避免外层树深拖慢内层单星转速。
+	// 自底向上高度锚定 + 节点级确定差异：height=1 的最内层叶恒星父节点围绕 2 星小星系
+	// 基准速率按 node id 哈希做 ±jitter 分布，逐层向外按 hierarchyHeightDecay / hierarchyLinearVDecay
+	// 衰减；因 (1/r)*(1-j)/(1+j) ≈ 1.026 > 1，任意父子节点仍严格保持子层更快。
 	for _, node := range nodes {
 		if node.kind != "cluster" {
 			node.angularSpeed = 0
 			continue
 		}
 		speed := targetBase * math.Pow(hierarchyHeightDecay, float64(node.height-1))
+		speed *= hierarchyNodeSpeedFactor(node.id)
 		if speed > hierarchyMaxNodeOmega {
 			speed = hierarchyMaxNodeOmega
 		}

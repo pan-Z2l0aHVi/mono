@@ -21,7 +21,7 @@ const AutostartArg = "--autostart"
 
 // AutoLaunchConfig 描述开机自启注册项在不同平台上的标识与目标可执行文件路径。
 type AutoLaunchConfig struct {
-	// Label 用于 macOS LaunchAgent 的 plist Label 与文件名（如 com.greypan.interweave）。
+	// Label 用于 macOS LaunchAgent plist 的 Label/文件名，也是旧版自启项的迁移凭据（如 com.greypan.interweave）。
 	Label string
 	// DisplayName 用于 Windows HKCU Run 注册表值名（如 Interweave）。
 	DisplayName string
@@ -38,7 +38,18 @@ func HasAutostartArg(args []string) bool {
 	return slices.Contains(args[1:], AutostartArg)
 }
 
-// SyncAutoLaunch 按目标平台同步开机自启注册状态（macOS LaunchAgent / Windows HKCU Run）。
+// LaunchedAtLogin 判断当前进程是否由系统开机/登录自启拉起：
+// 优先识别命令行里的 AutostartArg（Windows Run 注册表、Linux XDG autostart 与
+// macOS 旧版 LaunchAgent 都会传入）；macOS 13+ 的 SMAppService 主应用登录项不会
+// 附带命令行参数，由平台实现从启动 AppleEvent 与登录项状态判定。
+func LaunchedAtLogin(args []string) bool {
+	if HasAutostartArg(args) {
+		return true
+	}
+	return launchedAtLoginPlatform()
+}
+
+// SyncAutoLaunch 按目标平台同步开机自启注册状态（macOS SMAppService/LaunchAgent、Windows HKCU Run、Linux XDG autostart）。
 // 其他平台为幂等 no-op。
 func SyncAutoLaunch(cfg AutoLaunchConfig, enabled bool) error {
 	return syncAutoLaunchPlatform(cfg, enabled)

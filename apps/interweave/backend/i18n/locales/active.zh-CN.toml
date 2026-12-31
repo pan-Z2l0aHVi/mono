@@ -218,6 +218,9 @@ other = "保存设置失败：{{.Err}}"
 ["settings.err.invalidMCPPort"]
 other = "MCP 端口必须在 1024 到 65535 之间（收到 {{.Port}}）"
 
+["settings.err.invalidSection"]
+other = "未知的设置分区：{{.Section}}"
+
 ["settings.err.autoLaunchFailed"]
 other = "更新开机自启设置失败：{{.Err}}"
 

@@ -1,6 +1,11 @@
 import { computed, effectScope, ref, watch, type ComputedRef, type Ref } from 'vue'
 
-import type { ReplaceSourceResultDTO, SourceLocationConflictDTO } from '@/services/library'
+import type {
+  ReplaceSourceResultDTO,
+  RestoreSourceInputDTO,
+  RestoreSourceResultDTO,
+  SourceLocationConflictDTO
+} from '@/services/library'
 import { userMessage } from '@/services/library/user-message'
 import type { ResourceSourceView } from '@/stores/library'
 
@@ -70,6 +75,8 @@ export interface RestorePorts {
     forceTakeover?: boolean
   ) => Promise<ReplaceSourceResultDTO>
   replaceScannedFileSource(sourceId: string, inputPath: string, snapshot: string): Promise<unknown>
+  /** 批量找回端口：一次提交合并为一次批量 API 调用，结果按输入下标对齐。 */
+  restoreSources?: (items: RestoreSourceInputDTO[]) => Promise<RestoreSourceResultDTO[]>
   upsertResources?: (resources: ResourceDTO[]) => void
   lease: PreviewLease
   notifyInfo?: (message: string) => void
@@ -450,38 +457,63 @@ export function createRestoreSession(input: RestoreSessionInput, ports: RestoreP
     const skippedConflictIds: string[] = []
     let pendingConflict: RestoreConflictPrompt | null = null
     try {
-      const result = await restoreLibraryQueue(items, {
-        replaceSource: async (sourceId, locationInput) => {
-          const current = itemBySourceId.get(sourceId)
-          if (ports.replaceResourceSource) {
-            const targetType = current?.kind === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
-            const replaced = await ports.replaceResourceSource(sourceId, targetType, locationInput, false)
-            if (replaced.conflicts && replaced.conflicts.length > 0) {
-              if (isSingleManual && current) {
-                pendingConflict = {
-                  item: current,
-                  replacementLocation: locationInput,
-                  conflicts: replaced.conflicts
-                }
-              } else if (current) {
-                skippedConflictIds.push(current.id)
-              }
-              return
+      const result = await restoreLibraryQueue(
+        items,
+        ports.restoreSources
+          ? {
+              restoreSources: inputs => ports.restoreSources!(inputs)
             }
-            collectResultUpserts(replaced, pendingUpserts)
-            return
+          : {
+              replaceSource: async (sourceId, locationInput) => {
+                const current = itemBySourceId.get(sourceId)
+                if (ports.replaceResourceSource) {
+                  const targetType = current?.kind === 'url' ? SourceType.SourceTypeURL : SourceType.SourceTypeFile
+                  const replaced = await ports.replaceResourceSource(sourceId, targetType, locationInput, false)
+                  if (replaced.conflicts && replaced.conflicts.length > 0) {
+                    if (isSingleManual && current) {
+                      pendingConflict = {
+                        item: current,
+                        replacementLocation: locationInput,
+                        conflicts: replaced.conflicts
+                      }
+                    } else if (current) {
+                      skippedConflictIds.push(current.id)
+                    }
+                    return
+                  }
+                  collectResultUpserts(replaced, pendingUpserts)
+                  return
+                }
+                const updated = await ports.replaceSource?.(sourceId, locationInput)
+                if (isResourceDTO(updated)) pendingUpserts.push(updated)
+              },
+              replaceScannedFileSource: async (sourceId, inputPath, snapshot) => {
+                const updated = await ports.replaceScannedFileSource(sourceId, inputPath, snapshot)
+                if (isResourceDTO(updated)) pendingUpserts.push(updated)
+              },
+              onItemStart: itemId => {
+                activeItemId.value = itemId
+              }
+            }
+      )
+      if (ports.restoreSources) {
+        for (const { item, result: restored } of result.results) {
+          const current = itemBySourceId.get(item.sourceId)
+          if (restored.conflicts && restored.conflicts.length > 0) {
+            if (isSingleManual && current) {
+              pendingConflict = {
+                item: current,
+                replacementLocation: item.replacementLocation,
+                conflicts: restored.conflicts
+              }
+            } else if (current) {
+              skippedConflictIds.push(current.id)
+            }
+            continue
           }
-          const updated = await ports.replaceSource?.(sourceId, locationInput)
-          if (isResourceDTO(updated)) pendingUpserts.push(updated)
-        },
-        replaceScannedFileSource: async (sourceId, inputPath, snapshot) => {
-          const updated = await ports.replaceScannedFileSource(sourceId, inputPath, snapshot)
-          if (isResourceDTO(updated)) pendingUpserts.push(updated)
-        },
-        onItemStart: itemId => {
-          activeItemId.value = itemId
+          collectResultUpserts(restored, pendingUpserts)
         }
-      })
+      }
       if (pendingConflict) {
         conflictPrompt.value = pendingConflict
         return

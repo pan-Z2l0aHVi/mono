@@ -2,10 +2,13 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick, ref } from 'vue'
 
-import type { LibraryRuntime } from '@/services/library'
+import type { LibraryRuntime, RestoreSourceResultDTO } from '@/services/library'
 
 import type { ResourceDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
-import { ResourceKind } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
+import {
+  ResourceKind,
+  SourceType
+} from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 import { createPreviewLease } from '../preview-lease'
 import type { LibraryRestoreQueueItem, RecoveryCandidate, RecoveryScanUpdate } from '../restore'
 import { createRestoreSession, formatMatchReason, type RestorePorts } from '../restore-session'
@@ -576,6 +579,150 @@ describe('restoreSession', () => {
       expect(notifyWarning).toHaveBeenCalledWith('有 1 项目标位置已被其他资源占用，已跳过')
     } finally {
       session.dispose()
+    }
+  })
+
+  it('批量找回端口：一次 submit 只调用一次 restoreSources，处理冲突跳过、失败保留与 upserts 回流', async () => {
+    const { lease } = createTestLease()
+    const savedOk = fromPartial<ResourceDTO>({ id: 'res-ok' })
+    const savedDisplaced = fromPartial<ResourceDTO>({ id: 'res-displaced' })
+    const notifyWarning = vi.fn<(message: string) => void>()
+    const upsertResources = vi.fn<(resources: ResourceDTO[]) => void>()
+    const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
+    const restoreSources = vi.fn<NonNullable<RestorePorts['restoreSources']>>(async () => [
+      fromPartial<RestoreSourceResultDTO>({
+        index: 0,
+        result: { resource: savedOk, displaced_resources: [savedDisplaced], conflicts: [] }
+      }),
+      fromPartial<RestoreSourceResultDTO>({ index: 1, error: 'source not found' }),
+      fromPartial<RestoreSourceResultDTO>({
+        index: 2,
+        result: {
+          conflicts: [
+            { resource_id: 'other-2', resource_title: '冲突2', source_id: 'other-src-2', location: '/taken/c.png' }
+          ],
+          displaced_resources: []
+        }
+      })
+    ])
+
+    const session = createRestoreSession(
+      { allUnavailableFiles: () => [] },
+      {
+        chooseFilePath: async () => null,
+        chooseDirectory: async () => null,
+        startScan: async () => 'scan-1',
+        pollScan: async () => doneUpdate(),
+        cancelScan: async () => undefined,
+        discardScan: async () => undefined,
+        replaceScannedFileSource: async () => undefined,
+        restoreSources,
+        upsertResources,
+        notifyWarning,
+        reportError,
+        lease
+      }
+    )
+
+    try {
+      session.openWith([urlItem('u1'), fileItem('f-bad'), fileItem('f-conflict')])
+      session.prepared.value = {
+        u1: 'https://new.example/u1',
+        'f-bad': '/new/bad.png',
+        'f-conflict': '/taken/c.png'
+      }
+      session.snapshots.value = { 'f-bad': 'snap-bad' }
+
+      await session.submit()
+
+      expect(restoreSources).toHaveBeenCalledExactlyOnceWith([
+        {
+          source_id: 'u1',
+          target_type: SourceType.SourceTypeURL,
+          location: 'https://new.example/u1'
+        },
+        {
+          source_id: 'f-bad',
+          target_type: SourceType.SourceTypeFile,
+          location: '/new/bad.png',
+          snapshot: 'snap-bad'
+        },
+        {
+          source_id: 'f-conflict',
+          target_type: SourceType.SourceTypeFile,
+          location: '/taken/c.png'
+        }
+      ])
+      expect(session.conflictPrompt.value).toBeNull()
+      expect(notifyWarning).toHaveBeenCalledWith('有 1 项目标位置已被其他资源占用，已跳过')
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), '有 1 项找回失败，请重试')
+      expect((reportError.mock.calls[0]![0] as Error).message).toBe('source not found')
+      expect(upsertResources).toHaveBeenCalledWith([savedOk, savedDisplaced])
+      expect(session.queue.value.map(item => item.id)).toEqual(['f-bad', 'f-conflict'])
+      expect(session.readyItems.value).toEqual([])
+      expect(session.open.value).toBe(true)
+    } finally {
+      session.dispose()
+      lease.dispose()
+    }
+  })
+
+  it('批量找回端口下单项手动冲突仍进入 conflictPrompt，确认后以 forceTakeover 重试并回流', async () => {
+    const { lease } = createTestLease()
+    const upsertResources = vi.fn<(resources: unknown[]) => void>()
+    const conflicts = [
+      { resource_id: 'other-1', resource_title: '冲突资源', source_id: 'other-src', location: '/taken/a.png' }
+    ]
+    const restoreSources = vi.fn<NonNullable<RestorePorts['restoreSources']>>(async () => [
+      fromPartial<RestoreSourceResultDTO>({ index: 0, result: { conflicts, displaced_resources: [] } })
+    ])
+    const replaceResourceSource = vi.fn<NonNullable<RestorePorts['replaceResourceSource']>>(async () => ({
+      resource: fromPartial<ResourceDTO>({ id: 'res-1' }),
+      conflicts: [],
+      displaced_resources: [fromPartial<ResourceDTO>({ id: 'other-1' })]
+    }))
+
+    const session = createRestoreSession(
+      { allUnavailableFiles: () => [] },
+      {
+        chooseFilePath: async () => '/taken/a.png',
+        chooseDirectory: async () => null,
+        startScan: async () => 'scan-1',
+        pollScan: async () => doneUpdate(),
+        cancelScan: async () => undefined,
+        discardScan: async () => undefined,
+        replaceResourceSource,
+        replaceScannedFileSource: async () => undefined,
+        restoreSources,
+        upsertResources,
+        lease
+      }
+    )
+
+    try {
+      const single = fileItem('f1')
+      session.openWith([single])
+      await session.prepare(session.queue.value[0]!)
+      await session.submit()
+
+      expect(restoreSources).toHaveBeenCalledOnce()
+      expect(restoreSources).toHaveBeenCalledWith([
+        { source_id: 'f1', target_type: SourceType.SourceTypeFile, location: '/taken/a.png' }
+      ])
+      expect(session.conflictPrompt.value?.item.id).toBe('f1')
+      expect(session.conflictPrompt.value?.replacementLocation).toBe('/taken/a.png')
+      expect(session.conflictPrompt.value?.conflicts).toEqual(conflicts)
+      expect(session.open.value).toBe(true)
+      expect(session.prepared.value.f1).toBe('/taken/a.png')
+
+      await session.confirmConflictTakeover()
+      expect(replaceResourceSource).toHaveBeenCalledExactlyOnceWith('f1', 'file', '/taken/a.png', true)
+      expect(session.conflictPrompt.value).toBeNull()
+      expect(upsertResources).toHaveBeenCalledWith([{ id: 'res-1' }, { id: 'other-1' }])
+      expect(session.open.value).toBe(false)
+    } finally {
+      session.dispose()
+      lease.dispose()
     }
   })
 })
