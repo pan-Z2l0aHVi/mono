@@ -29,7 +29,8 @@ function makeSource(id = 'res-1'): ResourceSourceView {
     id: `src-${id}`,
     type: 'file',
     location: `/tmp/${id}.txt`,
-    available: true
+    available: true,
+    mediaUrl: `/resource-media/src-${id}`
   })
 }
 
@@ -61,6 +62,7 @@ let container: HTMLElement | null = null
 afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
   container?.remove()
   container = null
 })
@@ -70,11 +72,11 @@ function mountEditor(options: {
   resource?: ResourceView
   source?: ResourceSourceView
   noWrap?: boolean
-  fallbackText?: string
 }) {
   const resource = ref(options.resource ?? makeResource())
   const source = ref(options.source ?? makeSource())
   const dirtyEvents: boolean[] = []
+  const loadStates: unknown[] = []
   const savedSpy = vi.fn<() => void>()
   const editorRef = ref<{ flush: () => Promise<void>; discardPendingSave: () => void } | null>(null)
   container = document.createElement('div')
@@ -87,13 +89,13 @@ function mountEditor(options: {
         source: source.value,
         runtime: options.runtime,
         noWrap: options.noWrap,
-        fallbackText: options.fallbackText,
         'onDirty-change': (dirty: boolean) => dirtyEvents.push(dirty),
-        onSaved: () => savedSpy()
+        onSaved: () => savedSpy(),
+        'onLoad-state': (state: unknown) => loadStates.push(state)
       })
   })
   app.mount(container)
-  return { app, resource, source, dirtyEvents, savedSpy, editorRef }
+  return { app, resource, source, dirtyEvents, loadStates, savedSpy, editorRef }
 }
 
 describe('PreviewRawEditor', () => {
@@ -257,25 +259,71 @@ describe('PreviewRawEditor', () => {
     app.unmount()
   })
 
-  it('falls back to read-only fallback text when loading fails', async () => {
+  it('falls back to read-only media snapshot when runtime loading fails', async () => {
     vi.useFakeTimers()
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('read-only snapshot', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
     const runtime = makeRuntime({
       readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(async () => {
         throw new Error('read failed')
       })
     })
-    const { app } = mountEditor({ runtime, fallbackText: 'read-only snapshot' })
+    const { app, loadStates } = mountEditor({ runtime })
     await settle()
 
+    expect(fetchMock).toHaveBeenCalledWith('/resource-media/src-res-1', expect.anything())
     const textarea = container!.querySelector('textarea') as HTMLTextAreaElement
     expect(textarea.value).toBe('read-only snapshot')
     expect(textarea.readOnly).toBe(true)
+    expect(loadStates.at(-1)).toEqual({ status: 'ready', empty: false, notice: '' })
     textarea.value = 'tampered'
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
     expect(textarea.value).toBe('read-only snapshot')
     await vi.advanceTimersByTimeAsync(400)
     expect(runtime.writeResourceText).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('reports a truncated read-only notice when the editable read exceeds 512KB', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => new Response('a'.repeat(512 * 1024 + 32), { status: 200 }))
+    )
+    const runtime = makeRuntime({
+      readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(async () => {
+        throw new Error('file size exceeds 512KB limit')
+      })
+    })
+    const { app, loadStates } = mountEditor({ runtime })
+    await settle()
+
+    const textarea = container!.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea.value).toHaveLength(512 * 1024)
+    expect(textarea.readOnly).toBe(true)
+    expect(loadStates.at(-1)).toEqual({ status: 'ready', empty: false, notice: '文件过大，仅显示开头部分。' })
+    app.unmount()
+  })
+
+  it('reports invalid UTF-8 load failures without fetching the media URL', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchMock)
+    const runtime = makeRuntime({
+      readResourceText: vi.fn<ExtensionsRuntime['readResourceText']>(async () => {
+        throw new Error('file is not valid UTF-8 text')
+      })
+    })
+    const { app, loadStates } = mountEditor({ runtime })
+    await settle()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(loadStates.at(-1)).toEqual({
+      status: 'failed',
+      failureKind: 'invalid-utf8',
+      error: '文件不是有效的 UTF-8 文本，无法在应用内预览。'
+    })
     app.unmount()
   })
 

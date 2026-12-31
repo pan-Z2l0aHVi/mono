@@ -153,11 +153,7 @@ describe('resolvePreviewTarget', () => {
     )
     for (const target of Object.values(codeTargets)) {
       expect(target.mode).toBe('code')
-      expect(target.language).toBeTruthy()
     }
-    // 代码模式的语言来自扩展名词表，两处同源。
-    expect(codeTargets.go.language).toBe('go')
-    expect(codeTargets.json.language).toBe('json')
 
     expect(
       resolvePreviewTarget(

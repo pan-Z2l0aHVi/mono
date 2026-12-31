@@ -127,17 +127,13 @@ msgstr "In-app preview unavailable"
 msgid "当前文件格式无法直接预览，可在系统默认应用中打开查看。"
 msgstr "This file format cannot be previewed here. Open it in your default app to view it."
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件过大，仅显示开头部分。"
 msgstr "File is too large; showing only the beginning."
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "请检查文件是否仍在原位置，或尝试找回文件后重新预览。"
 msgstr "Check that the file is still in its original location, or restore it and try previewing again."
-
-#: src/utils/library/preview-session.ts
-msgid "无法按文档渲染，请改用纯文本预览。"
-msgstr "Unable to render as a document. Showing plain text preview instead."
 
 #: src/utils/library/restore-session.ts
 msgid "可能是原文件"
@@ -979,7 +975,6 @@ msgstr "Reset view"
 msgid "复原"
 msgstr "Reset"
 
-#: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/preview-drawer/index.vue
@@ -3542,11 +3537,11 @@ msgstr "This extension has unsaved edits and will reload after updating. Continu
 msgid "继续更新"
 msgstr "Continue Updating"
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件体积超出内置预览限制（512KB），可在系统默认应用中打开查看。"
 msgstr "This file exceeds the built-in preview limit (512KB). Open it in the default system app to view."
 
-#: src/utils/library/preview-session.ts
+#: src/utils/library/raw-document.ts
 msgid "文件不是有效的 UTF-8 文本，无法在应用内预览。"
 msgstr "This file is not valid UTF-8 text and cannot be previewed in the app."
 

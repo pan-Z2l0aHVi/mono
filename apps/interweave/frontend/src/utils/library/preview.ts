@@ -26,8 +26,6 @@ export interface PreviewTarget {
   /** 可交还系统默认应用打开的目标；两者都没有可用入口时为 null。 */
   externalTarget: string | null
   emptyReason: PreviewEmptyReason | null
-  /** mode === 'code' 时的 shiki 语言名；markdown/text 无此字段。 */
-  language?: string
 }
 
 /**
@@ -36,10 +34,10 @@ export interface PreviewTarget {
 const MARKDOWN_EXTENSIONS = new Set(['MD', 'MARKDOWN', 'MDX'])
 
 /**
- * 代码扩展名 → shiki 语言。只收「值得着色且语言在运行时白名单内」的类型；
- * 之外的文本扩展名仍走纯文本预览（见 TEXT_EXTENSIONS）。
+ * 源码/配置扩展名清单：命中后按代码文件交给原始编辑器（关闭软换行）；
+ * 之外的文本扩展名仍走纯文本模式（见 TEXT_EXTENSIONS）。
  */
-const CODE_LANGUAGE_BY_EXTENSION: Record<string, string> = {
+const CODE_EXTENSIONS: Record<string, string> = {
   BASH: 'bash',
   C: 'c',
   CC: 'cpp',
@@ -90,9 +88,6 @@ const CODE_LANGUAGE_BY_EXTENSION: Record<string, string> = {
  * 只会得到乱码。扩展名取自 fileExtension()，统一大写。 */
 const TEXT_EXTENSIONS = new Set(['ASC', 'CSV', 'LOG', 'NFO', 'SRT', 'SUB', 'TEX', 'TEXT', 'TSV', 'TXT', 'VTT'])
 
-/** 供语言白名单消费：代码模式的语言集合，运行时只对着色这些语言。 */
-export const PREVIEW_LANGUAGES = [...new Set(Object.values(CODE_LANGUAGE_BY_EXTENSION))]
-
 /** 单次文本预览读取的字节上限；超出部分不再下载，drawer 显式标注已截断。 */
 export const TEXT_PREVIEW_BYTE_LIMIT = MAX_TEXT_FILE_BYTES
 
@@ -103,7 +98,7 @@ function filePreviewMode(kind: ResourceKind, extension: string): PreviewMode {
   // 刻意让 kind==='unknown'（旧客户端或后端未识别的扩展名）也走扩展名判定：
   // 词表按「值得渲染/阅读」收敛，命中即安全展示，比 unknown 直接落进空态更符合预期。
   if (MARKDOWN_EXTENSIONS.has(extension)) return 'markdown'
-  if (CODE_LANGUAGE_BY_EXTENSION[extension]) return 'code'
+  if (CODE_EXTENSIONS[extension]) return 'code'
   if (TEXT_EXTENSIONS.has(extension)) return 'text'
   return 'empty'
 }
@@ -188,8 +183,7 @@ export function resolvePreviewTarget(resource: ResourceView | null): PreviewTarg
     source,
     mediaUrl,
     externalTarget: source.location,
-    emptyReason: null,
-    language: mode === 'code' ? CODE_LANGUAGE_BY_EXTENSION[fileExtension(source.location)] : undefined
+    emptyReason: null
   }
 }
 
