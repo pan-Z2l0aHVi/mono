@@ -15,7 +15,6 @@ const props = withDefaults(
     hash?: boolean
     hashClass?: string | null
     mono?: boolean
-    ai?: boolean
     count?: number
     locked?: boolean
     closable?: boolean
@@ -34,7 +33,6 @@ const props = withDefaults(
     hash: false,
     hashClass: null,
     mono: false,
-    ai: false,
     count: undefined,
     locked: false,
     closable: false,
@@ -89,12 +87,6 @@ const SOFT_FILTER_PILL_BG = 'bg-[color-mix(in_srgb,var(--wui-color-surface-secon
  */
 const TAG_PILL_TEXT_CLASS = '-my-[3px] py-[3px] leading-none [text-box-edge:cap_alphabetic] [text-box-trim:trim-both]'
 
-const AI_FILTER_PILL_CLASS =
-  'relative border border-transparent [background:linear-gradient(var(--wui-color-surface-secondary),var(--wui-color-surface-secondary))_padding-box,linear-gradient(120deg,#4285f4,#8b5cf6,#ec4899,#f59e0b,#14b8a6)_border-box]'
-
-const AI_RAINBOW_TEXT_CLASS =
-  'bg-clip-text text-transparent forced-colors:text-[CanvasText] bg-[linear-gradient(95deg,#2563eb,#7c3aed_40%,#db2777_75%,#ea580c)] dark:bg-[linear-gradient(95deg,#60a5fa,#c084fc_40%,#f472b6_75%,#fbbf24)]'
-
 const surfaceClass = computed(() => {
   if (isFramelessTag.value) {
     if (props.interactive && props.ghostHover) {
@@ -119,12 +111,6 @@ const surfaceClass = computed(() => {
     return props.interactive
       ? 'bg-transparent text-(--wui-color-text-secondary) hover:text-(--wui-color-text) active:opacity-70'
       : 'bg-transparent text-(--wui-color-text-secondary)'
-  }
-
-  if (props.ai) {
-    return props.interactive
-      ? `${AI_FILTER_PILL_CLASS} text-(--wui-color-text) hover:opacity-90 active:opacity-80`
-      : `${AI_FILTER_PILL_CLASS} text-(--wui-color-text)`
   }
 
   if (props.state === 'include') {
@@ -171,7 +157,7 @@ const containerClass = computed(() => {
   return [
     'wui-no-select inline-flex h-[26px] min-w-0 max-w-full items-center gap-1 rounded-full text-xs font-medium tracking-[-0.01em] whitespace-nowrap forced-colors:aria-[pressed=true]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=true]:-outline-offset-2! forced-colors:aria-[pressed=mixed]:[outline:2px_solid_Highlight]! forced-colors:aria-[pressed=mixed]:-outline-offset-2!',
     props.interactive ? (props.disabled ? 'cursor-not-allowed' : 'cursor-pointer') : '',
-    props.ai ? '' : 'border-0',
+    'border-0',
     !props.interactive && props.disabled ? 'opacity-55' : '',
     leadingPad,
     trailingPad,
@@ -186,7 +172,6 @@ const containerClass = computed(() => {
     :type="interactive ? 'button' : undefined"
     :class="containerClass"
     :data-tag-pill="hash ? 'tag' : 'chip'"
-    :data-ai-filter-pill="ai ? '' : undefined"
     :data-protected-tag="locked ? '' : undefined"
     :disabled="interactive ? disabled : undefined"
     :aria-disabled="!interactive && disabled ? 'true' : undefined"
@@ -196,23 +181,7 @@ const containerClass = computed(() => {
     @click="interactive && emit('click', $event)"
     @contextmenu="interactive && emit('contextmenu', $event)"
   >
-    <svg v-if="ai" data-ai-filter-icon viewBox="0 0 24 24" class="size-3.5 shrink-0" aria-hidden="true">
-      <defs>
-        <linearGradient id="interweave-ai-sparkle" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#4285F4" />
-          <stop offset="38%" stop-color="#8B5CF6" />
-          <stop offset="72%" stop-color="#EC4899" />
-          <stop offset="100%" stop-color="#F59E0B" />
-        </linearGradient>
-      </defs>
-      <path
-        fill="url(#interweave-ai-sparkle)"
-        d="M12 1.75c.62 5.42 4.83 9.63 10.25 10.25-5.42.62-9.63 4.83-10.25 10.25-.62-5.42-4.83-9.63-10.25-10.25C7.17 11.38 11.38 7.17 12 1.75Z"
-      />
-    </svg>
-    <span v-if="prefix" class="shrink-0" :class="[TAG_PILL_TEXT_CLASS, prefixClass, ai ? AI_RAINBOW_TEXT_CLASS : '']">{{
-      prefix
-    }}</span>
+    <span v-if="prefix" class="shrink-0" :class="[TAG_PILL_TEXT_CLASS, prefixClass]">{{ prefix }}</span>
     <span class="inline-flex min-w-0 items-center gap-0.5">
       <web-ui-icon
         v-if="hash"
@@ -222,7 +191,7 @@ const containerClass = computed(() => {
         :class="resolvedHashClass"
         aria-hidden="true"
       />
-      <span :class="[labelClass, ai ? AI_RAINBOW_TEXT_CLASS : '']">{{ label }}</span>
+      <span :class="labelClass">{{ label }}</span>
       <web-ui-icon
         v-if="locked"
         data-protected-tag-icon

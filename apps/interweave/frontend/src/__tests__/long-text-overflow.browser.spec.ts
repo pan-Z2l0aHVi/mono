@@ -243,6 +243,7 @@ describe('Interweave 超长可变文本防溢出回归', () => {
             untaggedOnly: false,
             filterSource: 'all',
             selectedFormats: ['superlongformatname0123456789'],
+            aiFilter: { resourceIds: ['r1', 'r2'], label: LONG_TAG, description: LONG_TAG },
             sort: 'createdAt',
             sortDirection: 'desc',
             cardSize: 'medium',
@@ -296,6 +297,9 @@ describe('Interweave 超长可变文本防溢出回归', () => {
       await nextTick()
       const filterPanel = host.querySelector<HTMLElement>('#gallery-filter-panel')!
       expect(filterPanel.scrollWidth).toBeLessThanOrEqual(filterPanel.clientWidth + 1)
+      const aiChip = query<HTMLElement>(host, '[data-ai-filter-pill]')
+      const hostRect = host.getBoundingClientRect()
+      expect(aiChip.getBoundingClientRect().right).toBeLessThanOrEqual(hostRect.right + 1)
 
       const drawers = host.querySelectorAll('web-ui-drawer')
       expect(drawers.length).toBe(2)

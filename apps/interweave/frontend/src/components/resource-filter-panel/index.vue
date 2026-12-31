@@ -7,6 +7,7 @@ import { tablerClockPlus, tablerSortAscendingLetters } from '@greypan/icons/tabl
 import type { WebUiEvent, WebUiMultiSelect, WebUiSelect } from '@greypan/web-ui'
 import { computed } from 'vue'
 
+import AiFilterChip from '@/components/ai-filter-chip/index.vue'
 import ResourceTag from '@/components/resource-tag/index.vue'
 import TagPill from '@/components/tag-pill/index.vue'
 import { webUiTokenSelectionAriaLabels } from '@/i18n'
@@ -384,17 +385,14 @@ const filterLabelClass = 'flex items-center gap-1.5 text-(--wui-color-text-secon
     :data-gallery-active-filters="scope === 'gallery' && !showPanelFilterChips ? '' : undefined"
     class="flex flex-wrap items-center gap-2 px-8 mobile:px-3 pb-2 text-sm text-(--wui-color-text-secondary)"
   >
-    <TagPill
+    <AiFilterChip
       v-if="aiFilter"
       data-ai-filter-chip
       class="max-w-72"
-      ai
-      :prefix="aiFilter.label ? 'AI 筛选' : undefined"
-      :label="aiFilter.label || 'AI 筛选'"
+      :condition="aiFilter.label"
       :count="visibleCount"
       :title="aiFilterTooltip"
       :disabled="selectionMode"
-      closable
       close-aria-label="移除 AI 筛选"
       @close="emit('clearAiFilter')"
     />
