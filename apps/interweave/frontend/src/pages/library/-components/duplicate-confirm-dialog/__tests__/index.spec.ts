@@ -267,6 +267,9 @@ describe('DuplicateConfirmDialog', () => {
       expect(host.querySelectorAll('li')).toHaveLength(2)
       expect(host.textContent).toContain('/tmp/a.png')
       expect(host.textContent).toContain('/tmp/b.png')
+      const header = host.querySelector<HTMLElement>('[slot="header"]')
+      expect(header?.textContent).toContain('资源库中已有 2 个重复项')
+      expect(header?.childElementCount).toBe(1)
 
       footerButton(host, '知道了').click()
       expect(onCancel).toHaveBeenCalledOnce()

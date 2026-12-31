@@ -12,7 +12,6 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type Compone
 import { z } from 'zod'
 
 import uploadIcon from '@/assets/icons/upload.svg?raw'
-import { MonoDigits } from '@/components/mono-digits'
 import QueueResourceItem from '@/components/queue-resource-item/index.vue'
 import ResourceLinkDialog from '@/components/resource-link-dialog/index.vue'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
@@ -466,7 +465,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
             待导入
           </h3>
           <span class="inline-flex h-7 items-center text-xs leading-none text-(--wui-color-text-secondary)">
-            <span><MonoDigits :text="queueCountLabel" /></span>
+            <span>{{ queueCountLabel }}</span>
           </span>
         </div>
 
@@ -575,8 +574,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       @click="handleQueueSubmit"
     >
       <web-ui-icon slot="prefix" :icon="akarIconsCircleCheck" />
-      <MonoDigits v-if="busy && progress.total > 0" :text="submitLabel" whole />
-      <template v-else>{{ submitLabel }}</template>
+      {{ submitLabel }}
     </web-ui-button>
   </web-ui-dialog>
   <ResourceLinkDialog v-model:open="addUrlOpen" initial-value="" mode="add" @submit="emit('addUrl', $event)" />

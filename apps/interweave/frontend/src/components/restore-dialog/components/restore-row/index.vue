@@ -3,7 +3,6 @@ import { lucideFolderOpen, lucideLink } from '@greypan/icons/lucide'
 import { radixIconsReset } from '@greypan/icons/radix-icons'
 import { computed } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import ResourceThumbnail from '@/components/resource-thumbnail/index.vue'
 import type { ResourceKind, ResourceSourceView } from '@/stores/library'
 import { formatListJoin } from '@/utils/library/presentation'
@@ -103,7 +102,7 @@ const previewedImage = computed(() => {
         class="w-fit rounded-sm text-xs text-(--wui-color-accent) underline"
         @click="emit('chooseCandidates')"
       >
-        <MonoDigits :text="candidateButtonText" />
+        {{ candidateButtonText }}
       </button>
     </div>
     <span class="relative flex shrink-0 items-center">

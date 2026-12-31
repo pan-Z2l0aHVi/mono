@@ -414,7 +414,8 @@ defineExpose({
   height: 100%;
 
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    'Interweave Digits', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
   color: var(--wui-color-text, inherit);
 
   background: var(--wui-color-surface, transparent);

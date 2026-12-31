@@ -183,11 +183,6 @@ describe('RssSubscriptionsSettings', () => {
     const previewSummary = host.querySelector<HTMLElement>('[data-rss-preview-summary]')!
     expect(previewSummary.textContent).toContain('Tech Blog')
     expect(previewSummary.textContent?.replace(/\s+/g, ' ')).toContain('当前包含 24 条内容')
-    expect(
-      [...previewSummary.querySelectorAll<HTMLElement>('.font-mono.tabular-nums')].map(
-        node => node.textContent?.trim() ?? ''
-      )
-    ).toEqual(['24'])
     expect(host.textContent).toContain('转为受保护状态')
 
     host.querySelector<HTMLElement>('[data-rss-confirm-add-btn]')!.click()
@@ -224,11 +219,6 @@ describe('RssSubscriptionsSettings', () => {
     expect(rss.setFeedEnabled).toHaveBeenCalledWith('feed-1', false)
     const pausedRow = host.querySelector<HTMLElement>('[data-rss-feed-row]')!
     expect(pausedRow.textContent?.replace(/\s+/g, ' ')).toContain('已暂停 · 12 条')
-    expect(
-      [...pausedRow.querySelectorAll<HTMLElement>('.font-mono.tabular-nums')].map(
-        node => node.textContent?.trim() ?? ''
-      )
-    ).toEqual(['12'])
 
     // 手动刷新
     host.querySelector<HTMLElement>('[data-rss-refresh-btn]')!.click()
@@ -236,11 +226,6 @@ describe('RssSubscriptionsSettings', () => {
     expect(rss.refreshFeed).toHaveBeenCalledWith('feed-1')
     const refreshedRow = host.querySelector<HTMLElement>('[data-rss-feed-row]')!
     expect(refreshedRow.textContent?.replace(/\s+/g, ' ')).toContain('15 条 · 每 30 分钟')
-    expect(
-      [...refreshedRow.querySelectorAll<HTMLElement>('.font-mono.tabular-nums')].map(
-        node => node.textContent?.trim() ?? ''
-      )
-    ).toEqual(['15', '30'])
 
     // 实时同步事件
     emitFeedChanged({ feed: makeFeed({ item_count: 18 }), syncing: true })

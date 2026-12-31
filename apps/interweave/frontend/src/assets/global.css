@@ -4,6 +4,25 @@
 @source '../../../extensions/*/src';
 
 /*
+ * 仅覆盖数字与数值标点/符号的 JetBrains Mono 可变字体子集（OFL 1.1，见 public/licenses/JetBrainsMono-OFL.txt）。
+ * 字体放在 public/fonts 以稳定作为独立文件分发（避免 Vite 将小字体内联进 CSS），生成脚本见 src/assets/fonts/build.py。
+ * 通过 unicode-range 让 DOM / Shadow DOM / Canvas 中的数字自动命中统一等宽字形，不再拆分文本节点；
+ * 其余字符继续回退到系统 UI 字体。子集已按实际字形边界收紧字体垂直指标（ascent 900 / descent -200），
+ * 不会撑高 line-height: normal；不设置 size-adjust / ascent-override / descent-override 以兼容 Safari 16.4。
+ */
+@font-face {
+  font-family: 'Interweave Digits';
+  font-weight: 100 800;
+  font-style: normal;
+
+  font-display: fallback;
+  src: url('/fonts/interweave-digits.woff2') format('woff2');
+  unicode-range:
+    U+0023, U+0025, U+002B, U+002C, U+002D, U+002E, U+002F, U+0030-0039, U+003A, U+003D, U+00B0, U+00B1, U+00D7, U+2013,
+    U+2212;
+}
+
+/*
  * 将 Tailwind 字号语义工具类直接绑定到 web-ui 的 px 字号令牌（使用 @theme inline 避免 :root 层 变量失效）。
  * 全站最小字号下限 12px，正文基准 14px，标题层级从 16px 起步：
  * text-xs(12px) / text-readout(13px) / text-sm(14px 正文) / text-base(16px 小标题) / text-title(18px 标题) / text-lg(20px 大标题)。
@@ -20,6 +39,11 @@
 @theme {
   --animate-scan-shimmer: scan-shimmer 1.1s linear infinite;
   --animate-dialog-title-in: dialog-title-in 120ms ease-out;
+
+  /* 全站默认字体栈前置数字字体子集；非数字字符仍按原 Tailwind 默认栈回退。 */
+  --font-sans:
+    'Interweave Digits', -apple-system, 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Noto Sans',
+    'Arial', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 
 @keyframes scan-shimmer {
@@ -94,6 +118,7 @@ web-ui-theme {
 }
 
 html {
+  font-variant-numeric: tabular-nums;
   background: var(--wui-color-page, #fff);
 }
 

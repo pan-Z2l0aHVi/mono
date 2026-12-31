@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
     >
       <div
         v-if="scrubHovering"
-        class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-xs font-medium font-mono tabular-nums shadow-md pointer-events-none whitespace-nowrap"
+        class="absolute bottom-6 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/80 text-white text-xs font-medium tabular-nums shadow-md pointer-events-none whitespace-nowrap"
         :style="{ left: `${Math.min(92, Math.max(8, Math.round(scrubPreviewRatio * 100)))}%` }"
       >
         {{ scrubTargetTimeText }}

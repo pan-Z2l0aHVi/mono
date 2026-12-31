@@ -122,10 +122,6 @@ async function flushPromises() {
   await nextTick()
 }
 
-function monoDigitTexts(root: ParentNode): string[] {
-  return [...root.querySelectorAll<HTMLElement>('.font-mono.tabular-nums')].map(node => node.textContent?.trim() ?? '')
-}
-
 describe('SyncFoldersSettings', () => {
   afterEach(() => {
     __resetUndoToastManagerForTest()
@@ -162,7 +158,6 @@ describe('SyncFoldersSettings', () => {
       // 弹出预扫确认框，初始预计 35 个文件
       expect(host.textContent).toContain('35')
       expect(host.textContent?.replace(/\s+/g, ' ')).toContain('预计将同步 35 个文件')
-      expect(monoDigitTexts(host)).toEqual(expect.arrayContaining(['35', '15', '10']))
       expect(host.textContent).toContain('15 个文件')
       expect(addFolder).not.toHaveBeenCalled()
 
@@ -176,7 +171,6 @@ describe('SyncFoldersSettings', () => {
       expect(prescanFolder).toHaveBeenCalledTimes(1)
       expect(host.textContent).toContain('20')
       expect(host.textContent?.replace(/\s+/g, ' ')).toContain('预计将同步 20 个文件')
-      expect(monoDigitTexts(host)).toContain('20')
 
       // 点击「开始同步」提交排除规则
       const confirmBtn = [...host.querySelectorAll<WebUiButton>('web-ui-button')].find(
@@ -437,13 +431,8 @@ describe('SyncFoldersSettings', () => {
       const deletedTrigger = [...filterDialog.querySelectorAll<HTMLElement>('web-ui-segmented-trigger')].find(el =>
         el.textContent?.includes('已移除')
       )!
-      expect(deletedTrigger.children).toHaveLength(1)
-      const deletedTriggerWrap = deletedTrigger.firstElementChild
-      expect(deletedTriggerWrap?.tagName).toBe('SPAN')
-      expect(deletedTriggerWrap?.textContent?.trim()).toBe('已移除（1）')
-      expect(deletedTriggerWrap?.querySelector('.font-mono.tabular-nums')?.textContent?.trim()).toBe('1')
+      expect(deletedTrigger.children).toHaveLength(0)
       expect(deletedTrigger.textContent?.trim()).toBe('已移除（1）')
-      expect(monoDigitTexts(deletedTrigger)).toEqual(['1'])
 
       // 默认停在「手动排除」分段：点击「添加排除项」唤起文件管理器并写入排除
       const addExclBtn = [...filterDialog.querySelectorAll<WebUiButton>('web-ui-button')].find(btn =>
@@ -642,7 +631,7 @@ describe('SyncFoldersSettings', () => {
     }
   })
 
-  it('文件夹状态摘要的进度与计数使用等宽数字且保持单文本子项', async () => {
+  it('文件夹状态摘要随同步事件更新进度与计数并保持单文本子项', async () => {
     const runtime = makeRuntime({
       sync: {
         listFolders: vi.fn<LibraryRuntime['sync']['listFolders']>(async () => [
@@ -650,7 +639,6 @@ describe('SyncFoldersSettings', () => {
         ])
       }
     })
-
     const host = document.createElement('div')
     document.body.append(host)
     const app = createApp({ render: () => h(SyncFoldersSettings, { runtime }) })
@@ -661,14 +649,11 @@ describe('SyncFoldersSettings', () => {
         [...host.querySelectorAll<HTMLElement>('span.inline-flex.shrink-0')].find(node =>
           node.textContent?.includes(text)
         )
+
       const settled = findStatusWrap('已同步 5 项')
       expect(settled).toBeTruthy()
-      expect(settled?.children).toHaveLength(2)
-      expect(settled?.textContent?.trim()).toBe('已同步 5 项')
-      expect(monoDigitTexts(settled!)).toEqual(['5'])
-      expect(settled?.children[1]?.tagName).toBe('SPAN')
-      expect(settled?.children[1]?.textContent?.trim()).toBe('已同步 5 项')
-      expect(settled?.children[1]?.querySelector('.font-mono.tabular-nums')?.textContent?.trim()).toBe('5')
+      expect(settled?.children).toHaveLength(1)
+      expect(settled?.textContent?.replace(/\s+/g, ' ').trim()).toBe('已同步 5 项')
 
       runtime.emitSyncFolderChanged({
         folder: makeFolder({ id: 'f-1' }),
@@ -679,10 +664,8 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       const syncing = findStatusWrap('正在同步（1/3）')
       expect(syncing).toBeTruthy()
-      expect(syncing?.children).toHaveLength(2)
+      expect(syncing?.children).toHaveLength(1)
       expect(syncing?.textContent?.replace(/\s+/g, ' ').trim()).toBe('正在同步（1/3）')
-      expect(monoDigitTexts(syncing!)).toEqual(['1/3'])
-      expect(syncing?.children[1]?.textContent?.trim()).toBe('正在同步（1/3）')
 
       runtime.emitSyncFolderChanged({
         folder: makeFolder({
@@ -697,11 +680,8 @@ describe('SyncFoldersSettings', () => {
       await nextTick()
       const massDelete = findStatusWrap('检测到大量文件缺失（7 项）')
       expect(massDelete).toBeTruthy()
-      expect(massDelete?.children).toHaveLength(2)
+      expect(massDelete?.children).toHaveLength(1)
       expect(massDelete?.textContent?.replace(/\s+/g, ' ').trim()).toBe('检测到大量文件缺失（7 项）')
-      expect(monoDigitTexts(massDelete!)).toEqual(['7'])
-      expect(massDelete?.children[1]?.textContent?.trim()).toBe('检测到大量文件缺失（7 项）')
-      expect(massDelete?.children[1]?.querySelector('.font-mono.tabular-nums')?.textContent?.trim()).toBe('7')
     } finally {
       app.unmount()
       host.remove()

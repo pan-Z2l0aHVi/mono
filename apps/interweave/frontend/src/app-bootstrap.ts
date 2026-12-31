@@ -14,6 +14,7 @@ import { routeProgress } from '@/router/progress'
 import { queryClient } from '@/router/query-client'
 import { waitForRuntimeConfig } from '@/services/runtime'
 import { pinia } from '@/stores'
+import { waitForDigitFont } from '@/utils/digit-font'
 
 export function mountMainApp(): void {
   // file-based 路由表是虚拟模块，dev 下新增或改名 `src/pages/**` 后要把新表灌进 router。
@@ -42,8 +43,10 @@ export function mountMainApp(): void {
    * 平台、flags 与 bindings 都是注入之后才可信的进程事实：先渲染再补，轻则布局跳变
    * （macOS 给红绿灯留的顶部空间恰好在 header 上），重则启动期的桥接调用直接失败。
    * 挡住这一次，壳里读到的平台就是终值。纯浏览器预览没有注入，超时后照常放行。
+   *
+   * 数字字体与 runtime config 并行预热：等字体就绪再挂载，避免首帧数字先按系统字体排一遍。
    */
-  void waitForRuntimeConfig().then(ready => {
+  void Promise.all([waitForRuntimeConfig(), waitForDigitFont()]).then(([ready]) => {
     if (!ready) console.warn('interweave: Wails runtime 未注入，按浏览器预览启动')
     createApp(App).use(pinia).use(VueQueryPlugin, { queryClient }).use(router).mount('#app')
   })

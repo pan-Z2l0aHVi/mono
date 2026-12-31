@@ -241,7 +241,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
     }
   })
 
-  it('图像分辨率与音频时长徽章均常驻、使用等宽字体，标题为 14px 且下划线为 300ms 非线性过渡', async () => {
+  it('图像分辨率与音频时长徽章均常驻、使用 tabular 数字，标题为 14px 且下划线为 300ms 非线性过渡', async () => {
     const imgRes = makeResource(ResourceKind.ResourceKindImage, {
       id: 'img-pill-1',
       width: 1920,
@@ -252,7 +252,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const pill = imgMounted.host.querySelector('[data-image-resolution-badge]')
       expect(pill).not.toBeNull()
       expect(pill?.tagName).toBe('SPAN')
-      expect(pill?.className).toContain('font-mono')
+      expect(pill?.className).toContain('tabular-nums')
       expect(pill?.className).not.toContain('opacity-0')
       expect(pill?.className).not.toContain('group-hover:opacity-100')
       expect(pill?.className).not.toContain('group-focus-within:opacity-100')
@@ -282,7 +282,7 @@ describe('GalleryCard：加载态、胶囊常驻、视频加载态时长与无�
       const pill = audioMounted.host.querySelector('[data-audio-time-badge]')
       expect(pill).not.toBeNull()
       expect(pill?.tagName).toBe('SPAN')
-      expect(pill?.className).toContain('font-mono')
+      expect(pill?.className).toContain('tabular-nums')
       expect(pill?.className).not.toContain('opacity-0')
       expect(pill?.className).not.toContain('transition-opacity')
       expect(audioMounted.host.querySelectorAll('web-ui-theme').length).toBe(0)

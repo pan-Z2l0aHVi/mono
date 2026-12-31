@@ -6,7 +6,6 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
 import { Virtualizer } from 'virtua/vue'
 import { computed } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import ResourceRow from '@/components/resource-row/index.vue'
 import ResourceTag from '@/components/resource-tag/index.vue'
 import { useLongPressClickGuard } from '@/composables/use-long-press-click-guard'
@@ -134,7 +133,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
         :class="mode?.kind === 'tag' && cooccurringTags.length > 0 ? 'mt-4' : 'mt-0'"
       >
         <span>{{ resourceSectionTitle }}</span>
-        <span class="shrink-0"><MonoDigits :text="`${total} 项`" /></span>
+        <span class="shrink-0">{{ total }} 项</span>
       </p>
 
       <div

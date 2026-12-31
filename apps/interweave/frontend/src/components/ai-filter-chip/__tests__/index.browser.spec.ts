@@ -95,8 +95,6 @@ describe('AiFilterChip 浏览器行为', () => {
       const count = query<HTMLElement>(chip, '[data-ai-filter-count]')
       const content = badge.parentElement
       expect(content).toBeTruthy()
-      expect(getComputedStyle(count).fontFamily).toMatch(/ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas/i)
-      expect(getComputedStyle(count).fontVariantNumeric).toContain('tabular-nums')
 
       expect(ripples).toHaveLength(2)
       const chipRadius = getComputedStyle(chip).borderRadius

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import {
   canHoverPlanetOrbits,
   computeContextualFitCamera,
@@ -25,6 +24,7 @@ import {
   type UniverseHitTarget,
   type ViewportSize
 } from '@/utils/map-engine'
+import { invalidateLabelMeasureCache } from '@/utils/map-engine/draw-labels'
 
 const DRAG_THRESHOLD_PX = 4
 const DOUBLE_CLICK_MS = 320
@@ -65,6 +65,7 @@ let renderer: MapCanvasRendererApi | null = null
 let resizeObserver: ResizeObserver | null = null
 let themeObserver: MutationObserver | null = null
 let dprMediaQuery: MediaQueryList | null = null
+let observedFontSet: FontFaceSet | null = null
 let hasInitializedCamera = false
 let prevTotalResources = 0
 
@@ -522,6 +523,22 @@ function handleDprChange() {
   bindDprListener()
 }
 
+function handleFontsLoadingDone() {
+  invalidateLabelMeasureCache()
+  renderer?.requestFrame()
+}
+
+function bindFontsListener() {
+  if (typeof document === 'undefined' || !document.fonts) return
+  observedFontSet = document.fonts
+  observedFontSet.addEventListener('loadingdone', handleFontsLoadingDone)
+}
+
+function unbindFontsListener() {
+  observedFontSet?.removeEventListener('loadingdone', handleFontsLoadingDone)
+  observedFontSet = null
+}
+
 onMounted(() => {
   const canvas = canvasRef.value
   const container = containerRef.value
@@ -566,12 +583,14 @@ onMounted(() => {
   }
 
   bindDprListener()
+  bindFontsListener()
 })
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   themeObserver?.disconnect()
   dprMediaQuery?.removeEventListener?.('change', handleDprChange)
+  unbindFontsListener()
   renderer?.destroy()
   renderer = null
 })
@@ -609,7 +628,7 @@ defineExpose({
       class="absolute left-0 top-0 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--wui-radius-menu,22px)] bg-[var(--wui-color-surface-menu,rgb(250_250_253/0.76))] px-3 py-1.5 text-[13px] font-medium text-(--wui-color-text-secondary) shadow-[var(--wui-shadow-panel,0_0_0_0.5px_rgb(0_0_0/0.08),0_4px_12px_rgb(0_0_0/0.08),0_12px_28px_rgb(0_0_0/0.14))] backdrop-blur-md transition-colors hover:text-(--wui-color-text)"
       @click="handlePillClick"
     >
-      <MonoDigits :text="pillLabel" />
+      {{ pillLabel }}
     </button>
 
     <!-- 行星/彗星轻量悬停标题提示 -->

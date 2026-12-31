@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { MonoDigits } from '@/components/mono-digits'
 import type { ResourceDownloadProgress } from '@/composables/download-progress'
 import { formatSize } from '@/utils/library/presentation'
 
@@ -70,13 +69,12 @@ const styleConfig = computed(() => VARIANT_CONFIG[props.variant])
         :class="styleConfig.pieStyleClass"
       />
       <web-ui-spinner v-else :size="styleConfig.spinnerSize" color="var(--wui-color-accent)" class="shrink-0" />
-      <MonoDigits
-        :text="label"
-        whole
+      <span
         aria-hidden="true"
         class="truncate leading-none font-medium drop-shadow-[0_1px_2px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]"
         :class="styleConfig.labelClass"
-      />
+        >{{ label }}</span
+      >
     </div>
   </div>
 </template>

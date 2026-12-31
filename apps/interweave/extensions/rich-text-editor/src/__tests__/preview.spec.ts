@@ -182,9 +182,6 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
     const pill = el.querySelector('[data-testid="status-protected"]')
     expect(pill).not.toBeNull()
     expect(pill?.textContent?.replace(/\s+/g, ' ')).toContain('检测到 2 类扩展 Markdown 语法')
-    const protectedCount = pill?.querySelector<HTMLElement>('.iw-rte-numeric')
-    expect(protectedCount).not.toBeNull()
-    expect(protectedCount?.textContent?.trim()).toBe('2')
     const surface = el.querySelector('[data-testid="rich-text-editor-surface"]')
     expect(surface?.getAttribute('aria-readonly')).toBe('true')
 

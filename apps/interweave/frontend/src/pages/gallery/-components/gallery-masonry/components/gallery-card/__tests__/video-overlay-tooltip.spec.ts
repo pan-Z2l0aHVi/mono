@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 describe('GalleryCardVideoOverlay 悬停时间提示', () => {
-  it('scrub 目标时间提示使用等宽数字字体', async () => {
+  it('scrub 目标时间提示显示目标时间且不使用 font-mono', async () => {
     const host = document.createElement('div')
     document.body.append(host)
     const app = createApp({
@@ -39,7 +39,7 @@ describe('GalleryCardVideoOverlay 悬停时间提示', () => {
     )
     expect(tooltip).toBeDefined()
     expect(tooltip?.textContent?.trim()).toBe('00:30')
-    expect(tooltip?.classList.contains('font-mono')).toBe(true)
     expect(tooltip?.classList.contains('tabular-nums')).toBe(true)
+    expect(tooltip?.classList.contains('font-mono')).toBe(false)
   })
 })

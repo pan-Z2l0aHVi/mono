@@ -363,6 +363,7 @@ describe('map page (universe view)', () => {
     const pill = document.querySelector<HTMLButtonElement>('[data-testid="map-focus-pill"]')
     expect(pill).toBeTruthy()
     expect(pill!.textContent).toContain('查看 2 项资源')
+    expect(pill!.childElementCount).toBe(0)
 
     pill!.click()
     await nextTick()
