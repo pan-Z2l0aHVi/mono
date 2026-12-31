@@ -246,26 +246,52 @@ export const defineImagePreviewInteraction = () =>
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
     }
 
+    const fitsStage = (image: HTMLImageElement): boolean => image.classList.contains('is-fit-stage')
+
+    /**
+     * 当前图片的绘制尺寸（未缩放前）。
+     *
+     * 普通图片的盒子就是绘制尺寸；is-fit-stage 图片的盒子铺满舞台、内容由 object-fit: contain
+     * 居中拟合，按固有宽高比与舞台尺寸还原实际内容框，平移边界才不会把 letterbox 也算进图片。
+     */
+    const renderedImageSize = (
+      stage: HTMLElement,
+      image: HTMLImageElement
+    ): { width: number; height: number } | null => {
+      if (fitsStage(image)) {
+        // 原图未加载完成（或加载失败）时尚无固有尺寸；返回 null 让边界收敛到 0，
+        // 避免加载前用舞台级边界产生偏移、加载完成后又无人重新夹紧。
+        if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return null
+        const stageWidth = stage.clientWidth
+        const stageHeight = stage.clientHeight
+        if (stageWidth <= 0 || stageHeight <= 0) return null
+        const fit = Math.min(stageWidth / image.naturalWidth, stageHeight / image.naturalHeight)
+        return { width: image.naturalWidth * fit, height: image.naturalHeight * fit }
+      }
+      const width = image.offsetWidth
+      const height = image.offsetHeight
+      if (!width || !height) return null
+      return { width, height }
+    }
+
     /**
      * 平移边界 = 图片与舞台在缩放后「尺寸差」的一半。
      *
      * 图片比舞台大时它是「能露出多少边缘」，比舞台小时它是「能在视口内移动多远」——
      * 两种情形是同一个绝对差，所以 1x 也能拖动，且图片永远拖不出视口。
-     * 图片只受 max-width/max-height 收缩（不放大），因此 offsetWidth/offsetHeight
-     * 就是绘制尺寸，不受 CSS transform 影响。
+     * 绘制尺寸取自 renderedImageSize，不受 CSS transform 影响。
      */
     const offsetBounds = (): { x: number; y: number } => {
       const stage = adapter.getStage()
       const image = adapter.getCurrentImage()
       if (!stage || !image) return { x: 0, y: 0 }
 
-      const width = image.offsetWidth
-      const height = image.offsetHeight
-      if (!width || !height) return { x: 0, y: 0 }
+      const size = renderedImageSize(stage, image)
+      if (!size) return { x: 0, y: 0 }
 
       return {
-        x: Math.abs(width * scale - stage.clientWidth) / 2,
-        y: Math.abs(height * scale - stage.clientHeight) / 2
+        x: Math.abs(size.width * scale - stage.clientWidth) / 2,
+        y: Math.abs(size.height * scale - stage.clientHeight) / 2
       }
     }
 
@@ -276,14 +302,41 @@ export const defineImagePreviewInteraction = () =>
     }
 
     /**
-     * 空白 = dialog 本体或未被图片 / 控件覆盖的舞台区域。
+     * 视口坐标是否落在当前图片内容框内。
+     *
+     * is-fit-stage 图片的盒子铺满舞台，letterbox 留白也会命中 <img>；直接读当前 <img> 的
+     * getBoundingClientRect（已包含 track 位移、缩放/平移与进场过渡）再按固有宽高比还原 contain
+     * 内容框，让空白点击关闭与双击缩放仍按真实图片范围判定。普通图片按原有目标判定恒视为命中
+     * 内容；is-fit-stage 原图尚未加载完成（无固有尺寸）时按空白处理，保持占位图
+     * pointer-events: none 时期点击空白仍可关闭的语义。
+     */
+    const isPointInImageContent = (clientX: number, clientY: number): boolean => {
+      const image = adapter.getCurrentImage()
+      if (!image) return false
+      if (!fitsStage(image)) return true
+      if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return false
+      const rect = image.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return false
+      const fit = Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight)
+      const width = image.naturalWidth * fit
+      const height = image.naturalHeight * fit
+      const centerX = rect.left + rect.width / 2
+      const centerY = rect.top + rect.height / 2
+      return Math.abs(clientX - centerX) <= width / 2 && Math.abs(clientY - centerY) <= height / 2
+    }
+
+    /**
+     * 空白 = dialog 本体、未被图片 / 控件覆盖的舞台区域，或 is-fit-stage 图片的 letterbox 留白。
      *
      * 只能在 pointerdown（指针捕获生效前）判定：一旦舞台通过 setPointerCapture
      * 取得捕获，后续 click 的 target 会被重定向到捕获元素，用它判断会把「点图片」
      * 误判成「点空白」而关闭 overlay。
      */
-    const isBlank = (target: EventTarget | null): boolean => {
-      return target === adapter.getDialog() || target === adapter.getStage()
+    const isBlank = (event: PointerEvent): boolean => {
+      const target = event.target
+      if (target === adapter.getDialog() || target === adapter.getStage()) return true
+      if (target === adapter.getCurrentImage()) return !isPointInImageContent(event.clientX, event.clientY)
+      return false
     }
 
     /** 取消未完成的滑入/回位过渡（新手势、pointercancel、关闭等接管时）。 */
@@ -525,6 +578,7 @@ export const defineImagePreviewInteraction = () =>
 
     const handleDoubleClick = (event: MouseEvent) => {
       if (!adapter.isOpen() || event.target !== adapter.getCurrentImage()) return
+      if (!isPointInImageContent(event.clientX, event.clientY)) return
       if (touchDoubleTapHandledAt !== null) {
         const elapsed = performance.now() - touchDoubleTapHandledAt
         touchDoubleTapHandledAt = null
@@ -557,9 +611,12 @@ export const defineImagePreviewInteraction = () =>
       }
 
       // 指针捕获会把后续 click 的 target 重定向到捕获元素，因此在按下时记录真实命中元素。
-      blankPointerDown = isBlank(event.target)
+      blankPointerDown = isBlank(event)
       dragged = false
-      const isTouchImageTap = event.pointerType === 'touch' && event.target === adapter.getCurrentImage()
+      const isTouchImageTap =
+        event.pointerType === 'touch' &&
+        event.target === adapter.getCurrentImage() &&
+        isPointInImageContent(event.clientX, event.clientY)
       const tapX = event.clientX
       const tapY = event.clientY
 

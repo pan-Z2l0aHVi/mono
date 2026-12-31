@@ -1977,7 +1977,9 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
           location: '/tmp/alpine-lake.webp',
           available: true,
           media_url: original,
-          thumbnail_url: thumbnail
+          thumbnail_url: thumbnail,
+          width: 4000,
+          height: 2667
         })
       ]
     })
@@ -1996,7 +1998,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       await nextTick()
       expect(imagePreviewMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          images: [{ src: original, alt: '原图预览', placeholder: thumbnail }],
+          images: [{ src: original, alt: '原图预览', placeholder: thumbnail, width: 4000, height: 2667 }],
           index: 0
         })
       )

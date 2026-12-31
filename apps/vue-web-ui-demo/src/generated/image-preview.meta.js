@@ -49,7 +49,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>images</code>" },
-      { label: 'td', content: "Image list, at least one item; each item is <code>{ src, alt?, placeholder?, width?, height? }</code>. <code>placeholder</code> is an optional placeholder (e.g. thumbnail) URL shown until the full image finishes loading. When both positive finite <code>width</code> and <code>height</code> (intrinsic pixel dimensions) are provided, the placeholder fits <code>min(natural, stage)</code> to avoid size jumps for images smaller than the viewport." },
+      { label: 'td', content: "Image list, at least one item; each item is <code>{ src, alt?, placeholder?, width?, height? }</code>. <code>placeholder</code> is an optional placeholder (e.g. thumbnail) URL shown until the full image finishes loading. When both positive finite <code>width</code> and <code>height</code> (intrinsic pixel dimensions) are provided, the full image renders at <code>min(natural, stage)</code> and the placeholder aligns exactly with it; when a <code>placeholder</code> is present but valid dimensions are omitted, both the full image and placeholder fit the stage with contain so their render box stays stable across loading." },
       { label: 'td', content: "<code>ImagePreviewItem[]</code>" },
       { label: 'td', content: "" }
       ]

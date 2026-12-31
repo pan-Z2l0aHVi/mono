@@ -30,8 +30,10 @@ export interface ImagePreviewItem {
    */
   placeholder?: string
   /**
-   * 原图固有像素宽度（可选）。与 `height` 同时提供且均为正有限数时，占位图按 `min(原图, 舞台)`
-   * 精确对齐渲染框，避免小于视口的原图在加载前后发生尺寸跳变。
+   * 原图固有像素宽度（可选）。与 `height` 同时提供且均为正有限数时，原图按 `min(原图, 舞台)`
+   * 渲染、占位图与之精确对齐，避免小于视口的原图在加载前后发生尺寸跳变。
+   * 未提供时带 `placeholder` 的条目改为原图与占位图同按舞台 contain 拟合（小原图会随舞台放大），
+   * 仍保证切换时渲染框不跳变。
    */
   width?: number
   /** 原图固有像素高度（可选），须与 `width` 同时提供且均为正有限数。 */
@@ -100,6 +102,24 @@ export interface ImagePreviewHandle {
 
 type ResolvedImagePreviewOptions = Required<Omit<ImagePreviewOptions, 'target' | 'container' | 'ariaLabels'>> & {
   ariaLabels?: ImagePreviewAriaLabels
+}
+
+type SizedImageItem = ImagePreviewItem & { width: number; height: number }
+
+function hasSizedDimensions(item: ImagePreviewItem): item is SizedImageItem {
+  return (
+    typeof item.width === 'number' &&
+    Number.isFinite(item.width) &&
+    item.width > 0 &&
+    typeof item.height === 'number' &&
+    Number.isFinite(item.height) &&
+    item.height > 0
+  )
+}
+
+/** 有占位图但不知道原图固有尺寸时，原图与占位图都按舞台 contain 拟合，避免加载前后尺寸跳变。 */
+function usesStageFit(item: ImagePreviewItem): boolean {
+  return Boolean(item.placeholder) && !hasSizedDimensions(item)
 }
 
 /**
@@ -341,16 +361,9 @@ class WebUiImagePreview extends LitElement {
 
   private _renderPlaceholder(item: ImagePreviewItem) {
     if (!item.placeholder) return nothing
-    const hasDimensions =
-      typeof item.width === 'number' &&
-      Number.isFinite(item.width) &&
-      item.width > 0 &&
-      typeof item.height === 'number' &&
-      Number.isFinite(item.height) &&
-      item.height > 0
-    const placeholderStyle = hasDimensions
+    const placeholderStyle = hasSizedDimensions(item)
       ? {
-          width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width! / item.height!}))`,
+          width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width / item.height}))`,
           height: 'auto',
           maxWidth: '100%',
           maxHeight: '100%',
@@ -428,7 +441,8 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
-                              'is-loaded': this._loadedSources.has(this.images[prevIndex].src)
+                              'is-loaded': this._loadedSources.has(this.images[prevIndex].src),
+                              'is-fit-stage': usesStageFit(this.images[prevIndex])
                             })}
                             data-index=${prevIndex}
                             src=${this.images[prevIndex].src}
@@ -450,7 +464,8 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
-                              'is-loaded': this._loadedSources.has(this.images[index].src)
+                              'is-loaded': this._loadedSources.has(this.images[index].src),
+                              'is-fit-stage': usesStageFit(this.images[index])
                             })}
                             data-index=${index}
                             src=${this.images[index].src}
@@ -472,7 +487,8 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
-                              'is-loaded': this._loadedSources.has(this.images[nextIndex].src)
+                              'is-loaded': this._loadedSources.has(this.images[nextIndex].src),
+                              'is-fit-stage': usesStageFit(this.images[nextIndex])
                             })}
                             data-index=${nextIndex}
                             src=${this.images[nextIndex].src}

@@ -70,12 +70,16 @@ const PREVIEW_IMAGES = [
   {
     src: gradientImage('01', '#0a84ff', '#5e5ce6'),
     alt: 'Preview 1',
-    placeholder: gradientPlaceholder('#0a84ff', '#5e5ce6')
+    placeholder: gradientPlaceholder('#0a84ff', '#5e5ce6'),
+    width: 960,
+    height: 640
   },
   {
     src: gradientImage('02', '#30d158', '#0a84ff'),
     alt: 'Preview 2',
-    placeholder: gradientPlaceholder('#30d158', '#0a84ff')
+    placeholder: gradientPlaceholder('#30d158', '#0a84ff'),
+    width: 960,
+    height: 640
   }
 ]
 

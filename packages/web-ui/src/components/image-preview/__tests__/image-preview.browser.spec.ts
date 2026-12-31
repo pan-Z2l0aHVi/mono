@@ -4,7 +4,7 @@ import type { LitElement } from 'lit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
-import { getDialog, pollUntil, query, waitForFrame } from '@/shared/test-utils'
+import { getDialog, pollUntil, query, waitForFrame, waitForSettledLayout } from '@/shared/test-utils'
 import { setViewport } from '@/shared/test-utils/viewport'
 
 import { imagePreview, type ImagePreviewOptions } from '..'
@@ -93,18 +93,12 @@ function timedPointer(type: string, init: PointerEventInit & { timeStamp?: numbe
 }
 
 /**
- * 等进场动画把舞台几何稳定下来。rect 只用于「驱动 / 稳定判据」，
- * 本文件不做任何几何取值断言 —— 手势落点换算与稳定等待都不是断言对象。
+ * 等进场动画把舞台几何稳定下来（动画 + 连续稳定帧，避免开场首个稳定帧停在 0.9x）。
+ * rect 既用于「驱动 / 稳定判据」，也用于渲染框几何断言（placeholder 与原图对齐、
+ * letterbox 命中）；手势落点换算不是断言对象。
  */
 async function waitForStageSettled(stage: HTMLElement): Promise<void> {
-  let last = ''
-  await pollUntil(() => {
-    const rect = stage.getBoundingClientRect()
-    const current = `${rect.left.toFixed(2)}:${rect.width.toFixed(2)}`
-    if (current === last) return true
-    last = current
-    return false
-  }, 'stage geometry did not settle')
+  await waitForSettledLayout([stage])
 }
 
 /** 舞台中心只用于换算手势落点（驱动，非断言）。 */
@@ -258,6 +252,222 @@ describe('imagePreview 命令式 API（浏览器）', () => {
     await host.updateComplete
 
     expect(handle.scale).toBeCloseTo(2, 1)
+
+    handle.close()
+    await handle.closed
+  })
+
+  it('无原图尺寸的 placeholder 与原图同按舞台拟合，加载前后渲染框一致', async () => {
+    const thumbSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#fb0"/></svg>'
+    const thumbSrc = `data:image/svg+xml,${encodeURIComponent(thumbSvg)}`
+    const handle = imagePreview({
+      images: [{ src: SMALL_IMAGE_SRC, alt: '小图', placeholder: thumbSrc }]
+    })
+    const host = hostElement()
+    await host.updateComplete
+    const image = currentImage(host)
+    const stage = stageOf(image)
+    const placeholder = query<HTMLImageElement>(
+      host.shadowRoot,
+      '.wui-image-preview-slide.is-current .wui-image-preview-placeholder'
+    )
+
+    // 首帧（进场缩放可能仍在 0.9）两者渲染框同尺寸；原图就绪并稳定后再核对一次。
+    const assertAligned = () => {
+      const stageRect = stage.getBoundingClientRect()
+      const imageRect = image.getBoundingClientRect()
+      const placeholderRect = placeholder.getBoundingClientRect()
+      expect(imageRect.width).toBeCloseTo(stageRect.width, 1)
+      expect(imageRect.height).toBeCloseTo(stageRect.height, 1)
+      expect(placeholderRect.width).toBeCloseTo(imageRect.width, 1)
+      expect(placeholderRect.height).toBeCloseTo(imageRect.height, 1)
+    }
+    assertAligned()
+
+    await pollUntil(() => image.complete && image.naturalWidth > 0, 'image did not load')
+    await host.updateComplete
+    await waitForStageSettled(stage)
+    expect(image.naturalWidth).toBe(200)
+    expect(image.naturalHeight).toBe(100)
+    expect(placeholder.classList.contains('is-hidden')).toBe(true)
+    assertAligned()
+
+    handle.close()
+    await handle.closed
+  })
+
+  it('placeholder 带原图尺寸时保持 min(原图, 舞台) 渲染，占位图与原图重合', async () => {
+    const thumbSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#fb0"/></svg>'
+    const thumbSrc = `data:image/svg+xml,${encodeURIComponent(thumbSvg)}`
+    const { handle, host } = await openPreview({
+      images: [{ src: SMALL_IMAGE_SRC, alt: '小图', placeholder: thumbSrc, width: 200, height: 100 }]
+    })
+    const image = currentImage(host)
+    await pollUntil(() => image.complete && image.naturalWidth > 0, 'image did not load')
+    const stage = stageOf(image)
+    await waitForStageSettled(stage)
+
+    const placeholder = query<HTMLImageElement>(
+      host.shadowRoot,
+      '.wui-image-preview-slide.is-current .wui-image-preview-placeholder'
+    )
+    const stageRect = stage.getBoundingClientRect()
+    const imageRect = image.getBoundingClientRect()
+    const placeholderRect = placeholder.getBoundingClientRect()
+    expect(imageRect.width).toBeCloseTo(200, 1)
+    expect(imageRect.height).toBeCloseTo(100, 1)
+    expect(imageRect.width).toBeLessThan(stageRect.width)
+    expect(placeholderRect.width).toBeCloseTo(imageRect.width, 1)
+    expect(placeholderRect.height).toBeCloseTo(imageRect.height, 1)
+
+    handle.close()
+    await handle.closed
+  })
+
+  it('舞台拟合图片：点击 letterbox 留白关闭，点击图片内容不关闭且双击才缩放', async () => {
+    const wideSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><rect width="400" height="100" fill="#fb0"/></svg>'
+    const wideSrc = `data:image/svg+xml,${encodeURIComponent(wideSvg)}`
+    const thumbSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="#fb0"/></svg>'
+    const thumbSrc = `data:image/svg+xml,${encodeURIComponent(thumbSvg)}`
+    const options: Partial<ImagePreviewOptions> = {
+      images: [{ src: wideSrc, alt: '宽图', placeholder: thumbSrc }]
+    }
+
+    const first = await openPreview(options)
+    const firstImage = currentImage(first.host)
+    await pollUntil(() => firstImage.complete && firstImage.naturalWidth > 0, 'image did not load')
+    const firstStage = stageOf(firstImage)
+    await waitForStageSettled(firstStage)
+
+    const firstRect = firstStage.getBoundingClientRect()
+    const fit = Math.min(firstRect.width / 400, firstRect.height / 100)
+    // 前置：4:1 图片在非 4:1 舞台上至少一轴留有 letterbox 空白。
+    expect(400 * fit < firstRect.width - 10 || 100 * fit < firstRect.height - 10).toBe(true)
+    const letterboxX = firstRect.left + 2
+    const letterboxY = firstRect.top + 2
+    const letterboxInside =
+      Math.abs(letterboxX - (firstRect.left + firstRect.width / 2)) <= (400 * fit) / 2 &&
+      Math.abs(letterboxY - (firstRect.top + firstRect.height / 2)) <= (100 * fit) / 2
+    expect(letterboxInside).toBe(false)
+
+    firstImage.dispatchEvent(pointer('pointerdown', { pointerType: 'mouse', clientX: letterboxX, clientY: letterboxY }))
+    firstImage.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await first.handle.closed
+
+    const second = await openPreview(options)
+    const secondImage = currentImage(second.host)
+    await pollUntil(() => secondImage.complete && secondImage.naturalWidth > 0, 'image did not load')
+    const secondStage = stageOf(secondImage)
+    await waitForStageSettled(secondStage)
+    const secondCenter = stageCenter(secondStage)
+
+    secondImage.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 2, clientY: 2 }))
+    expect(second.handle.scale).toBe(1)
+    secondImage.dispatchEvent(
+      pointer('pointerdown', { pointerType: 'mouse', clientX: secondCenter.x, clientY: secondCenter.y })
+    )
+    secondImage.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await second.host.updateComplete
+    expect(isMounted()).toBe(true)
+    secondImage.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, clientX: secondCenter.x, clientY: secondCenter.y })
+    )
+    expect(second.handle.scale).toBeGreaterThan(1)
+
+    second.handle.close()
+    await second.handle.closed
+  })
+
+  it('舞台拟合图片：平移边界按内容框计算，缩放平移与触摸命中跟随变换', async () => {
+    const wideSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="100"><rect width="800" height="100" fill="#fb0"/></svg>'
+    const wideSrc = `data:image/svg+xml,${encodeURIComponent(wideSvg)}`
+    const thumbSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="10"><rect width="80" height="10" fill="#fb0"/></svg>'
+    const thumbSrc = `data:image/svg+xml,${encodeURIComponent(thumbSvg)}`
+    const { handle, host } = await openPreview({
+      images: [{ src: wideSrc, alt: '宽图', placeholder: thumbSrc }]
+    })
+    const image = currentImage(host)
+    await pollUntil(() => image.complete && image.naturalWidth > 0, 'image did not load')
+    const stage = stageOf(image)
+    await waitForStageSettled(stage)
+
+    const stageRect = stage.getBoundingClientRect()
+    const center = stageCenter(stage)
+    const contentHeightAt1x = 100 * Math.min(stageRect.width / 800, stageRect.height / 100)
+    const panBoundYAt1x = (stageRect.height - contentHeightAt1x) / 2
+    expect(panBoundYAt1x).toBeGreaterThan(40)
+
+    const dragTo = (target: HTMLElement, dx: number, dy: number) => {
+      target.dispatchEvent(
+        pointer('pointerdown', { pointerType: 'mouse', pointerId: 1, clientX: center.x, clientY: center.y })
+      )
+      target.dispatchEvent(
+        pointer('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: center.x + dx, clientY: center.y + dy })
+      )
+      target.dispatchEvent(
+        pointer('pointerup', { pointerType: 'mouse', pointerId: 1, clientX: center.x + dx, clientY: center.y + dy })
+      )
+    }
+    const translateY = () => {
+      const match = /translate3d\([^,]+,\s*([-\d.]+)px/.exec(image.style.transform)
+      if (!match) throw new Error(`transform 缺少 translateY：${image.style.transform}`)
+      return Number(match[1])
+    }
+
+    // 1x 拖到纵向极限：边界应为内容框与舞台的尺寸差一半，而不是舞台级边界。
+    dragTo(image, 0, panBoundYAt1x * 4)
+    await host.updateComplete
+    expect(translateY()).toBeCloseTo(panBoundYAt1x, 1)
+    handle.resetZoom()
+    await host.updateComplete
+    expect(translateY()).toBeCloseTo(0, 1)
+
+    // 放大到 2x 后继续下拖到边界：图片被平移，命中框必须随图片变换。
+    handle.zoomIn()
+    handle.zoomIn()
+    await host.updateComplete
+    await waitForSettledLayout([image])
+    expect(handle.scale).toBe(2)
+    const contentHeightAt2x = contentHeightAt1x * 2
+    expect(contentHeightAt2x).toBeLessThan(stageRect.height - 20)
+    const letterboxYAt2x = (stageRect.height - contentHeightAt2x) / 2
+    dragTo(image, 0, letterboxYAt2x * 4)
+    await host.updateComplete
+    await waitForSettledLayout([image])
+    expect(translateY()).toBeCloseTo(letterboxYAt2x, 1)
+
+    const shiftedContentTop = stageRect.top + letterboxYAt2x * 2
+    image.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, clientX: center.x, clientY: shiftedContentTop - 5 })
+    )
+    expect(handle.scale).toBe(2)
+    // 2x 平移后内容已铺到底部；底部点只有同时计入 scale 与 offset 才会落在内容框内。
+    image.dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true, clientX: center.x, clientY: stageRect.bottom - 10 })
+    )
+    expect(handle.scale).toBe(1)
+    await waitForSettledLayout([image])
+
+    // 触摸：1x 下 letterbox 双轻触不缩放，回到内容中心双轻触才放大。
+    const tap = (pointerId: number, clientX: number, clientY: number) => {
+      image.dispatchEvent(pointer('pointerdown', { pointerType: 'touch', pointerId, clientX, clientY }))
+      image.dispatchEvent(pointer('pointerup', { pointerType: 'touch', pointerId, clientX, clientY }))
+    }
+    const letterboxTapY = stageRect.top + 5
+    tap(21, center.x, letterboxTapY)
+    tap(22, center.x, letterboxTapY)
+    await host.updateComplete
+    expect(handle.scale).toBe(1)
+    tap(23, center.x, center.y)
+    tap(24, center.x, center.y)
+    await host.updateComplete
+    expect(handle.scale).toBeGreaterThan(1)
 
     handle.close()
     await handle.closed

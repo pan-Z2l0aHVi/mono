@@ -413,13 +413,16 @@ function closeRowImagePreview() {
 function openRowImagePreview(resource: ResourceView) {
   const src = resource.preferred?.mediaUrl ?? null
   if (resource.kind !== 'image' || !src) return
+  const width = resource.preferred?.width
+  const height = resource.preferred?.height
   closeRowImagePreview()
   const handle = imagePreview({
     images: [
       {
         src,
         alt: resource.title,
-        ...(resource.preferred?.thumbnailUrl ? { placeholder: resource.preferred.thumbnailUrl } : {})
+        ...(resource.preferred?.thumbnailUrl ? { placeholder: resource.preferred.thumbnailUrl } : {}),
+        ...(typeof width === 'number' && width > 0 && typeof height === 'number' && height > 0 ? { width, height } : {})
       }
     ],
     index: 0,
