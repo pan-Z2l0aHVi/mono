@@ -333,19 +333,22 @@ func TestReconcileAutoLaunchSerializesWithSettingsWrite(t *testing.T) {
 		t.Fatalf("seed settings: %v", err)
 	}
 	service := NewService(store, initial, nil)
-	started := make(chan bool, 1)
+	started := make(chan struct{}, 1)
 	release := make(chan struct{})
+	updateApplied := make(chan struct{}, 1)
 	var applied []bool
 	service.SetAutoLaunchApplier(func(enabled bool) error {
 		applied = append(applied, enabled)
 		if enabled {
-			started <- enabled
+			started <- struct{}{}
 			<-release
+		} else {
+			updateApplied <- struct{}{}
 		}
 		return nil
 	})
 	// 用 Reconcile(true) 占用 writeMu，同时发起关闭自启的 UpdateSettings；
-	// 共享写锁后必须等 Reconcile 完成，再按序执行 applier(false)。
+	// 共享写锁后 UpdateSettings 在释放前不可能执行 applier(false)。
 	reconcileDone := make(chan error, 1)
 	go func() { reconcileDone <- service.ReconcileAutoLaunch() }()
 	select {
@@ -358,8 +361,15 @@ func TestReconcileAutoLaunchSerializesWithSettingsWrite(t *testing.T) {
 		_, err := service.UpdateSettings(context.Background(), SettingsPatch{AutoLaunch: ptr(false)})
 		updateDone <- err
 	}()
-	// 给 UpdateSettings 机会尝试抢锁（若未串行化会先于释放执行）。
-	time.Sleep(10 * time.Millisecond)
+	select {
+	case <-updateApplied:
+		close(release)
+		<-reconcileDone
+		<-updateDone
+		t.Fatal("UpdateSettings applied while ReconcileAutoLaunch still held writeMu")
+	case <-time.After(100 * time.Millisecond):
+		// 串行化生效：UpdateSettings 被 writeMu 阻塞，等待 reconcile 释放。
+	}
 	close(release)
 	if err := <-reconcileDone; err != nil {
 		t.Fatalf("reconcile failed: %v", err)
