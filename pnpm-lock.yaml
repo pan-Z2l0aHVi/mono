@@ -423,6 +423,9 @@ catalogs:
     '@lit/context':
       specifier: ^1.1.6
       version: 1.1.6
+    '@replit/codemirror-indentation-markers':
+      specifier: ^6.5.3
+      version: 6.5.3
     '@shadcn/lint':
       specifier: ^0.2.5
       version: 0.2.5
@@ -1038,6 +1041,9 @@ importers:
       '@lezer/highlight':
         specifier: 'catalog:'
         version: 1.2.5
+      '@replit/codemirror-indentation-markers':
+        specifier: 'catalog:'
+        version: 6.5.3(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)
     devDependencies:
       '@greypan/icons':
         specifier: workspace:*
@@ -3626,6 +3632,13 @@ packages:
 
   '@preact/signals-core@1.15.0':
     resolution: {integrity: sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg==}
+
+  '@replit/codemirror-indentation-markers@6.5.3':
+    resolution: {integrity: sha512-hL5Sfvw3C1vgg7GolLe/uxX5T3tmgOA3ZzqlMv47zjU1ON51pzNWiVbS22oh6crYhtVhv8b3gdXwoYp++2ilHw==}
+    peerDependencies:
+      '@codemirror/language': ^6.0.0
+      '@codemirror/state': ^6.0.0
+      '@codemirror/view': ^6.0.0
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
@@ -8307,6 +8320,12 @@ snapshots:
   '@polka/url@1.0.0-next.29': {}
 
   '@preact/signals-core@1.15.0': {}
+
+  '@replit/codemirror-indentation-markers@6.5.3(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.5
 
   '@rolldown/pluginutils@1.1.2': {}
 

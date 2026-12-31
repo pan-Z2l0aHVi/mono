@@ -153,6 +153,132 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     app.unmount()
   })
 
+  it('renders indentation guides and switches the active block highlight with the cursor', async () => {
+    const indentedDoc = [
+      'function outer() {',
+      '  if (cond) {',
+      '    const a = 1',
+      '    const b = 2',
+      '    return a + b',
+      '  }',
+      '  return 2',
+      '}',
+      'function second() {',
+      '  if (other) {',
+      '    const c = 3',
+      '    return c',
+      '  }',
+      '}'
+    ].join('\n')
+    const activeHost = ref(
+      makeHost({
+        fs: {
+          readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+            content: indentedDoc,
+            revision: 'rev-1',
+            lineEnding: '\n',
+            hasBOM: false
+          })),
+          writeText: vi.fn<ExtensionHost['fs']['writeText']>(async () => ({
+            revision: 'rev-2',
+            sizeBytes: indentedDoc.length
+          }))
+        }
+      })
+    )
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(CodeEditor, { host: activeHost.value }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    const view = getEditorView(container)
+    const lineWith = (text: string): HTMLElement => {
+      const line = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-line')].find(el =>
+        el.textContent?.includes(text)
+      )
+      if (!line) throw new Error(`Expected line containing ${text}`)
+      return line
+    }
+
+    const outerIf = lineWith('if (cond)')
+    expect(outerIf.classList.contains('cm-indent-markers')).toBe(true)
+    expect(outerIf.getAttribute('style')).toContain('--indent-markers')
+    expect(outerIf.getAttribute('style')).toContain('repeating-linear-gradient')
+
+    const editorStyles = [...document.head.querySelectorAll('style')].map(style => style.textContent ?? '').join('\n')
+    const markerDeclarations = [...editorStyles.matchAll(/--indent-marker-(?:active-)?bg-color\s*:\s*([^;}]+)/g)].map(
+      match => match[1]!.trim()
+    )
+    expect(markerDeclarations).toEqual(
+      expect.arrayContaining([
+        'color-mix(in srgb, var(--wui-color-text-secondary) 22%, transparent)',
+        'color-mix(in srgb, var(--wui-color-text-secondary) 28%, transparent)',
+        'color-mix(in srgb, var(--wui-color-accent) 45%, transparent)',
+        'color-mix(in srgb, var(--wui-color-accent) 55%, transparent)'
+      ])
+    )
+
+    const firstBlockTexts = ['const a = 1', 'const b = 2', 'return a + b']
+    const secondBlockTexts = ['const c = 3', 'return c']
+    for (const text of secondBlockTexts) {
+      expect(lineWith(text).getAttribute('style')).not.toContain('--indent-marker-active-bg-color')
+    }
+
+    view.dispatch({ selection: { anchor: indentedDoc.indexOf('const a = 1') } })
+    await flushMicrotasks()
+    for (const text of firstBlockTexts) {
+      expect(lineWith(text).getAttribute('style')).toContain('--indent-marker-active-bg-color')
+    }
+    for (const text of secondBlockTexts) {
+      expect(lineWith(text).getAttribute('style')).not.toContain('--indent-marker-active-bg-color')
+    }
+
+    view.dispatch({ selection: { anchor: indentedDoc.indexOf('const c = 3') } })
+    await flushMicrotasks()
+    for (const text of firstBlockTexts) {
+      expect(lineWith(text).getAttribute('style')).not.toContain('--indent-marker-active-bg-color')
+    }
+    for (const text of secondBlockTexts) {
+      expect(lineWith(text).getAttribute('style')).toContain('--indent-marker-active-bg-color')
+    }
+
+    const markerDeclarationCount = () => {
+      const styles = [...document.head.querySelectorAll('style')].map(style => style.textContent ?? '').join('\n')
+      return styles.match(/--indent-marker-(?:active-)?bg-color\s*:/g)?.length ?? 0
+    }
+    const countBeforeSwitch = markerDeclarationCount()
+    activeHost.value = makeHost({
+      context: {
+        slot: 'preview',
+        locale: 'zh-CN',
+        resource: {
+          id: 'res-code-2',
+          sourceId: 'src-code-2',
+          title: 'next.ts',
+          path: '/tmp/next.ts',
+          mediaUrl: '/media/next.ts',
+          available: true
+        }
+      },
+      fs: {
+        readText: vi.fn<ExtensionHost['fs']['readText']>(async () => ({
+          content: 'const next = 1',
+          revision: 'rev-2',
+          lineEnding: '\n',
+          hasBOM: false
+        })),
+        writeText: vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-3', sizeBytes: 15 }))
+      }
+    })
+    await vi.waitFor(() => {
+      expect(getEditorView(container!).state.doc.toString()).toBe('const next = 1')
+    })
+    expect(markerDeclarationCount()).toBe(countBeforeSwitch)
+
+    app.unmount()
+  })
+
   it('auto-saves after debounce without any toolbar and reports dirty state through host.setDirty', async () => {
     vi.useFakeTimers()
     const writeText = vi.fn<ExtensionHost['fs']['writeText']>(async () => ({ revision: 'rev-2', sizeBytes: 15 }))

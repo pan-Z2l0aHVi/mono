@@ -15,6 +15,7 @@ import {
 } from '@codemirror/view'
 import appScrollbarsOptions, { OverlayScrollbars } from '@greypan/app-scrollbars'
 import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
+import { indentationMarkers } from '@replit/codemirror-indentation-markers'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { loadLanguageExtension, resolveLanguageId, type CodeLanguageId } from './languages'
@@ -130,6 +131,26 @@ function buildThemeExtension(): Extension {
   return createEditorThemeExtension(props.host.ui.theme, isDark.value)
 }
 
+let cachedIndentationGuides: { key: string; extension: Extension } | null = null
+
+function buildIndentationGuidesExtension(): Extension {
+  const { tokens } = props.host.ui.theme
+  const colors = {
+    light: `color-mix(in srgb, ${tokens.textSecondary} 22%, transparent)`,
+    dark: `color-mix(in srgb, ${tokens.textSecondary} 28%, transparent)`,
+    activeLight: `color-mix(in srgb, ${tokens.accent} 45%, transparent)`,
+    activeDark: `color-mix(in srgb, ${tokens.accent} 55%, transparent)`
+  }
+  const key = `${colors.light}|${colors.dark}|${colors.activeLight}|${colors.activeDark}`
+  if (cachedIndentationGuides?.key === key) return cachedIndentationGuides.extension
+  // 宿主 tokens 是 CSS 变量表达式，主题切换由插件 baseTheme 的 &light/&dark 与 CSS 变量自动跟随。
+  // 复用同一插件扩展对象，避免每次 setState 新建 baseTheme StyleModule 在 style-mod 中累积重复规则。
+  // 参考线按 CM6 默认 indentUnit（2 空格）网格绘制；4 空格/tab 文件沿用插件默认网格，不改既有缩进行为。
+  const extension = indentationMarkers({ colors })
+  cachedIndentationGuides = { key, extension }
+  return extension
+}
+
 function handleEditorUpdate(update: ViewUpdate) {
   if (update.docChanged) {
     if (isComposing.value) {
@@ -155,6 +176,7 @@ function createBaseExtensions(languageExt: Extension): Extension[] {
     indentOnInput(),
     bracketMatching(),
     EditorView.lineWrapping,
+    buildIndentationGuidesExtension(),
     languageCompartment.of(languageExt),
     themeCompartment.of(buildThemeExtension()),
     readOnlyCompartment.of(buildReadOnlyExtension(isEditorReadOnly())),
