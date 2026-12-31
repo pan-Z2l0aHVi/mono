@@ -2,11 +2,27 @@ import '@greypan/web-ui'
 
 import { redo, undo } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
+import type * as AppScrollbars from '@greypan/app-scrollbars'
 import { EXTENSION_THEME_TOKENS, MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-extension-sdk'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
 import CodeEditor from '../preview.vue'
+
+const { overlayScrollbarOptions } = vi.hoisted(() => ({
+  overlayScrollbarOptions: [] as Array<{ overflow?: { x?: string; y?: string } }>
+}))
+
+vi.mock('@greypan/app-scrollbars', async importOriginal => {
+  const actual = await importOriginal<typeof AppScrollbars>()
+  return {
+    ...actual,
+    OverlayScrollbars: (target: Parameters<typeof actual.OverlayScrollbars>[0], options: any) => {
+      overlayScrollbarOptions.push(options)
+      return actual.OverlayScrollbars(target, options)
+    }
+  }
+})
 
 function makeHost(overrides: Partial<ExtensionHost> = {}): ExtensionHost {
   const controller = new AbortController()
@@ -80,6 +96,7 @@ let container: HTMLElement | null = null
 
 afterEach(() => {
   vi.useRealTimers()
+  overlayScrollbarOptions.length = 0
   container?.remove()
   container = null
 })
@@ -113,6 +130,25 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
     redo(view)
     await flushMicrotasks()
     expect(view.state.doc.toString()).toBe('const greet = "world"\n')
+
+    app.unmount()
+  })
+
+  it('enables soft line wrapping and disables horizontal scrollbars', async () => {
+    const host = makeHost()
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(CodeEditor, { host }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    const view = getEditorView(container)
+    expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBe(true)
+    expect(view.contentDOM.getAttribute('aria-label')).toBe('代码编辑器')
+    expect(view.contentDOM.getAttribute('data-code-editor-content')).toBe('')
+    expect(view.contentDOM.getAttribute('spellcheck')).toBe('false')
+    expect(overlayScrollbarOptions).toHaveLength(1)
+    expect(overlayScrollbarOptions[0]).toMatchObject({ overflow: { x: 'hidden', y: 'scroll' } })
 
     app.unmount()
   })
