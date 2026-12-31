@@ -185,6 +185,13 @@ dialog::backdrop {
   -webkit-touch-callout: none;
 
   -webkit-user-drag: none;
+
+  /* 有占位图但未提供原图固有尺寸时，原图与占位图同按舞台 contain 拟合（见 index.ts usesStageFit）：
+     两者共用同一渲染框，原图加载完成前后不会发生宽高跳变。 */
+  &.is-fit-stage {
+    width: 100%;
+    height: 100%;
+  }
 }
 
 .wui-image-preview-placeholder {
