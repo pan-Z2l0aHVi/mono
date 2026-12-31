@@ -4,7 +4,6 @@ import { property } from 'lit/decorators.js'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { customElement } from '@/shared/custom-element'
-import { defineGlassStateSync } from '@/shared/glass-state-sync'
 import {
   buttonGroupContextKey,
   defineGroupPresentation,
@@ -18,10 +17,6 @@ import type { WebUiButton } from '../button'
 import style from './style.css?inline'
 
 const ALLOWED_DIRECTIONS = ['horizontal', 'vertical'] as const
-
-function isEnabledButton(button: WebUiButton): boolean {
-  return !button.disabled && !button.loading && !button.matches(':disabled')
-}
 
 @customElement('web-ui-button-group')
 export class WebUiButtonGroup extends LitElement {
@@ -38,11 +33,6 @@ export class WebUiButtonGroup extends LitElement {
   }
   private _direction: 'horizontal' | 'vertical' = 'horizontal'
 
-  private readonly _glassState = defineGlassStateSync<WebUiButton>({
-    findTarget: event => this._findButton(event),
-    isEligible: button => isEnabledButton(button)
-  }).make({ host: this })
-
   constructor() {
     super()
     new GroupController(
@@ -57,9 +47,7 @@ export class WebUiButtonGroup extends LitElement {
         })
       }).make(),
       {
-        observeAttributes: ['disabled', 'loading'],
-        afterSync: () => this._glassState.sync(),
-        onRemovedNodes: removed => this._glassState.invalidateRemoved(removed)
+        observeAttributes: ['disabled', 'loading']
       }
     )
   }
@@ -88,14 +76,6 @@ export class WebUiButtonGroup extends LitElement {
   override disconnectedCallback(): void {
     this._trackResizeObserver?.disconnect()
     super.disconnectedCallback()
-  }
-
-  private _findButton(event: Event): WebUiButton | null {
-    for (const node of event.composedPath()) {
-      if (!(node instanceof HTMLElement) || !node.matches('web-ui-button')) continue
-      return this.contains(node) ? (node as WebUiButton) : null
-    }
-    return null
   }
 
   override render() {

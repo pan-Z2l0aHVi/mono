@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cooliconsHash } from '@greypan/icons/coolicons'
-import { lucideListRestart, lucideLock } from '@greypan/icons/lucide'
+import { lucideChevronDown, lucideListRestart, lucideLock } from '@greypan/icons/lucide'
 import { uixHashtagSearch } from '@greypan/icons/uix'
 import type {
   WebUiCheckboxGroup,
@@ -56,6 +56,11 @@ const emit = defineEmits<{
 const placement = computed(() => (props.mobile ? 'bottom' : 'right'))
 const tagClickAction = ref<TagClickAction>('include')
 const tagSearchQuery = ref('')
+/*
+ * 标签选择区由 web-ui-collapse 控制展开/收起；untaggedOnly 时强制收起并禁用 trigger，
+ * 保持「只看无标签」与标签选择互斥的既有语义。折叠状态不持久化，重开抽屉恢复默认展开。
+ */
+const tagPanelOpen = ref(!props.untaggedOnly)
 
 type LazyIconautIcons = typeof import('@/utils/library/iconaut-icons')
 const tagsEmptyIcon = shallowRef<LazyIconautIcons['iconautTagsDuotone'] | null>(null)
@@ -80,7 +85,9 @@ function resetTagSearch() {
 watch(
   () => props.open,
   open => {
-    if (!open) {
+    if (open) {
+      tagPanelOpen.value = !props.untaggedOnly
+    } else {
       resetTagSearch()
       tagClickAction.value = 'include'
     }
@@ -93,6 +100,7 @@ watch(
     if (untagged) {
       resetTagSearch()
     }
+    tagPanelOpen.value = !untagged
   }
 )
 
@@ -185,6 +193,11 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
   emit('update:open', event.detail.open)
 }
 
+function handleTagPanelOpenChange(event: Event) {
+  if (event.target !== event.currentTarget) return
+  tagPanelOpen.value = (event as CustomEvent<{ open: boolean }>).detail.open
+}
+
 function handleUntaggedChange(event: Event) {
   emit('update:untaggedOnly', (event.currentTarget as WebUiSwitch).checked)
 }
@@ -236,109 +249,123 @@ function handleTagClick(tag: string) {
 
     <div class="filter-drawer text-left text-[length:var(--wui-font-size,14px)] leading-[1.4] text-(--wui-color-text)">
       <div>
-        <p
-          class="mx-3.5 mt-1 mb-2 flex items-center justify-between gap-2 text-xs font-medium text-(--wui-color-text-secondary)"
-        >
-          <span>标签</span>
-          <span v-if="hasTagFilter" class="font-normal">
-            <MonoDigits :text="tagStatusSummary" />
-          </span>
-        </p>
         <div
           :class="cardGroupClass"
           :data-library-tag-filter-card="scope === 'library' ? '' : undefined"
           :data-gallery-tag-filter-card="scope === 'gallery' ? '' : undefined"
         >
-          <web-ui-collapse :open="!untaggedOnly">
+          <web-ui-collapse :open="tagPanelOpen" :disabled="untaggedOnly" @open-change="handleTagPanelOpenChange">
+            <button
+              type="button"
+              data-tag-filter-toggle
+              class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--wui-color-text) [font:inherit] enabled:hover:bg-(--wui-color-state-layer-hover) enabled:active:bg-(--wui-color-state-layer-active) disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <span>标签</span>
+                <span
+                  v-if="hasTagFilter"
+                  class="min-w-0 truncate text-xs font-normal text-(--wui-color-text-secondary)"
+                >
+                  <MonoDigits :text="tagStatusSummary" />
+                </span>
+              </span>
+              <web-ui-icon
+                :icon="lucideChevronDown"
+                :size="16"
+                class="shrink-0 text-(--wui-color-text-secondary) transition-transform duration-200 motion-reduce:transition-none group-aria-expanded:rotate-180"
+              />
+            </button>
             <div slot="content">
-              <div v-if="allTagNames.length > 0" class="px-4 pt-4 pb-3">
-                <web-ui-input
-                  :value="tagSearchQuery"
-                  variant="secondary"
-                  clearable
-                  .ariaClearLabel="webUiClearLabel()"
-                  placeholder="搜索标签…"
-                  aria-label="搜索标签"
-                  class="block w-full [--wui-input-width:100%]"
-                  @input="handleTagSearchInput"
-                >
-                  <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />
-                </web-ui-input>
-              </div>
-
-              <div :class="[cardRowClass, 'pb-1']">
-                <span class="text-sm text-(--wui-color-text)">点击标签</span>
-                <web-ui-segmented
-                  variant="raised"
-                  aria-label="标签点选"
-                  :value="tagClickAction"
-                  @change="handleTagClickActionChange"
-                >
-                  <web-ui-segmented-trigger value="include">包含</web-ui-segmented-trigger>
-                  <web-ui-segmented-trigger value="exclude">排除</web-ui-segmented-trigger>
-                </web-ui-segmented>
-              </div>
-
-              <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-1.5' : 'pt-2.5'">
-                <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
-                  <web-ui-button
-                    v-for="tag in filteredTagNames"
-                    :key="tag"
-                    :variant="tagState(tag) === 'default' ? 'ghost' : 'secondary'"
-                    :data-tag-option="tag"
-                    :data-tag-state="tagState(tag)"
-                    :aria-pressed="tagAriaPressed(tag)"
-                    :aria-label="tagAriaLabel(tag)"
-                    :title="tagTitle(tag)"
-                    size="26"
-                    :class="[
-                      filterOptionButtonClass,
-                      tagState(tag) === 'exclude' ? '[--wui-button-color:var(--wui-color-danger)]' : ''
-                    ]"
-                    @click="handleTagClick(tag)"
+              <div :class="[rowTopDividerClass, 'relative']">
+                <div v-if="allTagNames.length > 0" class="px-4 pt-4 pb-3">
+                  <web-ui-input
+                    :value="tagSearchQuery"
+                    variant="secondary"
+                    clearable
+                    .ariaClearLabel="webUiClearLabel()"
+                    placeholder="搜索标签…"
+                    aria-label="搜索标签"
+                    class="block w-full [--wui-input-width:100%]"
+                    @input="handleTagSearchInput"
                   >
-                    <web-ui-icon
-                      slot="prefix"
-                      :icon="cooliconsHash"
-                      :size="13"
-                      class="shrink-0"
-                      :class="tagHashClass(tag)"
-                    />
-                    <span
-                      class="min-w-0 truncate"
-                      :class="tagState(tag) === 'exclude' ? 'line-through decoration-current/50' : ''"
-                    >
-                      {{ tag }}
-                    </span>
-                    <web-ui-icon
-                      v-if="protectedTagNames[tag]"
-                      slot="suffix"
-                      :icon="lucideLock"
-                      :size="11"
-                      class="shrink-0 opacity-65"
-                    />
-                  </web-ui-button>
+                    <web-ui-icon slot="prefix" :icon="uixHashtagSearch" />
+                  </web-ui-input>
                 </div>
-                <web-ui-empty
-                  v-else
-                  :title="allTagNames.length > 0 ? '没有匹配的标签' : '暂无可用标签'"
-                  class="[--wui-empty-min-height:0px] [--wui-empty-padding:8px_0px] [--wui-empty-icon-size:32px] [--wui-empty-title-font-size:13px] [--wui-empty-title-margin-top:8px] [--wui-empty-title-color:var(--wui-color-text-secondary)]"
-                >
-                  <web-ui-icon slot="icon" :icon="tagsEmptyIcon ?? undefined" :size="32" aria-hidden="true" />
-                </web-ui-empty>
-              </div>
 
-              <div :class="cardRowClass">
-                <span class="text-sm text-(--wui-color-text)">标签匹配</span>
-                <web-ui-segmented
-                  variant="raised"
-                  aria-label="标签匹配模式"
-                  :value="tagMatchMode"
-                  @change="handleTagMatchModeChange"
-                >
-                  <web-ui-segmented-trigger value="and">交集</web-ui-segmented-trigger>
-                  <web-ui-segmented-trigger value="or">并集</web-ui-segmented-trigger>
-                </web-ui-segmented>
+                <div :class="[cardRowClass, 'pb-1']">
+                  <span class="text-sm text-(--wui-color-text)">点击标签</span>
+                  <web-ui-segmented
+                    variant="raised"
+                    aria-label="标签点选"
+                    :value="tagClickAction"
+                    @change="handleTagClickActionChange"
+                  >
+                    <web-ui-segmented-trigger value="include">包含</web-ui-segmented-trigger>
+                    <web-ui-segmented-trigger value="exclude">排除</web-ui-segmented-trigger>
+                  </web-ui-segmented>
+                </div>
+
+                <div class="px-4 pb-3" :class="allTagNames.length > 0 ? 'pt-1.5' : 'pt-2.5'">
+                  <div v-if="filteredTagNames.length > 0" class="flex flex-wrap gap-2">
+                    <web-ui-button
+                      v-for="tag in filteredTagNames"
+                      :key="tag"
+                      :variant="tagState(tag) === 'default' ? 'ghost' : 'secondary'"
+                      :data-tag-option="tag"
+                      :data-tag-state="tagState(tag)"
+                      :aria-pressed="tagAriaPressed(tag)"
+                      :aria-label="tagAriaLabel(tag)"
+                      :title="tagTitle(tag)"
+                      size="26"
+                      :class="[
+                        filterOptionButtonClass,
+                        tagState(tag) === 'exclude' ? '[--wui-button-color:var(--wui-color-danger)]' : ''
+                      ]"
+                      @click="handleTagClick(tag)"
+                    >
+                      <web-ui-icon
+                        slot="prefix"
+                        :icon="cooliconsHash"
+                        :size="13"
+                        class="shrink-0"
+                        :class="tagHashClass(tag)"
+                      />
+                      <span
+                        class="min-w-0 truncate"
+                        :class="tagState(tag) === 'exclude' ? 'line-through decoration-current/50' : ''"
+                      >
+                        {{ tag }}
+                      </span>
+                      <web-ui-icon
+                        v-if="protectedTagNames[tag]"
+                        slot="suffix"
+                        :icon="lucideLock"
+                        :size="11"
+                        class="shrink-0 opacity-65"
+                      />
+                    </web-ui-button>
+                  </div>
+                  <web-ui-empty
+                    v-else
+                    :title="allTagNames.length > 0 ? '没有匹配的标签' : '暂无可用标签'"
+                    class="[--wui-empty-min-height:0px] [--wui-empty-padding:8px_0px] [--wui-empty-icon-size:32px] [--wui-empty-title-font-size:13px] [--wui-empty-title-margin-top:8px] [--wui-empty-title-color:var(--wui-color-text-secondary)]"
+                  >
+                    <web-ui-icon slot="icon" :icon="tagsEmptyIcon ?? undefined" :size="32" aria-hidden="true" />
+                  </web-ui-empty>
+                </div>
+
+                <div :class="cardRowClass">
+                  <span class="text-sm text-(--wui-color-text)">标签匹配</span>
+                  <web-ui-segmented
+                    variant="raised"
+                    aria-label="标签匹配模式"
+                    :value="tagMatchMode"
+                    @change="handleTagMatchModeChange"
+                  >
+                    <web-ui-segmented-trigger value="and">交集</web-ui-segmented-trigger>
+                    <web-ui-segmented-trigger value="or">并集</web-ui-segmented-trigger>
+                  </web-ui-segmented>
+                </div>
               </div>
             </div>
           </web-ui-collapse>
@@ -346,7 +373,7 @@ function handleTagClick(tag: string) {
           <div
             :class="[
               'relative box-border flex min-h-11 items-center justify-between gap-3 px-4 py-2',
-              !untaggedOnly ? rowTopDividerClass : ''
+              rowTopDividerClass
             ]"
           >
             <span class="text-sm text-(--wui-color-text)">只看无标签</span>

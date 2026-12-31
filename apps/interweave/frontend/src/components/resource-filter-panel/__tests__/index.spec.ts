@@ -375,6 +375,14 @@ describe('ResourceFilterPanel', () => {
       expect(aiChip).not.toBeNull()
       expect(aiChip.querySelector('[data-ai-filter-icon]')).not.toBeNull()
       expect(aiChip.hasAttribute('data-ai-filter-pill')).toBe(true)
+      const aiBadge = aiChip.querySelector<HTMLElement>('[data-ai-filter-badge]')!
+      const aiCondition = aiChip.querySelector<HTMLElement>('[data-ai-filter-condition]')!
+      const aiCount = aiChip.querySelector<HTMLElement>('[data-ai-filter-count]')!
+      expect(aiBadge.textContent?.trim()).toBe('AI 筛选')
+      expect(aiBadge.dataset.aiFilterBadge).toBe('')
+      expect(aiCondition).not.toBe(aiBadge)
+      expect(aiCondition.textContent?.trim()).toBe('这个人的所有图片')
+      expect(aiCount.textContent?.trim()).toBe('0')
       expect(aiChip.textContent).toContain('AI 筛选')
       expect(aiChip.textContent).toContain('这个人的所有图片')
       expect(aiChip.textContent).toContain('0')
@@ -415,6 +423,67 @@ describe('ResourceFilterPanel', () => {
       dirSelect.dispatchEvent(new Event('change', { bubbles: true }))
       await nextTick()
       expect(onUpdateSortDirection).toHaveBeenCalledWith('desc')
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('AI 筛选无自定义 label 时仅显示 AI 徽标，不渲染重复条件与分隔线', async () => {
+    const mounted = await mountPanel({
+      scope: 'gallery',
+      panelId: 'gallery-filter-panel',
+      filterOpen: false,
+      showKindFilter: false,
+      showAvailabilityFilter: false,
+      aiFilter: { resourceIds: ['r1'], label: '', description: '' },
+      visibleCount: 1,
+      hasActiveFilter: true
+    })
+
+    try {
+      const aiChip = mounted.host.querySelector<HTMLElement>('[data-ai-filter-chip]')!
+      expect(aiChip.querySelector('[data-ai-filter-badge]')?.textContent?.trim()).toBe('AI 筛选')
+      expect(aiChip.querySelector('[data-ai-filter-condition]')).toBeNull()
+      expect(aiChip.querySelector('[data-ai-filter-count]')?.textContent?.trim()).toBe('1')
+      expect(aiChip.textContent?.trim()).toContain('AI 筛选')
+      expect(aiChip.querySelector('[aria-label="移除 AI 筛选"]')).not.toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('选择态下 AI 筛选关闭按钮禁用，宿主与内层点击均不触发清空', async () => {
+    const onClearAiFilter = vi.fn<() => void>()
+    const mounted = await mountPanel({
+      scope: 'gallery',
+      panelId: 'gallery-filter-panel',
+      filterOpen: false,
+      showKindFilter: false,
+      showAvailabilityFilter: false,
+      selectionMode: true,
+      aiFilter: { resourceIds: ['r1', 'r2'], label: '这个人的所有图片', description: '' },
+      visibleCount: 2,
+      hasActiveFilter: true,
+      onClearAiFilter
+    })
+
+    try {
+      const aiChip = mounted.host.querySelector<HTMLElement>('[data-ai-filter-chip]')!
+      expect(aiChip.getAttribute('aria-disabled')).toBe('true')
+      const closeBtn = aiChip.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
+        '[aria-label="移除 AI 筛选"]'
+      )!
+      await closeBtn.updateComplete
+      expect(closeBtn.hasAttribute('disabled')).toBe(true)
+      closeBtn.click()
+      await nextTick()
+      expect(onClearAiFilter).not.toHaveBeenCalled()
+
+      const innerButton = closeBtn.shadowRoot?.querySelector<HTMLButtonElement>('button')
+      expect(innerButton?.disabled).toBe(true)
+      innerButton?.click()
+      await nextTick()
+      expect(onClearAiFilter).not.toHaveBeenCalled()
     } finally {
       mounted.unmount()
     }
