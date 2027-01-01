@@ -29,5 +29,5 @@
 - **多语言 README**：公开 npm 包同时维护 `README.md` 与 `README.CN.md` 并互链；私有包/应用只要有译文也须互链（`readme-locales` 门禁守护）。
 - **npm**：新公开包用 `pnpm publish-new-pack <dir>` 首发 `0.1.0`（勿直跑 `npm publish`）；后续走 [`npm-publish.yml`](../../.github/workflows/npm-publish.yml)，按 merge SHA 幂等创建 GitHub Release。
 - **Wails**：不可自动重建；若 release 已创建后失败，重跑会被拒绝，须人工核对 tag/release/资产。
-- **后端容器**：[`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推纯 SemVer GHCR 镜像并建 `<service>/vX.Y.Z` tag/Release；生产部署与回滚走 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发。
+- **后端容器**：[`backend-images.yml`](../../.github/workflows/backend-images.yml) 仅推纯 SemVer GHCR 镜像并建 `<service>/vX.Y.Z` tag/Release；生产部署与回滚走 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发（仅 `main`、`production` 环境），先用 `dry_run` 做只读预检再正式部署；改动 `deploy/` 脚本或配置的 PR 由 [`backend-verify.yml`](../../.github/workflows/backend-verify.yml) 的 `deploy-dry-run` job 在一次性 runner 上真实演练引导、部署、回滚与 vhost（缺少已发布 tag 时该 job 跳过）。
 - **Interweave 独立扩展**：`apps/interweave/extensions/<dir>/`（`@greypan/interweave-ext-<dir>`，由 `changeset-ignore-coverage.mjs` 放行版本管理）以 `package.json` 版本为单一真相并经 `apps/interweave/scripts/sync-extension-versions.mjs` 同步 `manifest.json`；合入 `main` 后由 [`extensions-release.yml`](../../.github/workflows/extensions-release.yml) 打包并创建 `ext/<manifest.id>/v<version>` tag/Release。

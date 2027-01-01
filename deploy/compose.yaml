@@ -7,9 +7,8 @@ x-logging: &default-logging
     max-file: '5'
 
 services:
-  # Gateway note: Caddy is retired. Host-level Nginx will reverse-proxy to the
-  # loopback-bound backend ports below once live backend deployment is enabled
-  # (see deploy/nginx/README.md).
+  # Gateway note: Caddy is retired. Host-level Nginx reverse-proxies to the
+  # loopback-bound backend ports below (reference vhost: deploy/nginx/).
 
   user-server:
     image: ghcr.io/pan-z2l0ahvi/mono/user-server:${USER_SERVER_IMAGE_TAG:?USER_SERVER_IMAGE_TAG is required}
@@ -21,7 +20,9 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 128
+    # memswap_limit == mem_limit: the service never swaps.
     mem_limit: 512m
+    memswap_limit: 512m
     ports:
       - '127.0.0.1:8080:8080'
     environment:
@@ -59,7 +60,9 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 128
+    # memswap_limit == mem_limit: the service never swaps.
     mem_limit: 512m
+    memswap_limit: 512m
     ports:
       - '127.0.0.1:8081:8081'
     environment:
@@ -80,7 +83,9 @@ services:
     profiles:
       - local-db
     restart: unless-stopped
+    # memswap_limit == mem_limit: the database never swaps.
     mem_limit: 512m
+    memswap_limit: 512m
     shm_size: 128m
     environment:
       POSTGRES_USER: '${POSTGRES_USER:-user_server}'

@@ -21,6 +21,16 @@ on:
         required: false
         type: boolean
         default: false
+      dry_run:
+        description: Read-only preflight on the VPS plus an rsync dry-run; nothing on the VPS is changed
+        required: false
+        type: boolean
+        default: false
+      smoke_url:
+        description: Optional public HTTPS origin to GET /health/live after a successful deploy (e.g. https://api.greypan.com); never triggers a rollback
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -34,8 +44,11 @@ jobs:
     name: Validate and deploy backend services
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Hard security prerequisite: in GitHub repository Settings -> Environments -> production,
-    # configure Deployment branches = Selected branches -> main (prevents feature branches from accessing SSH secrets).
+    # Hard security prerequisite, in this order: in GitHub repository Settings -> Environments
+    # create `production` FIRST with Deployment branches = Selected branches -> main (prevents
+    # feature branches from accessing the SSH secrets), and only THEN add the six VPS_* secrets.
+    # VPS_SSH_KEY belongs to a dedicated deploy user (docker group, no sudo); docker group
+    # membership is root-equivalent and `restrict` limits forwarding, not commands.
     environment: production
     steps:
       - name: Enforce main branch deployment guard
@@ -65,6 +78,8 @@ jobs:
           INPUT_SERVICE: ${{ inputs.service }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_SKIP_CONFIG_SYNC: ${{ inputs.skip_config_sync }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SMOKE_URL: ${{ inputs.smoke_url }}
           OWNER: ${{ github.repository_owner }}
         shell: bash
         run: |
@@ -136,105 +151,39 @@ jobs:
             DEPLOY_SPECS+=("${svc}=${RESOLVED_TAG}")
           done
 
+          # smoke_url must be a bare HTTPS origin; the path is fixed by the runner (/health/live).
+          SMOKE_URL="$(printf '%s' "$INPUT_SMOKE_URL" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$#')"
+          if [ -n "$SMOKE_URL" ] && ! [[ "$SMOKE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "::error::smoke_url must be an HTTPS origin such as https://api.example.com (no path, query or wildcard); got '${INPUT_SMOKE_URL}'"
+            exit 1
+          fi
+
           echo "specs=${DEPLOY_SPECS[*]}" >> "$GITHUB_OUTPUT"
           echo "skip-config-sync=${INPUT_SKIP_CONFIG_SYNC}" >> "$GITHUB_OUTPUT"
+          echo "dry-run=${INPUT_DRY_RUN}" >> "$GITHUB_OUTPUT"
+          echo "smoke-url=${SMOKE_URL}" >> "$GITHUB_OUTPUT"
 
-      - name: VPS SSH deployment (placeholder until production VPS is provisioned)
+      - name: Deploy to VPS (preflight → pre-sync → sync → apply → smoke)
         env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
           DEPLOY_SPECS: ${{ steps.plan.outputs.specs }}
           SKIP_CONFIG_SYNC: ${{ steps.plan.outputs.skip-config-sync }}
+          DRY_RUN: ${{ steps.plan.outputs.dry-run }}
+          SMOKE_URL: ${{ steps.plan.outputs.smoke-url }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "=================================================================="
-          echo "Validated deployment plan (SSH execution is currently a placeholder):"
-          echo "  Targets:          ${DEPLOY_SPECS}"
-          echo "  Skip config sync: ${SKIP_CONFIG_SYNC}"
-          echo "  Remote script:    deploy/scripts/deploy-remote.sh"
-          echo ""
-          echo "To enable live VPS deployment:"
-          echo "  1. Configure production Environment with Deployment branches = main."
-          echo "  2. Set Secrets: VPS_HOST, VPS_PORT, VPS_USER, VPS_SSH_KEY, VPS_HOST_KEY, VPS_DEPLOY_DIR."
-          echo "  3. Uncomment the two-phase SSH steps below (pre-sync -> rsync -> apply -> cleanup)."
-          echo "=================================================================="
-          echo "::error::SSH deployment steps are commented out as placeholders until a production VPS is provisioned; no remote deployment or rollback was executed."
-          exit 1
-
-      # =========================================================================
-      # PLACEHOLDER: Uncomment the steps below once a real Linux VPS is provisioned
-      # and production Environment Secrets are configured.
-      #
-      # - name: Prepare SSH credentials and validate VPS_DEPLOY_DIR
-      #   env:
-      #     VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-      #     VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
-      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     if [ -z "$VPS_DEPLOY_DIR" ] || [ "$VPS_DEPLOY_DIR" = "/" ] || [[ "$VPS_DEPLOY_DIR" == *".."* ]] || ! [[ "$VPS_DEPLOY_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
-      #       echo "::error::Invalid VPS_DEPLOY_DIR"
-      #       exit 1
-      #     fi
-      #     umask 077
-      #     printf '%s\n' "$VPS_SSH_KEY" > "${RUNNER_TEMP}/vps_id_ed25519"
-      #     printf '%s\n' "$VPS_HOST_KEY" > "${RUNNER_TEMP}/vps_known_hosts"
-      #
-      # - name: Phase 1 — VPS pre-sync sentinel and config snapshot
-      #   env:
-      #     VPS_HOST: ${{ secrets.VPS_HOST }}
-      #     VPS_PORT: ${{ secrets.VPS_PORT }}
-      #     VPS_USER: ${{ secrets.VPS_USER }}
-      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     ssh -i "${RUNNER_TEMP}/vps_id_ed25519" -p "${VPS_PORT:-22}" \
-      #       -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${RUNNER_TEMP}/vps_known_hosts" \
-      #       -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
-      #       "${VPS_USER}@${VPS_HOST}" \
-      #       bash -s -- pre-sync "$VPS_DEPLOY_DIR" < deploy/scripts/deploy-remote.sh
-      #
-      # - name: Sync deploy/ configuration to VPS (preserving local .env, overrides, certs, backups)
-      #   if: steps.plan.outputs.skip-config-sync != 'true'
-      #   env:
-      #     VPS_HOST: ${{ secrets.VPS_HOST }}
-      #     VPS_PORT: ${{ secrets.VPS_PORT }}
-      #     VPS_USER: ${{ secrets.VPS_USER }}
-      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     SSH_CMD="ssh -i ${RUNNER_TEMP}/vps_id_ed25519 -p ${VPS_PORT:-22} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${RUNNER_TEMP}/vps_known_hosts -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15"
-      #     rsync -av --delete \
-      #       --exclude='.env' \
-      #       --exclude='compose.override.yaml' \
-      #       --exclude='backups/' \
-      #       --exclude='certs/' \
-      #       --exclude='.rollback-prev/' \
-      #       -e "$SSH_CMD" \
-      #       deploy/ "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR%/}/"
-      #
-      # - name: Phase 2 — Apply config, pull/deploy services sequentially, healthcheck, and auto-rollback
-      #   env:
-      #     VPS_HOST: ${{ secrets.VPS_HOST }}
-      #     VPS_PORT: ${{ secrets.VPS_PORT }}
-      #     VPS_USER: ${{ secrets.VPS_USER }}
-      #     VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR }}
-      #     DEPLOY_SPECS: ${{ steps.plan.outputs.specs }}
-      #     SKIP_CONFIG_SYNC: ${{ steps.plan.outputs.skip-config-sync }}
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     read -r -a SPEC_ARGS <<< "$DEPLOY_SPECS"
-      #     ssh -i "${RUNNER_TEMP}/vps_id_ed25519" -p "${VPS_PORT:-22}" \
-      #       -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${RUNNER_TEMP}/vps_known_hosts" \
-      #       -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
-      #       "${VPS_USER}@${VPS_HOST}" \
-      #       bash -s -- apply "$VPS_DEPLOY_DIR" "$SKIP_CONFIG_SYNC" "${SPEC_ARGS[@]}" < deploy/scripts/deploy-remote.sh
-      #
-      # - name: Clean up temporary SSH credentials
-      #   if: always()
-      #   shell: bash
-      #   run: rm -f "${RUNNER_TEMP}/vps_id_ed25519" "${RUNNER_TEMP}/vps_known_hosts"
-      # =========================================================================
+          # The runner validates the VPS_* inputs, stages the key in a private temp dir it
+          # removes on exit, streams deploy/scripts/deploy-remote.sh over SSH stdin and
+          # prints recovery guidance if the apply fails. Secrets never appear in `run:`.
+          IFS=' ' read -r -a SPEC_ARGS <<< "$DEPLOY_SPECS"
+          RUNNER_ARGS=()
+          if [ "$DRY_RUN" = "true" ]; then RUNNER_ARGS+=(--dry-run); fi
+          if [ "$SKIP_CONFIG_SYNC" = "true" ]; then RUNNER_ARGS+=(--skip-config-sync); fi
+          if [ -n "$SMOKE_URL" ]; then RUNNER_ARGS+=(--smoke-url "$SMOKE_URL"); fi
+          bash deploy/scripts/deploy-runner.sh ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"} "${SPEC_ARGS[@]}"

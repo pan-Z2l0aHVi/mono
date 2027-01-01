@@ -8,9 +8,12 @@ on:
       - '.github/workflows/backend-verify.yml'
       - '.github/workflows/backend-images.yml'
       - '.github/workflows/backend-deploy.yml'
-      - 'deploy/scripts/deploy-remote.sh'
-      - 'deploy/compose.yaml'
-      - 'deploy/.env.example'
+      - '.github/scripts/backend-deploy-dry-run.sh'
+      # Covers deploy/ scripts, compose and nginx files; contract tests under
+      # deploy/ intentionally still trigger resolve (paths filters use `!` as
+      # exclusion, not re-inclusion), while DEPLOY_FILES in resolve excludes
+      # *.mjs so a test-only change skips the deploy-dry-run rehearsal.
+      - 'deploy/**'
       - '.mise.toml'
       # 全局非构建产物排除（须位于全部正向路径之后，与各服务 .dockerignore 保持同源）：
       # 文档与 Go 单测由 ci.yml 覆盖，不参与多架构容器镜像构建。
@@ -32,6 +35,11 @@ jobs:
       services: ${{ steps.plan.outputs.services }}
       has_services: ${{ steps.plan.outputs.has_services }}
       short_sha: ${{ steps.plan.outputs.short_sha }}
+      deploy_changed: ${{ steps.plan.outputs.deploy_changed }}
+      user_server_released: ${{ steps.plan.outputs.user_server_released }}
+      analytics_server_released: ${{ steps.plan.outputs.analytics_server_released }}
+      user_server_prev_released: ${{ steps.plan.outputs.user_server_prev_released }}
+      dry_run_ready: ${{ steps.plan.outputs.dry_run_ready }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,8 +67,10 @@ jobs:
             return 1
           }
 
-          # Verify remote deploy script syntax and production compose schema/env interpolation.
-          bash -n deploy/scripts/deploy-remote.sh
+          # Verify deploy script syntax and production compose schema/env interpolation.
+          for script in deploy/scripts/deploy-remote.sh deploy/scripts/deploy-runner.sh deploy/scripts/bootstrap-host.sh .github/scripts/backend-deploy-dry-run.sh; do
+            bash -n "$script"
+          done
           docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
           COMPOSE_SERVICES="$(docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --services)"
 
@@ -166,10 +176,42 @@ jobs:
             HAS_SERVICES="true"
           fi
 
+          # deploy-dry-run is driven by its own inputs, never by has_services: it needs the
+          # deployment files to have changed and the latest released tags to exist.
+          highest_stable_tag() {
+            git tag --list "$1/v*" --sort=-v:refname | grep -E "^$1/v[0-9]+\.[0-9]+\.[0-9]+$" || true
+          }
+          USER_SERVER_TAGS="$(highest_stable_tag user-server)"
+          ANALYTICS_SERVER_TAGS="$(highest_stable_tag analytics-server)"
+          USER_SERVER_RELEASED="$(printf '%s\n' "$USER_SERVER_TAGS" | sed -n '1s|^user-server/v||p')"
+          ANALYTICS_SERVER_RELEASED="$(printf '%s\n' "$ANALYTICS_SERVER_TAGS" | sed -n '1s|^analytics-server/v||p')"
+          USER_SERVER_PREV_RELEASED="$(printf '%s\n' "$USER_SERVER_TAGS" | sed -n '2s|^user-server/v||p')"
+          # Collect first instead of ending the pipeline with `grep -q .`:
+          # under pipefail an early-exiting grep can fail the upstream stage
+          # with SIGPIPE on a long file list and silently report no deploy change.
+          DEPLOY_FILES="$(printf '%s\n' "$CHANGED" \
+            | grep -E '^deploy/|^\.github/workflows/backend-deploy\.yml$|^\.github/workflows/backend-verify\.yml$|^\.github/scripts/backend-deploy-dry-run\.sh$' \
+            | grep -Ev '^deploy/.*\.(md|mjs)$' || true)"
+          if [ -n "$DEPLOY_FILES" ]; then
+            DEPLOY_CHANGED="true"
+          else
+            DEPLOY_CHANGED="false"
+          fi
+          if [ "$DEPLOY_CHANGED" = "true" ] && [ -n "$USER_SERVER_RELEASED" ] && [ -n "$ANALYTICS_SERVER_RELEASED" ]; then
+            DRY_RUN_READY="true"
+          else
+            DRY_RUN_READY="false"
+          fi
+
           {
             echo "services=${SERVICES_JSON}"
             echo "has_services=${HAS_SERVICES}"
             echo "short_sha=${SHORT_SHA}"
+            echo "deploy_changed=${DEPLOY_CHANGED}"
+            echo "user_server_released=${USER_SERVER_RELEASED}"
+            echo "analytics_server_released=${ANALYTICS_SERVER_RELEASED}"
+            echo "user_server_prev_released=${USER_SERVER_PREV_RELEASED}"
+            echo "dry_run_ready=${DRY_RUN_READY}"
           } >> "$GITHUB_OUTPUT"
 
   build:
@@ -198,3 +240,25 @@ jobs:
           build-args: |
             VERSION=pr-${{ needs.resolve.outputs.short_sha }}
             COMMIT=${{ needs.resolve.outputs.short_sha }}
+
+  # End-to-end rehearsal of the deployment on a disposable runner: real sshd, real sudo
+  # bootstrap, real SSH/rsync runner, real published images. Independent of has_services.
+  deploy-dry-run:
+    name: Rehearse backend deployment (bootstrap → deploy → rollback drill → nginx)
+    needs: resolve
+    if: needs.resolve.outputs.dry_run_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Bootstrap, deploy, roll back and validate the vhost
+        env:
+          USER_SERVER_TAG: ${{ needs.resolve.outputs.user_server_released }}
+          ANALYTICS_SERVER_TAG: ${{ needs.resolve.outputs.analytics_server_released }}
+          USER_SERVER_PREV_TAG: ${{ needs.resolve.outputs.user_server_prev_released }}
+        run: bash .github/scripts/backend-deploy-dry-run.sh
