@@ -20,6 +20,7 @@ const props = defineProps<{
   resources: ResourceView[]
   activeResourceId: string | null
   checkedIds: string[]
+  batchAvailableCount?: number
   selectionMode: boolean
   editingNameKey: string | null
   editorRef: (id: string) => NameEditorRef
@@ -44,6 +45,8 @@ const emit = defineEmits<{
   detail: [resource: ResourceView]
   startRename: [resource: ResourceView]
   editTags: [resource: ResourceView]
+  batchAddTags: []
+  batchRemoveTags: []
   delete: [resource: ResourceView]
   deleteSelected: []
   recover: [source: ResourceSourceView]
@@ -142,6 +145,8 @@ const interactions = useResourceListInteractions({
   onSetWallpaper: resource => emit('setWallpaper', resource),
   onStartRename: resource => emit('startRename', resource),
   onEditTags: resource => emit('editTags', resource),
+  onBatchAddTags: () => emit('batchAddTags'),
+  onBatchRemoveTags: () => emit('batchRemoveTags'),
   onDelete: resource => emit('delete', resource),
   onDeleteSelected: () => emit('deleteSelected'),
   onDetail: resource => emit('detail', resource),
@@ -171,6 +176,8 @@ const {
   handleSetWallpaper,
   handleStartRename,
   handleTags,
+  handleBatchAddTags,
+  handleBatchRemoveTags,
   handleDelete,
   handleDetail,
   handleRecover,
@@ -284,6 +291,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
     <ResourceContextMenuItems
       :resource="contextResource"
       :batch-count="batchContextCount"
+      :batch-available-count="batchAvailableCount"
       :default-open-with-name="defaultOpenWithName"
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -302,6 +310,8 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
       @replace-source="handleReplaceSource"
       @recover="handleRecover"
       @edit-tags="handleTags"
+      @batch-add-tags="handleBatchAddTags"
+      @batch-remove-tags="handleBatchRemoveTags"
       @delete="handleDelete"
     />
   </web-ui-context-menu>

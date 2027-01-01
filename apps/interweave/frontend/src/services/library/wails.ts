@@ -110,6 +110,10 @@ class WailsLibraryRuntime implements LibraryRuntime {
     removeMany: (resourceIds: string[]) => ResourceService.DeleteResources(resourceIds),
     setTags: async (resourceId: string, tagNames: string[]) =>
       requireResourceDTO(await TagService.SetResourceTags(resourceId, tagNames), '保存标签'),
+    batchAddTags: (resourceIds: string[], tagNames: string[]) =>
+      TagService.BatchAddTagsToResources(resourceIds, tagNames),
+    batchRemoveTags: (resourceIds: string[], tagNames: string[]) =>
+      TagService.BatchRemoveTagsFromResources(resourceIds, tagNames),
     findLocationMatches: (input: string, sourceType: SourceType) =>
       ResourceService.FindResourceLocationMatches(input, sourceType),
     // 只取两个字段，页面拿到的是本地 ImportExpansion 而不是生成的模型实例。

@@ -588,6 +588,7 @@ msgstr "{0} files"
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-remove-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-pre-add-dialog/index.vue
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-remove-dialog/index.vue
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/confirm-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 #: src/components/resource-link-dialog/index.vue
@@ -815,6 +816,8 @@ msgstr "Copy {0}"
 msgid "标签"
 msgstr "Tags"
 
+#: src/components/batch-tags-dialog/index.vue
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 msgid "添加标签"
@@ -2432,8 +2435,7 @@ msgstr "Library view updated with AI filter"
 msgid "AI 筛选：{0}"
 msgstr "AI Filter: {0}"
 
-#: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
+#: src/components/ai-filter-chip/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "AI 筛选"
 msgstr "AI Filter"
@@ -2488,6 +2490,7 @@ msgstr "Removed exclusion \"{0}\""
 msgid "添加备注…"
 msgstr "Add a note…"
 
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 msgid "添加标签…"
 msgstr "Add tags…"
@@ -3095,14 +3098,17 @@ msgstr "This RSS feed URL is already subscribed"
 msgid "该标签已被其他 RSS 订阅占用，请更换标签名称"
 msgstr "This tag is already used by another RSS subscription; please choose a different name"
 
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 msgid "受保护标签"
 msgstr "Protected tags"
 
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 msgid "来自 RSS 订阅，不可移除"
 msgstr "From RSS subscription, read-only"
 
+#: src/components/batch-tags-dialog/index.vue
 #: src/components/edit-tags-dialog/index.vue
 msgid "受保护标签列表"
 msgstr "Protected tags list"
@@ -3726,10 +3732,12 @@ msgid "恢复默认"
 msgstr "Restore defaults"
 
 #: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/resource-batch-queue.ts
 msgid "删除资源失败"
 msgstr "Failed to delete resource"
 
 #: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/restore.ts
 #: src/utils/library/restore.ts
 msgid "批量找回未返回结果"
 msgstr "Restore sources returned no result"
@@ -3737,3 +3745,95 @@ msgstr "Restore sources returned no result"
 #: src/utils/library/restore.ts
 msgid "请选择新文件"
 msgstr "Please choose the new file"
+
+#. 0: result.skipped_protected_tags.join('、')
+#: src/composables/use-batch-tags-dialog.ts
+msgid "已跳过受保护标签：{0}"
+msgstr "Skipped protected tags: {0}"
+
+#. 0: result.skipped_unavailable_ids.length
+#: src/composables/use-batch-tags-dialog.ts
+msgid "已跳过 {0} 个不可用资源"
+msgstr "Skipped {0} unavailable resources"
+
+#. 0: result.failed_ids.length
+#: src/composables/use-batch-tags-dialog.ts
+msgid "{0} 个资源操作失败"
+msgstr "Failed to update {0} resources"
+
+#. 0: updatedCount
+#. 0: updatedCount
+#: src/composables/use-batch-tags-dialog.ts
+#: src/composables/use-batch-tags-dialog.ts
+msgid "已为 {0} 个资源添加标签"
+msgstr "Added tags to {0} resources"
+
+#. 0: updatedCount
+#. 0: updatedCount
+#: src/composables/use-batch-tags-dialog.ts
+#: src/composables/use-batch-tags-dialog.ts
+msgid "已从 {0} 个资源移除标签"
+msgstr "Removed tags from {0} resources"
+
+#: src/composables/use-batch-tags-dialog.ts
+msgid "部分标签未更新"
+msgstr "Some tags were not updated"
+
+#: src/composables/use-batch-tags-dialog.ts
+msgid "所选资源已包含这些标签"
+msgstr "Selected resources already have these tags"
+
+#: src/composables/use-batch-tags-dialog.ts
+msgid "所选资源未包含这些标签"
+msgstr "Selected resources do not have these tags"
+
+#: src/components/batch-tags-dialog/index.vue
+#: src/components/resource-context-menu-items/index.vue
+msgid "批量添加标签"
+msgstr "Batch Add Tags"
+
+#: src/components/batch-tags-dialog/index.vue
+#: src/components/resource-context-menu-items/index.vue
+msgid "批量移除标签"
+msgstr "Batch Remove Tags"
+
+#: src/components/batch-tags-dialog/index.vue
+#: src/components/batch-tags-dialog/index.vue
+msgid "移除标签"
+msgstr "Remove tags"
+
+#: src/components/batch-tags-dialog/index.vue
+msgid "选择要移除的标签…"
+msgstr "Select tags to remove…"
+
+#. 0: availableCount
+#: src/components/batch-tags-dialog/index.vue
+msgid "将为 {0} 个资源添加标签"
+msgstr "Adding tags to {0} resources"
+
+#. 0: availableCount
+#: src/components/batch-tags-dialog/index.vue
+msgid "将从 {0} 个资源移除标签"
+msgstr "Removing tags from {0} resources"
+
+#. 0: unavailableCount
+#: src/components/batch-tags-dialog/index.vue
+msgid "已自动跳过 {0} 个不可用资源"
+msgstr "Automatically skipped {0} unavailable resources"
+
+#. 0: hiddenSelectedCount
+#: src/components/batch-tags-dialog/index.vue
+msgid "含 {0} 个当前筛选未显示的可用已选资源"
+msgstr "Includes {0} available selected items hidden by the current filter"
+
+#: src/components/batch-tags-dialog/index.vue
+msgid "所选可用资源暂无可移除标签"
+msgstr "No removable tags on the selected available resources"
+
+#: src/composables/use-resource-actions.ts
+msgid "当前环境不支持批量添加标签"
+msgstr "Batch adding tags is not supported in this environment"
+
+#: src/composables/use-resource-actions.ts
+msgid "当前环境不支持批量移除标签"
+msgstr "Batch removing tags is not supported in this environment"

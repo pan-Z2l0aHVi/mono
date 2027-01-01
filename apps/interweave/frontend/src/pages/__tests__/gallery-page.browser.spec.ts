@@ -595,6 +595,12 @@ describe('GalleryPage 浏览器冒烟测试', () => {
       return Boolean(detail?.disabled || detail?.hasAttribute('disabled'))
     }, '多选状态下其余右键菜单项（如详情）被禁用')
     const menuItems = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
+    const batchAddTagsItem = menuItems.find(el => el.dataset.testid === 'ctx-batch-add-tags')
+    const batchRemoveTagsItem = menuItems.find(el => el.dataset.testid === 'ctx-batch-remove-tags')
+    expect(batchAddTagsItem).toBeDefined()
+    expect(batchRemoveTagsItem).toBeDefined()
+    expect(batchAddTagsItem!.hasAttribute('disabled')).toBe(false)
+    expect(batchRemoveTagsItem!.hasAttribute('disabled')).toBe(false)
     const batchDeleteItem = menuItems.find(el => el.textContent?.includes('批量删除'))!
     expect(batchDeleteItem.hasAttribute('disabled')).toBe(false)
   })
