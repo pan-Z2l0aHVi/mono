@@ -2,6 +2,16 @@ import './style.css'
 
 import { ClickScrollPlugin, OverlayScrollbars, type PartialOptions } from 'overlayscrollbars'
 
+/**
+ * 从 `overlayscrollbars` 重导出的构造入口。
+ *
+ * 接管 `document.body` 时应在框架根节点挂载之前（如 `createRoot(...).render(...)` 或
+ * `createApp(...).mount(...)` 之前）直接调用 `OverlayScrollbars(document.body, appScrollbarsOptions)`，
+ * 不要延后到根组件的 `useEffect` / `onMounted`：初始化 `document.body` 会将现有子节点移动到内部
+ * viewport 容器中，若已挂载子树内存在 `<iframe>`，会中断其加载（`net::ERR_ABORTED`）并触发重载，
+ * 同时导致自定义元素额外执行一次 `disconnectedCallback` -> `connectedCallback`。内部按目标元素缓存实例，
+ * HMR 下重复调用幂等。
+ */
 export { OverlayScrollbars }
 
 /**
@@ -41,10 +51,14 @@ OverlayScrollbars.plugin(ClickScrollPlugin)
  * `scrollbar-color` / `scrollbar-width` 读 theme 的 `--wui-scrollbar-handle`；本包因此不进组件库，
  * 也不被 `web-ui` 依赖。
  *
- * 样式随本模块一起导入，不需要单独引用。
+ * 样式随本模块一起导入，不需要单独引用。接管 `document.body` 时请在框架根节点挂载前直接调用
+ * `OverlayScrollbars(document.body, appScrollbarsOptions)`，避免挂载后移动现有子节点导致
+ * `<iframe>` 加载被中断（`net::ERR_ABORTED`）或自定义元素额外经历 `disconnectedCallback` -> `connectedCallback`。
  *
  * ```ts
- * import appScrollbarsOptions from '@greypan/app-scrollbars'
+ * import appScrollbarsOptions, { OverlayScrollbars } from '@greypan/app-scrollbars'
+ *
+ * OverlayScrollbars(document.body, appScrollbarsOptions)
  * ```
  *
  * - `autoHide: 'scroll'`：scrollbar 只在滚动时出现，停下 `autoHideDelay` 之后自动隐去。用户明确选了
