@@ -41,7 +41,8 @@ it('defineExec 的 options.env 补进注入环境，而不是整份替换', () =
 
 it('默认隔离捕获 stderr，不向父进程泄漏且失败时写入 ExecResult.stderr', () => {
   // 在独立子进程中调用 exec() 并显式监听其 OS 级 stderr（fd 2）：
-  // 若 exec() 未设 stdio: ['ignore', 'pipe', 'pipe']，孙进程会直接继承 fd 2 把内容写到此处，触发断言失败。
+  // 若 exec() 未设 stdio: ['ignore', 'pipe', 'pipe']，孙进程会直接继承 fd 2 把标记写到此处并触发断言失败。
+  // 注：探针直接经 Node 原生 TS 类型剥离加载 ../exec.ts，前提是 exec.ts 仅含可擦除 TS 语法且上游 @greypan/js-kit 已构建。
   const execModuleUrl = pathToFileURL(path.resolve(import.meta.dirname, '../exec.ts')).href
   const probe = spawnSync(
     process.execPath,
@@ -58,8 +59,13 @@ it('默认隔离捕获 stderr，不向父进程泄漏且失败时写入 ExecResu
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
   )
 
-  assert.equal(probe.status, 0, `probe failed: ${probe.stderr}`)
-  assert.equal(probe.stderr, '', '子进程 stderr 不得经 fd 2 泄漏到父进程')
+  assert.equal(
+    probe.status,
+    0,
+    `probe 进程加载或执行失败（请核对上游构建产物与 TS 语法，status=${probe.status}）: ${probe.stderr}`
+  )
+  assert.doesNotMatch(probe.stderr, /quiet-ok-stderr|captured-failure-stderr/, '子进程 stderr 不得经 fd 2 泄漏到父进程')
+  assert.match(probe.stdout, /^\{/, `probe stdout 非预期 JSON（stdout=${probe.stdout}, stderr=${probe.stderr}）`)
 
   const { okRes, failRes } = JSON.parse(probe.stdout) as {
     okRes: ReturnType<typeof exec>
