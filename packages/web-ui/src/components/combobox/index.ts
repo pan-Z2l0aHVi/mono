@@ -39,10 +39,9 @@ import {
   focusOverflowRemoveButton,
   formatTokenAriaLabel,
   handleOverflowListKeydown,
-  hasSelectedTokenLabelText,
+  createTokenLabelGuard,
   isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
-  isTokenLabelEvent,
   moveTokenCursorLeft,
   moveTokenCursorRight,
   normalizeStringArray,
@@ -669,17 +668,14 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
     e.preventDefault()
   }
 
-  private _pointerDownOnTokenLabel = false
-  private _ignoreNextOverflowFocusout = false
+  private _tokenLabelGuard = createTokenLabelGuard()
 
   private _handleControlPointerDown = (e: PointerEvent) => {
-    this._pointerDownOnTokenLabel = isTokenLabelEvent(e)
+    this._tokenLabelGuard.onControlPointerDown(e)
   }
 
   private _handleControlClick = (e: MouseEvent) => {
-    const fromTokenLabel = this._pointerDownOnTokenLabel || isTokenLabelEvent(e)
-    this._pointerDownOnTokenLabel = false
-    if (isTokenLabelEvent(e) || (fromTokenLabel && hasSelectedTokenLabelText(this.shadowRoot))) return
+    if (this._tokenLabelGuard.shouldIgnoreControlClick(e, this.shadowRoot)) return
     if (this._isDisabled) return
     this.focus()
     if (this.readonly) return
@@ -687,15 +683,7 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
   }
 
   private _onOverflowListPointerDown = (e: PointerEvent) => {
-    if (isTokenLabelEvent(e)) {
-      const list = this._overflowListRef.value
-      const panel = list?.closest<HTMLElement>('.popover-panel') ?? list
-      const overflowBtn = this.shadowRoot?.querySelector<HTMLElement>('.token-overflow')
-      this._ignoreNextOverflowFocusout = Boolean(panel?.matches(':focus-within') || overflowBtn?.matches(':focus'))
-      return
-    }
-    this._ignoreNextOverflowFocusout = false
-    e.preventDefault()
+    this._tokenLabelGuard.onOverflowListPointerDown(e, this, this._overflowListRef.value)
   }
 
   private _handleOptionClick = (e: Event) => {
@@ -768,16 +756,13 @@ export class WebUiCombobox extends defineOverlayDelayProps(FormAssociated(LitEle
       if (this._pendingFocusOverflowPopover) this._focusOverflowListWhenReady()
     } else {
       this._pendingFocusOverflowPopover = false
-      this._ignoreNextOverflowFocusout = false
+      this._tokenLabelGuard.resetOverflow()
     }
   }
 
   private _onOverflowFocusout = (e: FocusEvent) => {
-    if (this._ignoreNextOverflowFocusout) {
-      this._ignoreNextOverflowFocusout = false
-      if (e.relatedTarget === null) return
-    }
     this._cancelOverflowFocusout?.()
+    if (this._tokenLabelGuard.consumeIgnoreOverflowFocusout(e)) return
     this._cancelOverflowFocusout = scheduleOverflowPopoverBlurHide({
       host: this,
       getList: () => this._overflowListRef.value,

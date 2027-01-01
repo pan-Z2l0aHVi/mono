@@ -208,3 +208,53 @@ export function hasSelectedTokenLabelText(...roots: Array<Node | null | undefine
 
   return false
 }
+
+export interface TokenLabelGuard {
+  onControlPointerDown: (e: PointerEvent) => void
+  shouldIgnoreControlClick: (e: MouseEvent, shadowRoot: ShadowRoot | null) => boolean
+  onOverflowListPointerDown: (
+    e: PointerEvent,
+    host: { shadowRoot: ShadowRoot | null },
+    list: HTMLElement | undefined
+  ) => void
+  consumeIgnoreOverflowFocusout: (e: FocusEvent) => boolean
+  resetOverflow: () => void
+}
+
+/**
+ * 统一封装多选 `.token-label` 文本选择时的指针与溢出弹窗失焦守卫状态机，
+ * 供 `web-ui-combobox` 与 `web-ui-multi-select` 共享，避免两处重复维护。
+ */
+export function createTokenLabelGuard(): TokenLabelGuard {
+  let pointerDownOnTokenLabel = false
+  let ignoreNextOverflowFocusout = false
+
+  return {
+    onControlPointerDown(e) {
+      pointerDownOnTokenLabel = isTokenLabelEvent(e)
+    },
+    shouldIgnoreControlClick(e, shadowRoot) {
+      const fromTokenLabel = pointerDownOnTokenLabel || isTokenLabelEvent(e)
+      pointerDownOnTokenLabel = false
+      return isTokenLabelEvent(e) || (fromTokenLabel && hasSelectedTokenLabelText(shadowRoot))
+    },
+    onOverflowListPointerDown(e, host, list) {
+      if (isTokenLabelEvent(e)) {
+        const panel = list?.closest<HTMLElement>('.popover-panel') ?? list
+        const overflowBtn = host.shadowRoot?.querySelector<HTMLElement>('.token-overflow')
+        ignoreNextOverflowFocusout = Boolean(panel?.matches(':focus-within') || overflowBtn?.matches(':focus'))
+        return
+      }
+      ignoreNextOverflowFocusout = false
+      e.preventDefault()
+    },
+    consumeIgnoreOverflowFocusout(e) {
+      if (!ignoreNextOverflowFocusout) return false
+      ignoreNextOverflowFocusout = false
+      return e.relatedTarget === null
+    },
+    resetOverflow() {
+      ignoreNextOverflowFocusout = false
+    }
+  }
+}

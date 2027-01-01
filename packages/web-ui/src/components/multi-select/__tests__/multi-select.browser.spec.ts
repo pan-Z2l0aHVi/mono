@@ -361,13 +361,27 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
     expect(getComputedStyle(label).userSelect).toBe('text')
 
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+
     // 点击主控件 .token-label 不应误开下拉
     label.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
     label.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await el.updateComplete
     expect(queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false')
 
-    // 键盘打开 +N 溢出弹窗后，点击弹窗内 .token-label 不应因 focusout 误关弹窗
+    // 在 .token-label 上按下拖选并在控件空白区抬起（click 落在控件空白区）时，选区非空不应误开下拉
+    const selection = window.getSelection()!
+    const range = document.createRange()
+    range.selectNodeContents(label)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    label.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await el.updateComplete
+    expect(queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false')
+    selection.removeAllRanges()
+
+    // 键盘打开 +N 溢出弹窗后，按下弹窗内 .token-label 导致真实失焦时不应误关弹窗
     const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
     overflowBtn.focus()
     overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
@@ -378,13 +392,16 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
 
     const overflowRemove = query<HTMLButtonElement>(panel, '.token-remove')
     overflowRemove.focus()
+    expect(panel.matches(':focus-within')).toBe(true)
     overflowLabel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
-    overflowRemove.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }))
+    overflowRemove.blur()
+    expect(panel.matches(':focus-within')).toBe(false)
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const overflowPopover = query<HTMLElement & { isOpen: boolean }>(el.shadowRoot, '.token-overflow-popover')
+    expect(overflowPopover.isOpen).toBe(true)
     expect(getPortalPanel('dialog')).not.toBeNull()
 
     // 点击控件空白区仍可正常打开下拉
-    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
     control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
     control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
     await pollUntil(

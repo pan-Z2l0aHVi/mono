@@ -1,6 +1,8 @@
 export { defineTokenCache, type TokenCacheApi } from './cache'
 export {
   clampTokenCursor,
+  createTokenLabelGuard,
+  type TokenLabelGuard,
   focusOverflowRemoveButton,
   handleOverflowListKeydown,
   hasSelectedTokenLabelText,
