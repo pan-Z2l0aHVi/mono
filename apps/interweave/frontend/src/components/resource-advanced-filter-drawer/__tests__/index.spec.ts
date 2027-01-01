@@ -146,7 +146,7 @@ describe('ResourceAdvancedFilterDrawer', () => {
   )
 
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域在 untaggedOnly=true 时折叠标签筛选区并保留「无标签」开关行',
+    '%s 作用域在 untaggedOnly=true 时仅折叠内层标签选择区，外层卡片保持展开并保留「仅筛选无标签」开关行',
     async scope => {
       const mounted = await mountDrawer(scope, {
         untaggedOnly: true,
@@ -154,16 +154,24 @@ describe('ResourceAdvancedFilterDrawer', () => {
         excludeTags: []
       })
       try {
-        const collapse = mounted.host.querySelector<HTMLElement & { open?: boolean }>('web-ui-collapse')!
-        expect(collapse).not.toBeNull()
-        expect(collapse.open).toBe(false)
-        expect(collapse.hasAttribute('open')).toBe(false)
+        const outerCollapse = mounted.host.querySelector<HTMLElement & { open?: boolean }>(
+          '[data-tag-filter-collapse]'
+        )!
+        const innerCollapse = mounted.host.querySelector<HTMLElement & { open?: boolean }>(
+          '[data-tag-selection-collapse]'
+        )!
+        expect(outerCollapse).not.toBeNull()
+        expect(innerCollapse).not.toBeNull()
+        expect(outerCollapse.open).toBe(true)
+        expect(innerCollapse.open).toBe(false)
+        expect(innerCollapse.hasAttribute('open')).toBe(false)
 
-        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="只看无标签"]')
+        const untaggedSwitch = mounted.host.querySelector<HTMLElement>('web-ui-switch[aria-label="仅筛选无标签"]')
         expect(untaggedSwitch).not.toBeNull()
-        expect(mounted.host.textContent).toContain('只看无标签')
-        expect(mounted.host.textContent).not.toContain('仅看未打标')
-        expect(mounted.host.textContent).not.toContain('仅未打标')
+        expect(outerCollapse.contains(untaggedSwitch)).toBe(true)
+        expect(innerCollapse.contains(untaggedSwitch)).toBe(false)
+        expect(mounted.host.textContent).toContain('仅筛选无标签')
+        expect(mounted.host.textContent).not.toContain('只看无标签')
       } finally {
         mounted.unmount()
       }
@@ -171,37 +179,39 @@ describe('ResourceAdvancedFilterDrawer', () => {
   )
 
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域标签选择面板可通过标题行折叠与展开，摘要与无标签开关保留',
+    '%s 作用域「标签筛选」卡片可通过标题行折叠与展开，并一并折叠「仅筛选无标签」开关行',
     async scope => {
       const mounted = await mountDrawer(scope)
       try {
         const collapse = mounted.host.querySelector<
           HTMLElement & { open?: boolean; disabled?: boolean; updateComplete?: Promise<unknown> }
-        >('web-ui-collapse')!
+        >('[data-tag-filter-collapse]')!
         const toggle = mounted.host.querySelector<HTMLButtonElement>('[data-tag-filter-toggle]')!
         expect(collapse).not.toBeNull()
         expect(toggle).not.toBeNull()
-        expect(toggle.textContent).toContain('标签')
+        expect(toggle.textContent).toContain('标签筛选')
         expect(toggle.textContent).toContain('包含 1')
-        await waitFor(() => toggle.getAttribute('aria-expanded') === 'true', '标签面板初始应展开')
+        await waitFor(() => toggle.getAttribute('aria-expanded') === 'true', '标签筛选卡片初始应展开')
         expect(collapse.open).toBe(true)
 
         toggle.click()
         await waitFor(
           () => collapse.open === false && toggle.getAttribute('aria-expanded') === 'false',
-          '点击标题行后标签面板应收起并同步 aria-expanded'
+          '点击标题行后标签筛选卡片应收起并同步 aria-expanded'
         )
         await waitFor(
           () => Boolean(collapse.shadowRoot?.querySelector('.wui-collapse-content')?.hasAttribute('hidden')),
-          '收起后内容容器应进入 hidden 稳态'
+          '收起后内容容器（含仅筛选无标签行）应进入 hidden 稳态'
         )
-        expect(mounted.host.querySelector('web-ui-switch[aria-label="只看无标签"]')).not.toBeNull()
+        const untaggedSwitch = mounted.host.querySelector('web-ui-switch[aria-label="仅筛选无标签"]')
+        expect(untaggedSwitch).not.toBeNull()
+        expect(collapse.contains(untaggedSwitch)).toBe(true)
         expect(toggle.textContent).toContain('包含 1')
 
         toggle.click()
         await waitFor(
           () => collapse.open === true && toggle.getAttribute('aria-expanded') === 'true',
-          '再次点击后标签面板应展开'
+          '再次点击后标签筛选卡片应展开'
         )
         await waitFor(
           () => !collapse.shadowRoot?.querySelector('.wui-collapse-content')?.hasAttribute('hidden'),
@@ -215,7 +225,7 @@ describe('ResourceAdvancedFilterDrawer', () => {
   )
 
   it.each(['library', 'gallery'] as const)(
-    '%s 作用域在 untaggedOnly 时禁用标签面板标题行，取消后自动展开',
+    '%s 作用域在 untaggedOnly 时外层卡片仍可自由折叠，取消后内层标签选择区自动展开',
     async scope => {
       const mounted = await mountDrawer(scope, {
         untaggedOnly: true,
@@ -223,28 +233,39 @@ describe('ResourceAdvancedFilterDrawer', () => {
         excludeTags: []
       })
       try {
-        const collapse = mounted.host.querySelector<
+        const outerCollapse = mounted.host.querySelector<
           HTMLElement & { open?: boolean; disabled?: boolean; updateComplete?: Promise<unknown> }
-        >('web-ui-collapse')!
+        >('[data-tag-filter-collapse]')!
+        const innerCollapse = mounted.host.querySelector<HTMLElement & { open?: boolean }>(
+          '[data-tag-selection-collapse]'
+        )!
         const toggle = mounted.host.querySelector<HTMLButtonElement>('[data-tag-filter-toggle]')!
         await waitFor(
           () =>
-            collapse.open === false &&
-            collapse.disabled === true &&
-            toggle.disabled &&
-            toggle.getAttribute('aria-expanded') === 'false',
-          'untaggedOnly 时标签面板应保持收起且 trigger 禁用'
+            outerCollapse.open === true &&
+            outerCollapse.disabled === false &&
+            !toggle.disabled &&
+            innerCollapse.open === false &&
+            toggle.getAttribute('aria-expanded') === 'true',
+          'untaggedOnly 时外层卡片应保持可折叠且内层标签选择区收起'
         )
-        expect(toggle.textContent).toContain('只看无标签')
+        expect(toggle.textContent).toContain('仅筛选无标签')
+
+        toggle.click()
+        await waitFor(
+          () => outerCollapse.open === false && toggle.getAttribute('aria-expanded') === 'false',
+          'untaggedOnly 时外层卡片应可手动收起'
+        )
+        toggle.click()
+        await waitFor(
+          () => outerCollapse.open === true && toggle.getAttribute('aria-expanded') === 'true',
+          'untaggedOnly 时外层卡片应可手动重新展开'
+        )
 
         await mounted.update({ untaggedOnly: false })
         await waitFor(
-          () =>
-            collapse.open === true &&
-            collapse.disabled === false &&
-            !toggle.disabled &&
-            toggle.getAttribute('aria-expanded') === 'true',
-          '取消只看无标签后标签面板应恢复可用并自动展开'
+          () => outerCollapse.open === true && innerCollapse.open === true,
+          '取消仅筛选无标签后内层标签选择区应自动展开'
         )
       } finally {
         mounted.unmount()

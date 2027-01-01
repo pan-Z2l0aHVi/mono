@@ -70,9 +70,9 @@ const settingsRowDividerClass =
 const settingsCollapseRowDividerClass =
   "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
 const settingsRowClass = `relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1 ${settingsRowDividerClass}`
-const settingsResetCardClass = 'mb-3 overflow-hidden rounded-[18px] bg-(--wui-color-surface) last:mb-0'
+const settingsResetCardClass = 'mb-3 rounded-[18px] bg-(--wui-color-surface) last:mb-0'
 const settingsResetButtonClass =
-  'min-h-10 w-full border-0 bg-transparent px-4 py-2 text-center text-sm text-(--wui-color-text-secondary) [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+  '[--wui-radius-control:18px] [--wui-button-px:16px] [--wui-button-color:var(--wui-color-text-secondary)] [--wui-button-focus-ring-offset:-3px] [&::part(button)]:justify-start'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 type LibrarySubPage = 'root' | 'sync' | 'rss'
@@ -594,14 +594,16 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
             </div>
 
             <div :class="settingsResetCardClass">
-              <button
-                type="button"
+              <web-ui-button
+                variant="ghost"
+                full
+                size="40"
                 data-settings-reset-section="general"
                 :class="settingsResetButtonClass"
                 @click="handleResetSection('general')"
               >
                 恢复默认
-              </button>
+              </web-ui-button>
             </div>
           </div>
 
@@ -758,14 +760,16 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
             </div>
 
             <div :class="settingsResetCardClass">
-              <button
-                type="button"
+              <web-ui-button
+                variant="ghost"
+                full
+                size="40"
                 data-settings-reset-section="appearance"
                 :class="settingsResetButtonClass"
                 @click="handleResetSection('appearance')"
               >
                 恢复默认
-              </button>
+              </web-ui-button>
             </div>
           </div>
 

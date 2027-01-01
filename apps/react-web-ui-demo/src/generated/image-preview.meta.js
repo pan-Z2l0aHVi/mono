@@ -49,7 +49,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>images</code>" },
-      { label: 'td', content: "Image list, at least one item; each item is <code>{ src, alt?, placeholder?, width?, height? }</code>. <code>placeholder</code> is an optional placeholder (e.g. thumbnail) URL shown until the full image finishes loading. When both positive finite <code>width</code> and <code>height</code> (intrinsic pixel dimensions) are provided, the full image renders at <code>min(natural, stage)</code> and the placeholder aligns exactly with it; when a <code>placeholder</code> is present but valid dimensions are omitted, both the full image and placeholder fit the stage with contain so their render box stays stable across loading." },
+      { label: 'td', content: "Image list, at least one item; each item is <code>{ src, alt?, placeholder?, width?, height? }</code>. <code>placeholder</code> is an optional placeholder (e.g. thumbnail) URL shown with a centered <code>box</code> spinner until the full image finishes loading. When both positive finite <code>width</code> and <code>height</code> (intrinsic pixel dimensions) are provided, the full image renders at <code>min(natural, stage)</code> and the placeholder aligns exactly with it; when a <code>placeholder</code> is present but valid dimensions are omitted, both the full image and placeholder fit the stage with contain so their render box stays stable across loading." },
       { label: 'td', content: "<code>ImagePreviewItem[]</code>" },
       { label: 'td', content: "" }
       ]
@@ -157,7 +157,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
-      { label: 'td', content: "Grouped overrides for the built-in accessible names (imagePreview / close / previous / next / zoom / reset); keys without a value fall back to the built-in English copy." },
+      { label: 'td', content: "Grouped overrides for the built-in accessible names (imagePreview / close / previous / next / zoom / reset / loading); keys without a value fall back to the built-in English copy." },
       { label: 'td', content: "<code>ImagePreviewAriaLabels</code>" },
       { label: 'td', content: "" }
       ]

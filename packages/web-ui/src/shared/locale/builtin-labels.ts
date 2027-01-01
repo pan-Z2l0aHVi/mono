@@ -26,6 +26,7 @@ export type BuiltinLabelKey =
   | 'zoomIn'
   | 'zoomOut'
   | 'resetZoom'
+  | 'loading'
   | 'progress'
   | 'removeToken'
   | 'tokenFocused'
@@ -56,6 +57,7 @@ const LABELS: Record<BuiltinLabelKey, string> = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   resetZoom: 'Reset zoom',
+  loading: 'Loading',
   progress: 'Progress',
   removeToken: 'Remove {label}',
   tokenFocused: '{label}, press Backspace to remove',

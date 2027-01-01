@@ -205,7 +205,7 @@ export class WebUiSpinner extends LitElement {
       ? html`<dialog class="wui-spinner-overlay" aria-label=${this._ariaLabel} @cancel=${this._handleDialogCancel}>
           <div class="wui-spinner-overlay-content" role="status" aria-label=${this._ariaLabel}>${spinner}</div>
         </dialog>`
-      : html`<div class="wui-spinner-content">${spinner}</div>`
+      : html`<div class="wui-spinner-content" part="content">${spinner}</div>`
   }
 }
 

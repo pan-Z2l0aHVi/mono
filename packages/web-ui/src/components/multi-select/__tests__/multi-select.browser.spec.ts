@@ -345,4 +345,68 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
     expect(el.value).toEqual(['a', 'b', 'c'])
     expect(getVisibleLabels()).toEqual(['Beta', 'Gamma'])
   })
+
+  it('多选 .token-label 支持 user-select，选中主控件与溢出弹窗文案时不误弹下拉或误关弹窗', async () => {
+    const el = document.createElement('web-ui-multi-select')
+    el.maxTags = 1
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+      <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+    `
+    el.value = ['a', 'b']
+    document.body.append(el)
+    await el.updateComplete
+    await pollUntil(() => queryA11y(el, '.token-overflow')?.textContent?.trim() === '+1', '+1 折叠胶囊未出现')
+
+    const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
+    expect(getComputedStyle(label).userSelect).toBe('text')
+
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+
+    // 点击主控件 .token-label 不应误开下拉
+    label.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await el.updateComplete
+    expect(queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false')
+
+    // 在 .token-label 上按下拖选并在控件空白区抬起（click 落在控件空白区）时，选区非空不应误开下拉
+    const selection = window.getSelection()!
+    const range = document.createRange()
+    range.selectNodeContents(label)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    label.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await el.updateComplete
+    expect(queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false')
+    selection.removeAllRanges()
+
+    // 键盘打开 +N 溢出弹窗后，按下弹窗内 .token-label 导致真实失焦时不应误关弹窗
+    const overflowBtn = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    overflowBtn.focus()
+    overflowBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+    await pollUntil(() => Boolean(getPortalPanel('dialog')), '溢出弹窗未打开')
+    const panel = getPortalPanel('dialog')!
+    const overflowLabel = query<HTMLElement>(panel, '.token-label')
+    expect(getComputedStyle(overflowLabel).userSelect).toBe('text')
+
+    const overflowRemove = query<HTMLButtonElement>(panel, '.token-remove')
+    overflowRemove.focus()
+    expect(panel.matches(':focus-within')).toBe(true)
+    overflowLabel.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    overflowRemove.blur()
+    expect(panel.matches(':focus-within')).toBe(false)
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const overflowPopover = query<HTMLElement & { isOpen: boolean }>(el.shadowRoot, '.token-overflow-popover')
+    expect(overflowPopover.isOpen).toBe(true)
+    expect(getPortalPanel('dialog')).not.toBeNull()
+
+    // 点击控件空白区仍可正常打开下拉
+    control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))
+    await pollUntil(
+      () => queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded') === 'true',
+      '点击空白区应打开下拉'
+    )
+  })
 })

@@ -40,6 +40,7 @@ import {
   focusOverflowRemoveButton,
   formatTokenAriaLabel,
   handleOverflowListKeydown,
+  createTokenLabelGuard,
   isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
   moveTokenCursorLeft,
@@ -520,10 +521,21 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
     e.preventDefault()
   }
 
+  private _tokenLabelGuard = createTokenLabelGuard()
+
+  private _handleControlPointerDown = (e: PointerEvent) => {
+    this._tokenLabelGuard.onControlPointerDown(e)
+  }
+
   private _handleControlClick = (e: MouseEvent) => {
+    if (this._tokenLabelGuard.shouldIgnoreControlClick(e, this.shadowRoot)) return
     if (this._isDisabled) return
     this.focus()
     this._session.handleTriggerClick(e)
+  }
+
+  private _onOverflowListPointerDown = (e: PointerEvent) => {
+    this._tokenLabelGuard.onOverflowListPointerDown(e, this, this._overflowListRef.value)
   }
 
   private _handleOptionClick = (e: Event) => {
@@ -598,11 +610,13 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
       if (this._pendingFocusOverflowPopover) this._focusOverflowListWhenReady()
     } else {
       this._pendingFocusOverflowPopover = false
+      this._tokenLabelGuard.resetOverflow()
     }
   }
 
-  private _onOverflowFocusout = () => {
+  private _onOverflowFocusout = (e: FocusEvent) => {
     this._cancelOverflowFocusout?.()
+    if (this._tokenLabelGuard.consumeIgnoreOverflowFocusout(e)) return
     this._cancelOverflowFocusout = scheduleOverflowPopoverBlurHide({
       host: this,
       getList: () => this._overflowListRef.value,
@@ -766,6 +780,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
         ${labelledbyText ? html`<span class="token-a11y-only" id=${labelId}>${labelledbyText}</span>` : nothing}
         <div
           class=${classMap({ 'wui-glass': this.variant === 'glass', 'multi-select-control': true })}
+          @pointerdown=${this._handleControlPointerDown}
           @click=${this._handleControlClick}
         >
           <div class="token-area">
@@ -845,7 +860,7 @@ export class WebUiMultiSelect extends defineOverlayDelayProps(FormAssociated(Lit
                       data-columns=${resolvedItems.length <= 2 ? 'row' : '2'}
                       role="list"
                       aria-label=${formatTokenAriaLabel(this.ariaLabels, 'selectedTokens')}
-                      @pointerdown=${this._onInteractivePointerDown}
+                      @pointerdown=${this._onOverflowListPointerDown}
                       @click=${this._onOverflowClick}
                       @keydown=${this._onOverflowListKeydown}
                       @focusout=${this._onOverflowFocusout}

@@ -808,7 +808,6 @@ msgstr "Copy {0}"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/edit-tags-dialog/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
@@ -3421,12 +3420,6 @@ msgid "格式筛选"
 msgstr "Format filter"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "只看无标签"
-msgstr "Untagged only"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签匹配"
 msgstr "Tag Match"
 
@@ -3837,3 +3830,13 @@ msgstr "Batch adding tags is not supported in this environment"
 #: src/composables/use-resource-actions.ts
 msgid "当前环境不支持批量移除标签"
 msgstr "Batch removing tags is not supported in this environment"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "仅筛选无标签"
+msgstr "Untagged only"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "标签筛选"
+msgstr "Tag Filter"

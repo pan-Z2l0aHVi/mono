@@ -243,8 +243,8 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     const tagFilterCard = query<HTMLElement>(advDrawer, '[data-gallery-tag-filter-card]')
     const tagToggle = query<HTMLButtonElement>(tagFilterCard, '[data-tag-filter-toggle]')
     const tagSearchInput = query<HTMLElement>(advDrawer, 'web-ui-input[aria-label="搜索标签"]')
-    const tagCollapse = query<HTMLElement>(tagFilterCard, 'web-ui-collapse')
-    const untaggedSwitch = query<HTMLElement>(advDrawer, 'web-ui-switch[aria-label="只看无标签"]')
+    const tagCollapse = query<HTMLElement>(tagFilterCard, '[data-tag-filter-collapse]')
+    const untaggedSwitch = query<HTMLElement>(advDrawer, 'web-ui-switch[aria-label="仅筛选无标签"]')
     expect(advDrawer.querySelector('web-ui-combobox')).toBeNull()
     expect(tagSearchInput.getAttribute('variant')).toBe('secondary')
     await waitFor(
@@ -263,21 +263,24 @@ describe('GalleryPage 浏览器冒烟测试', () => {
     expect(Math.abs(topGap - leftGap)).toBeLessThanOrEqual(1)
     expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1)
 
-    // 点击标题行可折叠标签选择区：等待收起动画落稳态后再断言内容退出布局，且无标签开关仍可见
+    // 点击标题行可折叠整个「标签筛选」卡片：搜索框与「仅筛选无标签」开关一并退出布局
     tagToggle.click()
     await waitFor(
-      () => tagCollapse.getAttribute('data-wui-transitioning') === null && tagSearchInput.getClientRects().length === 0,
-      '收起标签选择区后搜索框应退出布局并完成过渡'
+      () =>
+        tagCollapse.getAttribute('data-wui-transitioning') === null &&
+        tagSearchInput.getClientRects().length === 0 &&
+        untaggedSwitch.getClientRects().length === 0,
+      '收起标签筛选卡片后搜索框与仅筛选无标签开关应一并退出布局'
     )
     expect(tagToggle.getAttribute('aria-expanded')).toBe('false')
-    expect(untaggedSwitch.getClientRects().length).toBeGreaterThan(0)
     tagToggle.click()
     await waitFor(
       () =>
         tagCollapse.getAttribute('data-wui-transitioning') === null &&
         tagSearchInput.getClientRects().length > 0 &&
+        untaggedSwitch.getClientRects().length > 0 &&
         tagToggle.getAttribute('aria-expanded') === 'true',
-      '再次点击标题行后标签选择区应恢复展开'
+      '再次点击标题行后标签筛选卡片与仅筛选无标签开关应恢复展开'
     )
     // 入库方式与格式的 checkbox group 在卡片内垂直居中，不因 inline-flex 基线产生底部留白
     for (const cardSelector of ['[data-ingestion-origin-filter-card]', '[data-format-filter-card]']) {
