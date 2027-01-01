@@ -143,7 +143,7 @@ input_error() {
 # Fails fast (exit 2) on anything that would otherwise surface as a confusing
 # SSH failure deep inside the pipeline. Only variable names are ever printed.
 validate_inputs() {
-  local bad="false" bin dir expect host_field line spec svc seen
+  local bad="false" bin dir expect host_field line spec svc seen=""
   local matched="false" well_formed="false" invalid="false" kept=""
   local key_file="${KEY_DIR}/vps_id_ed25519" known_hosts="${KEY_DIR}/vps_known_hosts"
 

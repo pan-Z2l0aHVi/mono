@@ -306,7 +306,7 @@ report_resources() {
 
 check_service_health() {
   local svc="$1"
-  local _env_key port net_suffix _dep cid ip meta
+  local _env_key port net_suffix _dep cid ip="" meta
   local ready="false"
   local initial_restarts="-1"
   local state_line running restarting restarts
