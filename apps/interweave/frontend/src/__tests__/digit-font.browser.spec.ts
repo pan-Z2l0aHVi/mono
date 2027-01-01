@@ -90,6 +90,14 @@ describe('全局数字字体（Interweave Digits）', () => {
     }
   })
 
+  it('打包的数字子集为当前 Geist Mono 产物', async () => {
+    const response = await fetch('/fonts/interweave-digits.woff2')
+    expect(response.ok).toBe(true)
+    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer())
+    const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    expect(hash).toBe('f00f153d8e2a228922f26f4006bfa4cfeec45725e8e73be2db2fb64ba988a258')
+  })
+
   it('web-ui Shadow DOM 组件继承带数字子集的应用字体栈', async () => {
     await loadDigitFont()
 
