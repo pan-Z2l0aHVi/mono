@@ -1697,6 +1697,52 @@ function assertPullRequestValidationIsReadOnly(workflow) {
   )
   assert.deepEqual(parsed['backend-deploy.yml'].permissions, { contents: 'read' })
 
+  // 部署链路激活后的硬契约：production 环境、main 守卫、统一经 deploy-runner.sh、新输入。
+  const backendDeployText = workflowText['backend-deploy.yml']
+  const backendDeployJob = workflowJob(backendDeployText, 'deploy')
+  assert.match(
+    backendDeployJob,
+    /^ {4}environment: production$/m,
+    'backend-deploy.yml deploy job must run in the production environment'
+  )
+  assert.ok(
+    backendDeployJob.includes('Enforce main branch deployment guard'),
+    'backend-deploy.yml must keep the main branch guard step'
+  )
+  assert.ok(
+    backendDeployJob.includes('bash deploy/scripts/deploy-runner.sh'),
+    'backend-deploy.yml must deploy through deploy/scripts/deploy-runner.sh'
+  )
+  assert.doesNotMatch(
+    backendDeployJob,
+    /(^|\n)\s*(ssh|rsync)\s/,
+    'backend-deploy.yml must not inline ssh/rsync logic; deploy-runner.sh owns the transport'
+  )
+  for (const input of ['dry_run', 'smoke_url', 'skip_config_sync']) {
+    assert.match(
+      backendDeployText,
+      new RegExp(`^ {6}${input}:\\s*$`, 'm'),
+      `backend-deploy.yml must expose the ${input} workflow_dispatch input`
+    )
+  }
+  assert.doesNotMatch(
+    backendDeployText,
+    /placeholder|Uncomment the steps below/i,
+    'backend-deploy.yml must not fall back to the placeholder deployment'
+  )
+  assert.ok(
+    backendDeployJob.includes('echo "dry-run=${INPUT_DRY_RUN}" >> "$GITHUB_OUTPUT"'),
+    'backend-deploy.yml plan step must resolve the dry_run input into an output'
+  )
+  assert.ok(
+    backendDeployJob.includes('DRY_RUN: ${{ steps.plan.outputs.dry-run }}'),
+    'backend-deploy.yml deploy step must consume the dry-run output'
+  )
+  assert.ok(
+    backendDeployJob.includes('^https://[A-Za-z0-9.-]+(:[0-9]+)?$'),
+    'backend-deploy.yml plan step must restrict smoke_url to HTTPS origins'
+  )
+
   assert.ok(!/cache-seed|receipt/i.test(workflowText['changeset-version.yml']))
 }
 
@@ -1932,6 +1978,71 @@ for (const [file, workflow] of Object.entries(parsed)) {
     /^ {2}verify-caddy:/m,
     'backend-verify.yml must not define retired verify-caddy job'
   )
+
+  // 部署演练 job：只看 dry_run_ready（不引用 has_services），只读权限，调用独立脚本。
+  const backendDryRunJob = parsed['backend-verify.yml'].jobs['deploy-dry-run']
+  assert.deepEqual(backendDryRunJob.needs, ['resolve'], 'deploy-dry-run must depend on resolve')
+  assert.equal(
+    backendDryRunJob.if,
+    "needs.resolve.outputs.dry_run_ready == 'true'",
+    'deploy-dry-run must be gated on dry_run_ready'
+  )
+  assert.deepEqual(backendDryRunJob.permissions, { contents: 'read' }, 'deploy-dry-run must stay read-only')
+  assert.ok(
+    workflowJob(workflowText['backend-verify.yml'], 'deploy-dry-run').includes(
+      'bash .github/scripts/backend-deploy-dry-run.sh'
+    ),
+    'deploy-dry-run must be driven by .github/scripts/backend-deploy-dry-run.sh'
+  )
+  const backendVerifyPaths = backendTrigger.paths
+  for (const deployPath of ['deploy/**', '.github/scripts/backend-deploy-dry-run.sh']) {
+    const index = backendVerifyPaths.indexOf(deployPath)
+    assert.ok(
+      index !== -1 && index < backendVerifyPaths.indexOf(BACKEND_VERIFY_NON_BUILD_EXCLUSIONS[0]),
+      `backend-verify.yml must list ${deployPath} before the global non-build exclusions`
+    )
+  }
+  for (const deployFile of [
+    'deploy/scripts/deploy-runner.sh',
+    'deploy/scripts/bootstrap-host.sh',
+    'deploy/nginx/api-greypan.conf',
+    'deploy/scripts/deploy-runner.test.mjs',
+    '.github/scripts/backend-deploy-dry-run.sh'
+  ]) {
+    assert.equal(
+      matchesWorkflowTriggerPaths(deployFile, backendVerifyPaths),
+      true,
+      `deployment file ${deployFile} must trigger backend-verify.yml`
+    )
+  }
+  // deploy/** 不得把文档拉回触发面：文档仍由全局排除挡住。
+  assert.equal(
+    matchesWorkflowTriggerPaths('deploy/nginx/NOTES.md', backendVerifyPaths),
+    false,
+    'markdown under deploy/ must stay excluded from backend-verify.yml'
+  )
+  for (const script of [
+    'deploy/scripts/deploy-remote.sh',
+    'deploy/scripts/deploy-runner.sh',
+    'deploy/scripts/bootstrap-host.sh',
+    '.github/scripts/backend-deploy-dry-run.sh'
+  ]) {
+    assert.ok(backendResolveJob.includes(script), `backend-verify.yml resolve job must syntax-check ${script}`)
+  }
+  assert.match(
+    backendResolveJob,
+    /bash -n "\$script"/,
+    'backend-verify.yml resolve job must run bash -n on the deploy scripts'
+  )
+  for (const output of [
+    'deploy_changed=',
+    'user_server_released=',
+    'analytics_server_released=',
+    'user_server_prev_released=',
+    'dry_run_ready='
+  ]) {
+    assert.ok(backendResolveJob.includes(`echo "${output}`), `backend-verify.yml resolve job must emit ${output}`)
+  }
   for (const serviceDir of fs
     .readdirSync(path.join(repoRoot, 'apps'), { withFileTypes: true })
     .filter(entry => entry.isDirectory() && entry.name.endsWith('-server'))

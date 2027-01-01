@@ -19,5 +19,5 @@
 ## 后果
 
 - 公开镜像与不可变 tag 保护简化了 VPS 免密拉取与版本回退；`IMAGE_SERVICES` / `DEPLOY_SERVICES` 拆分支持扩展外部栈托管的服务。
-- 当前生产 VPS 尚未启用，`backend-deploy.yml` 中的 SSH 执行步骤保持 fail-closed 占位状态，且 `deploy/compose.yaml` 中 `analytics-server` 仍为内存接收模式；上线前需逐项解除占位并补齐宿主机 Nginx 配置。
+- 生产部署经 [`backend-deploy.yml`](../../.github/workflows/backend-deploy.yml) 手动触发：runner 侧 [`deploy/scripts/deploy-runner.sh`](../../deploy/scripts/deploy-runner.sh) 把 [`deploy/scripts/deploy-remote.sh`](../../deploy/scripts/deploy-remote.sh) 经 SSH stdin 送到 VPS 执行 `preflight → pre-sync → rsync → apply`，写入前做目录身份守卫，失败按 tag/`compose.yaml` 快照回滚；服务器由 [`deploy/scripts/bootstrap-host.sh`](../../deploy/scripts/bootstrap-host.sh) 幂等引导，首次启用前须先完成 GitHub `production` 环境限 `main`、录入 `VPS_*` secrets 与宿主机 Nginx vhost（见 [`deploy/README.md`](../../deploy/README.md)）。`deploy/compose.yaml` 中 `analytics-server` 仍为内存接收模式。
 - 新增后端服务时只需按实际部署归属接入 Changesets、构建模板与对应白名单，具体步骤与参数以工作流及 `deploy/README.md` 为准。
