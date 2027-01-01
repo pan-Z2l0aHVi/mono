@@ -79,6 +79,7 @@
   font-weight: var(--wui-font-weight-semibold, 600);
   line-height: var(--wui-line-height-normal, 1.5);
   color: var(--wui-empty-title-color, var(--wui-color-text, #1b1b20));
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
@@ -88,6 +89,7 @@
   font-size: var(--wui-empty-description-font-size, 14px);
   line-height: var(--wui-line-height-relaxed, 1.6);
   color: var(--wui-empty-description-color, var(--wui-color-text-secondary, #6a6a70));
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
