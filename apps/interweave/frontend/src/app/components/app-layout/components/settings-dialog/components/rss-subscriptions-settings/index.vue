@@ -255,7 +255,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
     >
       <web-ui-empty
         title="尚未添加 RSS 订阅"
-        description="支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
+        description="点击左下角「+」添加订阅源，支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
         class="my-auto w-full [--wui-empty-min-height:0]"
       >
         <web-ui-icon slot="icon" :icon="rssEmptyIcon ?? undefined" :size="48" aria-hidden="true" />

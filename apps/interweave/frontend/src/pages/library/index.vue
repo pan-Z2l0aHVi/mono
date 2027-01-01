@@ -329,9 +329,7 @@ const emptyTitle = computed(() => {
 })
 const emptyDescription = computed(() => {
   if (!runtime.isAvailable) return '请在桌面应用中打开 Interweave 以访问本地资源。'
-  return store.hasActiveFilter
-    ? '试试更换搜索关键词，或重置筛选条件查看全部内容。'
-    : '点击右上角添加文件或链接，也可以直接拖入窗口。'
+  return store.hasActiveFilter ? '试试更换搜索关键词。' : '点击右上角添加文件或链接，也可以直接拖入窗口。'
 })
 const allTagNames = computed(() =>
   [...new Set([...store.allTagNames, ...queue.value.flatMap(item => item.tags)])].sort()

@@ -405,8 +405,36 @@ describe('DetailDrawer', () => {
       expect(replaceBtn?.parentElement).toBe(sourceCaption.parentElement)
       expect(replaceBtn?.querySelector('web-ui-icon')).toBeNull()
       expect(emptyCard?.querySelector('.detail-replace-source')).toBeNull()
+      expect(mounted.host.querySelector('.detail-quick')).toBeNull()
       replaceBtn!.click()
       expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(emptySource)
+    } finally {
+      mounted.close()
+    }
+  })
+
+  it('失效资源在 showRecover=false 时隐藏顶部快捷栏，仅保留来源标题行「更换资源」', async () => {
+    const missingSource: ResourceSourceView = {
+      id: 'source-missing',
+      type: 'file',
+      location: '/tmp/missing.png',
+      available: false,
+      isPreferred: true,
+      orderIndex: 0,
+      mediaUrl: null,
+      thumbnailUrl: null,
+      metadata: null
+    }
+    const resource = resourceView({ available: false, preferred: missingSource, sources: [missingSource] })
+    const onReplaceSource = vi.fn<(source: ResourceSourceView) => void>()
+    const mounted = mountDrawer(resource, { showRecover: false, onReplaceSource })
+    try {
+      await nextTick()
+      expect(mounted.host.querySelector('.detail-quick')).toBeNull()
+      const replaceBtn = mounted.host.querySelector<WebUiButton>('.detail-replace-source')
+      expect(replaceBtn?.textContent?.trim()).toBe('更换资源')
+      replaceBtn!.click()
+      expect(onReplaceSource).toHaveBeenCalledExactlyOnceWith(missingSource)
     } finally {
       mounted.close()
     }

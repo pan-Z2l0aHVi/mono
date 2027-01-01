@@ -463,8 +463,37 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(uninstallMock).toHaveBeenCalledWith('third.demo')
     expect(container.querySelector('web-ui-dialog[open]')).toBeNull()
     expect(container.querySelector('[data-extension-id="third.demo"]')).toBeNull()
-    expect(container.querySelector('[data-extensions-empty-installed]')?.getAttribute('title')).toBe('暂未安装任何扩展')
+    const emptyInstalled = container.querySelector('[data-extensions-empty-installed]')
+    expect(emptyInstalled?.getAttribute('title')).toBe('暂未安装任何扩展')
+    expect(emptyInstalled?.getAttribute('description')).toBe('从下方列表选择安装，或点击右上角「导入扩展」。')
 
+    app.unmount()
+  })
+
+  it('shows import-only empty description when neither installed nor available extensions exist', async () => {
+    const rt = makeRuntime({
+      list: vi.fn<(...args: any[]) => any>(async () => [])
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+
+    const router = makeTestRouter()
+    await router.push('/extensions')
+    await router.isReady()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(ExtensionsPage) })
+    app.use(pinia)
+    app.use(router)
+    app.mount(container)
+    await flush()
+
+    const emptyInstalled = container.querySelector('[data-extensions-empty-installed]')
+    expect(emptyInstalled?.getAttribute('title')).toBe('暂未安装任何扩展')
+    expect(emptyInstalled?.getAttribute('description')).toBe('点击右上角「导入扩展」。')
     app.unmount()
   })
 

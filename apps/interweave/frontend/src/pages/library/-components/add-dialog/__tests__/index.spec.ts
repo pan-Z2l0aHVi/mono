@@ -506,15 +506,17 @@ describe('AddDialog', () => {
     }
   })
 
-  it('左侧说明同时覆盖文件与链接两种入口', async () => {
+  it('标题旁 HelpTooltip 说明同时覆盖文件与链接两种入口', async () => {
     const mounted = mountDialog([])
 
     try {
       await nextTick()
-      const hint = [...mounted.host.querySelectorAll('p')].find(candidate =>
-        candidate.textContent?.includes('支持拖入或粘贴')
-      )
-      expect(hint?.textContent).toContain('远程链接')
+      const header = mounted.host.querySelector('[slot="header"]')
+      const tooltip = header?.querySelector<HTMLElement & { content?: string }>('web-ui-tooltip')
+      const content = tooltip?.content ?? tooltip?.getAttribute('content') ?? ''
+      expect(content).toContain('远程链接')
+      expect(content).toContain('支持拖入或粘贴')
+      expect(tooltip?.querySelector('web-ui-button')?.getAttribute('aria-label')).toBe('导入资源说明')
     } finally {
       mounted.close()
     }

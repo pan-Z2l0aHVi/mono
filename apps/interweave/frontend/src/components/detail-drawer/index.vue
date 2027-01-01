@@ -259,7 +259,10 @@ const quickButtonClass =
             </web-ui-button>
           </div>
         </div>
-        <div class="detail-quick mb-3 grid grid-cols-3 gap-2.5">
+        <div
+          v-if="renderedResource.available || (!allSourcesEmpty && showRecover !== false)"
+          class="detail-quick mb-3 grid grid-cols-3 gap-2.5"
+        >
           <template v-if="renderedResource.available">
             <button
               type="button"
@@ -329,18 +332,6 @@ const quickButtonClass =
               <span>转本地</span>
             </button>
           </template>
-          <button
-            v-else-if="allSourcesEmpty || showRecover === false"
-            type="button"
-            :class="[quickItemClass, quickButtonClass]"
-            :disabled="!primaryResourceSource || replacingSourceIds.includes(primaryResourceSource?.id ?? '')"
-            @click="replacePrimarySource"
-          >
-            <span class="grid size-[22px] place-items-center" aria-hidden="true">
-              <web-ui-icon :icon="lucideRefreshCw" :size="18" />
-            </span>
-            <span>更换资源</span>
-          </button>
           <button
             v-else
             type="button"
