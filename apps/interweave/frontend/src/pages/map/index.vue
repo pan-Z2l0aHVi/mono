@@ -117,6 +117,9 @@ const drawerHost = useResourceDrawerHost({
       }
     },
     afterClose(closedKind) {
+      if (closedKind === 'detail') {
+        detailEditingKey.value = null
+      }
       if ((closedKind === 'preview' || closedKind === 'detail') && drawerHost.kind.value === 'none') {
         restorePreviewReturnFocus()
       }
@@ -379,7 +382,9 @@ function handleSetWallpaperFromContext(resource: ResourceView) {
 async function startRenameFromContext(resource: ResourceView) {
   closeContextMenu()
   await drawerHost.openDetail(resource)
-  detailEditingKey.value = DRAWER_TITLE_EDITOR_KEY
+  if (drawerHost.kind.value === 'detail' && drawerHost.resourceId.value === resource.id) {
+    detailEditingKey.value = DRAWER_TITLE_EDITOR_KEY
+  }
 }
 
 async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
