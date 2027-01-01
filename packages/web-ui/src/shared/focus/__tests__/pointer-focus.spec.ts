@@ -5,6 +5,7 @@ import {
   installPointerFocusSuppression,
   resetPointerFocusState,
   runWithPointerFocusSuppressed,
+  runWithRestoredFocusModality,
   syncPointerFocusForActiveElement
 } from '../pointer-focus'
 
@@ -153,5 +154,29 @@ describe('pointer focus suppression', () => {
     expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
     expect(innerHost.hasAttribute('data-wui-pointer-focus')).toBe(false)
     expect(outer.hasAttribute('data-wui-pointer-focus')).toBe(false)
+  })
+
+  it('runWithRestoredFocusModality 在指针打开超窗后仍抑制，但导航/激活键切回键盘态后保留焦点环', () => {
+    vi.useFakeTimers()
+    const target = mountFocusTarget()
+
+    // 1. 指针打开后停留 >1000ms，未切回键盘态（如按 Escape）：仍抑制焦点环
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    vi.advanceTimersByTime(5000)
+    runWithRestoredFocusModality('pointer', () => target.focus())
+    expect(target.dataset.wuiPointerFocus).toBe('true')
+
+    // 2. 指针打开后用户按 Tab/Enter 切回键盘态：归还焦点时不再抑制
+    target.blur()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }))
+    runWithRestoredFocusModality('pointer', () => target.focus())
+    expect(target.hasAttribute('data-wui-pointer-focus')).toBe(false)
+
+    // 3. 键盘打开（modality='keyboard'）：即使 pointerActive 仍为 true（超窗后）也不强制抑制
+    target.blur()
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    vi.advanceTimersByTime(5000)
+    runWithRestoredFocusModality('keyboard', () => target.focus())
+    expect(target.hasAttribute('data-wui-pointer-focus')).toBe(false)
   })
 })

@@ -139,6 +139,21 @@ export function runWithPointerFocusSuppressed<T>(fn: () => T): T {
 }
 
 /**
+ * 按打开会话模态与当前指针态决定是否抑制焦点环，并执行归还焦点/关闭回调。
+ *
+ * 仅当打开模态为 `'pointer'` 且未被后续导航/上下文键切回键盘态（`pointerActive` 仍为 true，
+ * 不受 1000ms 时间窗限制，确保指针打开超过 1000ms 后按 Escape 关闭仍不显示焦点环）时施加抑制；
+ * 若用户在指针打开浮层后改用 Tab / 方向键 / Enter / Space 等切换为键盘交互再关闭，
+ * 则保留正常的 `:focus-visible` 焦点环。
+ */
+export function runWithRestoredFocusModality<T>(modality: FocusModality | undefined, fn: () => T): T {
+  if (modality === 'pointer' && pointerActive) {
+    return runWithPointerFocusSuppressed(fn)
+  }
+  return fn()
+}
+
+/**
  * 安装一次全局 pointer/keyboard/focus 监听。重复调用幂等。
  */
 export function installPointerFocusSuppression(): () => void {

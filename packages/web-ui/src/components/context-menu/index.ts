@@ -9,7 +9,8 @@ import {
   type FocusModality,
   getCurrentFocusModality,
   installPointerFocusSuppression,
-  runWithPointerFocusSuppressed
+  runWithPointerFocusSuppressed,
+  runWithRestoredFocusModality
 } from '@/shared/focus/pointer-focus'
 import {
   createMenuPortalOverlay,
@@ -399,11 +400,7 @@ export class WebUiContextMenu extends LitElement {
 
   private _closeScrimElement(scrim: HTMLDialogElement) {
     if (!scrim.open) return
-    if (this._openModality === 'pointer') {
-      runWithPointerFocusSuppressed(() => scrim.close())
-    } else {
-      scrim.close()
-    }
+    runWithRestoredFocusModality(this._openModality, () => scrim.close())
   }
 
   private _closeScrim() {

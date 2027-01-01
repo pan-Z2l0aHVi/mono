@@ -4,7 +4,7 @@ import {
   type FocusModality,
   getCurrentFocusModality,
   installPointerFocusSuppression,
-  runWithPointerFocusSuppressed,
+  runWithRestoredFocusModality,
   syncPointerFocusForActiveElement
 } from '@/shared/focus/pointer-focus'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
@@ -113,11 +113,7 @@ export const defineModalDialog = () =>
 
     const closeDialogWithModality = (dialog: HTMLDialogElement, modality: FocusModality | undefined) => {
       selfClosePending = true
-      if (modality === 'pointer') {
-        runWithPointerFocusSuppressed(() => dialog.close?.())
-      } else {
-        dialog.close?.()
-      }
+      runWithRestoredFocusModality(modality, () => dialog.close?.())
     }
 
     const finishClosing = () => {
@@ -292,10 +288,8 @@ export const defineModalDialog = () =>
       if (!ctx.isOpen()) {
         openModality = undefined
       }
-      if (modality === 'pointer') {
-        // 原生关闭时浏览器已归还焦点，借空回调触发 finally 中的 activeElement 同步抑制标记
-        runWithPointerFocusSuppressed(() => {})
-      }
+      // 原生关闭时浏览器已归还焦点，借空回调按会话模态与当前指针态同步抑制标记
+      runWithRestoredFocusModality(modality, () => {})
       return false
     }
 

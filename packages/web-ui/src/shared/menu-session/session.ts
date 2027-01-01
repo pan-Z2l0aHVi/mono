@@ -1,8 +1,4 @@
-import {
-  type FocusModality,
-  getCurrentFocusModality,
-  runWithPointerFocusSuppressed
-} from '@/shared/focus/pointer-focus'
+import { type FocusModality, getCurrentFocusModality, runWithRestoredFocusModality } from '@/shared/focus/pointer-focus'
 import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open-overlay'
 import { hideOverlayPresence, showOverlayPresence } from '@/shared/overlay/presence'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
@@ -539,11 +535,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
     beforeRootCleanup?.(currentRoot)
     cleanupClosedMenu()
     if (shouldRestoreFocus && target) {
-      if (modality === 'pointer') {
-        runWithPointerFocusSuppressed(() => target.focus())
-      } else {
-        target.focus()
-      }
+      runWithRestoredFocusModality(modality, () => target.focus())
     }
   }
 
@@ -662,11 +654,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
         restoreFocusModality = undefined
         cleanupClosedMenu()
         if (shouldRestoreFocus && target) {
-          if (modality === 'pointer') {
-            runWithPointerFocusSuppressed(() => target.focus())
-          } else {
-            target.focus()
-          }
+          runWithRestoredFocusModality(modality, () => target.focus())
         }
         return
       }

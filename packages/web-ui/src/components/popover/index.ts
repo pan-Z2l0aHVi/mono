@@ -10,7 +10,7 @@ import { customElement } from '@/shared/custom-element'
 import {
   type FocusModality,
   installPointerFocusSuppression,
-  runWithPointerFocusSuppressed
+  runWithRestoredFocusModality
 } from '@/shared/focus/pointer-focus'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
@@ -335,11 +335,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     const target = innerFocusable ?? trigger
     this.addEventListener('focusin', suppressFocusOpen, true)
     try {
-      if (modality === 'pointer') {
-        runWithPointerFocusSuppressed(() => target.focus())
-      } else {
-        target.focus()
-      }
+      runWithRestoredFocusModality(modality, () => target.focus())
     } finally {
       this.removeEventListener('focusin', suppressFocusOpen, true)
     }

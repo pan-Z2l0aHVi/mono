@@ -458,4 +458,45 @@ describe('跨弹出层关闭归还焦点的模态抑制（停留 >1s + Light DOM
     expect(trigger.matches(':focus-visible')).toBe(true)
     expect(hasVisibleOutline(trigger), '键盘打开 popover 后 Escape 关闭应显示焦点环').toBe(true)
   })
+
+  it('鼠标打开 dialog 后改用键盘 Tab/Enter 激活内部关闭按钮，归还焦点到触发器时保留可见焦点环', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = 'Open Dialog'
+    const dialog = document.createElement('web-ui-dialog') as WebUiDialog
+    dialog.heading = 'Mixed Modality'
+    const closeBtn = document.createElement('button')
+    closeBtn.textContent = 'Confirm Close'
+    closeBtn.addEventListener('click', () => {
+      dialog.open = false
+    })
+    dialog.append(closeBtn)
+    trigger.addEventListener('click', () => {
+      dialog.open = true
+    })
+    document.body.append(trigger, dialog)
+    await dialog.updateComplete
+
+    // 1. 鼠标点击打开 dialog
+    await userEvent.click(trigger)
+    await pollUntil(() => Boolean(dialog.shadowRoot?.querySelector('dialog')?.open), 'dialog did not open')
+
+    // 2. 在浮层内改用键盘 Tab 导航到内部按钮并按 Enter 关闭
+    let focusedCloseBtn = false
+    for (let i = 0; i < 6; i++) {
+      await userEvent.keyboard('{Tab}')
+      if (document.activeElement === closeBtn) {
+        focusedCloseBtn = true
+        break
+      }
+    }
+    expect(focusedCloseBtn, 'Tab 未能将焦点移至 dialog 内部关闭按钮').toBe(true)
+
+    await userEvent.keyboard('{Enter}')
+    await pollUntil(() => !dialog.shadowRoot?.querySelector('dialog')?.open, 'dialog did not close via Enter')
+    await pollUntil(() => document.activeElement === trigger, 'focus did not return to trigger')
+
+    expect(trigger.hasAttribute('data-wui-pointer-focus')).toBe(false)
+    expect(trigger.matches(':focus-visible')).toBe(true)
+    expect(hasVisibleOutline(trigger), '指针打开后改用 Tab/Enter 关闭时触发器应保留可见焦点环').toBe(true)
+  })
 })
