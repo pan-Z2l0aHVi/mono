@@ -12,6 +12,7 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, watch, type Compone
 import { z } from 'zod'
 
 import uploadIcon from '@/assets/icons/upload.svg?raw'
+import HelpTooltip from '@/components/help-tooltip/index.vue'
 import QueueResourceItem from '@/components/queue-resource-item/index.vue'
 import ResourceLinkDialog from '@/components/resource-link-dialog/index.vue'
 import { selectLitEditor, useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
@@ -317,7 +318,11 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
     @open-change="handleOpenChange"
     @closed="emit('closed')"
   >
-    <span slot="header">导入资源</span>
+    <div slot="header" class="flex items-center">
+      <HelpTooltip content="支持本地文件与远程链接，支持拖入或粘贴" label="导入资源说明">
+        <span>导入资源</span>
+      </HelpTooltip>
+    </div>
 
     <!--
       内层不自己算高度：`--wui-dialog-max-height` 的语义是「内容区高度」（不是「整卡高度」，
@@ -360,10 +365,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
       "
     >
       <section :class="resourceDialogColumnClass">
-        <div class="flex h-7 min-w-0 items-center justify-between gap-2">
-          <p class="m-0 min-w-0 truncate text-sm leading-6 text-(--wui-color-text-secondary)">
-            支持本地文件与远程链接，支持拖入或粘贴
-          </p>
+        <div class="flex h-7 min-w-0 items-center justify-end gap-2">
           <div class="flex shrink-0 items-center gap-2">
             <web-ui-tooltip portal content="导入链接" placement="bottom">
               <web-ui-button icon size="28" aria-label="导入链接" :disabled="busy" @click="addUrlOpen = true">
@@ -547,7 +549,7 @@ function handleRenameChange(item: LibraryQueueItem, event: WebUiEvent<WebUiEdita
               暂无待导入资源
             </span>
             <span slot="description" class="grid gap-0.5 text-xs leading-[1.4] text-(--wui-color-text-secondary)">
-              <span>从左侧选择、粘贴或拖入后将列在这里</span>
+              <span>选择、粘贴或拖入后将列在这里</span>
               <span>确认前可随时修改名称与标签</span>
             </span>
           </web-ui-empty>

@@ -488,7 +488,7 @@ function queueItems(host: HTMLElement) {
 /** AddDialog 是页面上唯一带「导入资源」header 的 dialog；按 slot 文本定位。 */
 function addDialog(host: HTMLElement): HTMLElement {
   const dialog = [...host.querySelectorAll('web-ui-dialog')].find(node =>
-    node.querySelector('span[slot="header"]')?.textContent?.trim().includes('导入资源')
+    node.querySelector('[slot="header"]')?.textContent?.trim().includes('导入资源')
   )
   if (!(dialog instanceof HTMLElement)) throw new Error('没有找到导入资源 dialog')
   return dialog

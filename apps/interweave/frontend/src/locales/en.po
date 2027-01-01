@@ -756,10 +756,6 @@ msgid "暂无待导入资源"
 msgstr "No items in queue"
 
 #: src/pages/library/-components/add-dialog/index.vue
-msgid "从左侧选择、粘贴或拖入后将列在这里"
-msgstr "Items selected, pasted, or dropped on the left will appear here"
-
-#: src/pages/library/-components/add-dialog/index.vue
 msgid "确认前可随时修改名称与标签"
 msgstr "Edit titles and tags anytime before confirming"
 
@@ -1204,16 +1200,8 @@ msgid "尚未匹配到新位置"
 msgstr "No matches yet"
 
 #: src/components/restore-dialog/index.vue
-msgid "请在右侧核对新位置，点击「确认找回」完成更新。"
-msgstr "Review the new locations on the right, then click \"Confirm Restore\" to apply."
-
-#: src/components/restore-dialog/index.vue
 msgid "当前所有资源均可正常访问，关闭窗口即可返回资源库。"
 msgstr "All resources are currently accessible. Close this dialog to return to your library."
-
-#: src/components/restore-dialog/index.vue
-msgid "点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。"
-msgstr "Click an item on the left to restore it manually, or use \"One-Click Scan\" below to search in bulk."
 
 #: src/components/restore-dialog/index.vue
 msgid "正在扫描文件"
@@ -1704,10 +1692,6 @@ msgid "资源库还是空的"
 msgstr "Your library is empty"
 
 #: src/pages/library/index.vue
-msgid "试试更换搜索关键词，或重置筛选条件查看全部内容。"
-msgstr "Try a different search term, or reset the filters to view everything."
-
-#: src/pages/library/index.vue
 msgid "点击右上角添加文件或链接，也可以直接拖入窗口。"
 msgstr "Add files or links from the top right, or drag and drop them right here."
 
@@ -1982,7 +1966,6 @@ msgstr "Exclude"
 msgid "没有匹配的标签"
 msgstr "No matching tags"
 
-#: src/components/detail-drawer/index.vue
 #: src/components/detail-drawer/index.vue
 #: src/components/preview-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
@@ -3230,10 +3213,6 @@ msgstr "Loading subscriptions…"
 msgid "尚未添加 RSS 订阅"
 msgstr "No RSS subscriptions yet"
 
-#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
-msgid "支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
-msgstr "Supports standard RSS, Atom, and JSON Feeds. Images, videos, audio, and web pages are detected automatically."
-
 #. 0: feed.title || feed.feed_url
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
 msgid "立即刷新 {0}"
@@ -3840,3 +3819,31 @@ msgstr "Untagged only"
 #: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签筛选"
 msgstr "Tag Filter"
+
+#: src/components/restore-dialog/index.vue
+msgid "请核对已找到的新位置，点击「确认找回」完成更新。"
+msgstr "Review the matched locations, then click \"Confirm Restore\" to apply."
+
+#: src/components/restore-dialog/index.vue
+msgid "点击待找回条目手动找回，或使用「一键扫描」批量查找。"
+msgstr "Click a pending item to restore it manually, or use \"Auto Scan\" to search in bulk."
+
+#: src/pages/extensions/index.vue
+msgid "点击右上角「导入扩展」。"
+msgstr "Click \"Import extension\" in the top right."
+
+#: src/pages/library/index.vue
+msgid "试试更换搜索关键词。"
+msgstr "Try a different search term."
+
+#: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue
+msgid "点击左下角「+」添加订阅源，支持标准 RSS、Atom 与 JSON Feed；订阅内容会自动识别图片、视频、音频与网页类型。"
+msgstr "Click \"+\" at the bottom left to add a feed. Supports standard RSS, Atom, and JSON Feeds, automatically detecting images, videos, audio, and web pages."
+
+#: src/pages/library/-components/add-dialog/index.vue
+msgid "导入资源说明"
+msgstr "Import resources help"
+
+#: src/pages/library/-components/add-dialog/index.vue
+msgid "选择、粘贴或拖入后将列在这里"
+msgstr "Items selected, pasted, or dropped will appear here"

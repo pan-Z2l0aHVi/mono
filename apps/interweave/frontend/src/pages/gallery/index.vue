@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lucideArrowRight } from '@greypan/icons/lucide'
 import type { WebUiEditableText, WebUiEvent, WebUiTextarea } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { useElementSize } from '@vueuse/core'
@@ -17,6 +18,7 @@ import {
 } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
+import ConvergeButton from '@/components/converge-button/index.vue'
 import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
@@ -595,14 +597,17 @@ function goForward() {
           description="暂无可展示的媒体文件，前往资源库添加图片、视频或音频后会自动出现在这里。"
           :size="72"
         >
-          <web-ui-button
+          <ConvergeButton
             slot="action"
             variant="primary"
             class="[--wui-button-cursor:pointer]"
             @click="router.push('/library')"
           >
+            <template #suffix>
+              <web-ui-icon :icon="lucideArrowRight" />
+            </template>
             前往资源库添加
-          </web-ui-button>
+          </ConvergeButton>
         </web-ui-empty>
       </div>
 

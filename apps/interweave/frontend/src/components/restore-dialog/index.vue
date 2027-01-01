@@ -195,9 +195,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
                 :description="
                   column === 'pending'
                     ? readyItems.length
-                      ? '请在右侧核对新位置，点击「确认找回」完成更新。'
+                      ? '请核对已找到的新位置，点击「确认找回」完成更新。'
                       : '当前所有资源均可正常访问，关闭窗口即可返回资源库。'
-                    : '点击左侧条目手动找回，或使用左下角「一键扫描」批量查找。'
+                    : '点击待找回条目手动找回，或使用「一键扫描」批量查找。'
                 "
                 class="[--wui-empty-min-height:0] [--wui-empty-padding:0]"
               >

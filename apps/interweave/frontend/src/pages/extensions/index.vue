@@ -1079,7 +1079,9 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
             v-else
             data-extensions-empty-installed
             title="暂未安装任何扩展"
-            description="从下方列表选择安装，或点击右上角「导入扩展」。"
+            :description="
+              availableItems.length > 0 ? '从下方列表选择安装，或点击右上角「导入扩展」。' : '点击右上角「导入扩展」。'
+            "
             class="[--wui-empty-min-height:0px] [--wui-empty-padding:24px_0px]"
           >
             <web-ui-icon slot="icon" :icon="keylineIconsPuzzleOffDuotone" :size="48" aria-hidden="true" />
