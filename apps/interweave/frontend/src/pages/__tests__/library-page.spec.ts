@@ -1892,7 +1892,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
     }
   })
 
-  it('详情与预览抽屉循环跳转时回到已打开的底层抽屉而不重复叠加', async () => {
+  it('详情与预览抽屉严格互斥切换，打开其一时自动关闭另一侧', async () => {
     const fileRes = resource({
       id: 'res-cycle',
       title: '循环测试资源',
@@ -1920,7 +1920,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       )
       previewQuickBtn!.click()
       await nextTick()
-      expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
+      expect(drawerOpen(mounted.host, '资源详情')).toBe(false)
       expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
 
       const moreDetailItem = [
@@ -1947,7 +1947,7 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
       reopenedDetail!.click()
       await nextTick()
       expect(drawerOpen(mounted.host, '资源详情')).toBe(true)
-      expect(drawerOpen(mounted.host, '资源预览')).toBe(true)
+      expect(drawerOpen(mounted.host, '资源预览')).toBe(false)
 
       const backPreviewBtn = [...mounted.host.querySelectorAll<HTMLButtonElement>('.detail-quick button')].find(
         el => el.textContent?.trim() === '预览'

@@ -2,13 +2,7 @@ import { toast } from '@greypan/web-ui/components/toast'
 import { nextTick, onScopeDispose, watch, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 
-import {
-  getMcpUiDrawerController,
-  mcpUiDrawerState,
-  routePathToDrawerRoute,
-  setMcpUiDrawerState,
-  waitForMcpUiDrawerController
-} from '@/composables/use-mcp-ui-drawer-bridge'
+import { dispatchResourceDrawerCommand, resourceDrawerState } from '@/composables/use-resource-drawer-host'
 import type { LibraryRuntime, UIFilterCommandDTO, UIViewStateDTO } from '@/services/library/types'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore } from '@/stores/library'
@@ -21,7 +15,6 @@ import {
 } from '@/utils/library/mcp-filter'
 
 const STATE_REPORT_DEBOUNCE_MS = 120
-const CONTROLLER_WAIT_TIMEOUT_MS = 3000
 
 export type McpSettingsTab = 'general' | 'appearance' | 'library'
 export type McpSettingsLibrarySubPage = 'root' | 'sync' | 'rss'
@@ -94,9 +87,9 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
         librarySubPage: activeSubPage
       },
       drawer: {
-        kind: mcpUiDrawerState.kind,
-        ...(mcpUiDrawerState.kind !== 'none' && mcpUiDrawerState.resourceId
-          ? { resourceId: mcpUiDrawerState.resourceId }
+        kind: resourceDrawerState.kind,
+        ...(resourceDrawerState.kind !== 'none' && resourceDrawerState.resourceId
+          ? { resourceId: resourceDrawerState.resourceId }
           : {})
       },
       updatedAt: Date.now()
@@ -210,25 +203,20 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       const resourceId = (cmd.resourceId ?? '').trim()
       if (!resourceId) return
       if (settingsOpen.value) settingsOpen.value = false
+      if (cmd.drawerKind !== 'detail' && cmd.drawerKind !== 'preview') return
 
-      let drawerRoute = routePathToDrawerRoute(router.currentRoute.value.path)
-      let controller = getMcpUiDrawerController(drawerRoute)
-      if (!controller || (controller.canHandleResource && !controller.canHandleResource(resourceId))) {
-        drawerRoute = 'library'
-        if (router.currentRoute.value.path !== '/library') {
-          await router.push('/library')
+      await dispatchResourceDrawerCommand(
+        {
+          action: 'open',
+          kind: cmd.drawerKind,
+          resourceId
+        },
+        {
+          router,
+          runtime,
+          isDisposed: () => disposed
         }
-        await nextTick()
-        controller = await waitForMcpUiDrawerController('library', CONTROLLER_WAIT_TIMEOUT_MS)
-      }
-      if (!controller || disposed) return
-
-      if (cmd.drawerKind === 'detail') {
-        await controller.openDetail(resourceId)
-      } else if (cmd.drawerKind === 'preview') {
-        await controller.openPreview(resourceId)
-      }
-      await nextTick()
+      )
       return
     }
 
@@ -237,27 +225,21 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       if (kind === 'settings' || kind === 'all') {
         settingsOpen.value = false
       }
-      const drawerRoute = routePathToDrawerRoute(router.currentRoute.value.path)
-      const controller = getMcpUiDrawerController(drawerRoute)
-      if (kind === 'preview' || kind === 'all') {
-        if (controller) {
-          await controller.closePreview()
-        } else {
-          await runtime.system.closeWebPreview?.().catch(() => {})
-        }
-        if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
-          setMcpUiDrawerState('none')
-        }
+      if (kind === 'preview' || kind === 'detail' || kind === 'all') {
+        await dispatchResourceDrawerCommand(
+          {
+            action: 'close',
+            kind
+          },
+          {
+            router,
+            runtime,
+            isDisposed: () => disposed
+          }
+        )
+      } else {
+        await nextTick()
       }
-      if (kind === 'detail' || kind === 'all') {
-        if (controller) {
-          await controller.closeDetail()
-        }
-        if (mcpUiDrawerState.kind === 'detail') {
-          setMcpUiDrawerState('none')
-        }
-      }
-      await nextTick()
     }
   }
 
@@ -289,10 +271,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
   // 执行 MCP 命令期间由 router.push 触发的中间态不提前 ACK，待命令完成后统一上报。
   const stopRouteWatch = watch(
     () => router.currentRoute.value.path,
-    (newPath, oldPath) => {
-      if (oldPath !== undefined && newPath !== oldPath && mcpUiDrawerState.kind !== 'none') {
-        setMcpUiDrawerState('none')
-      }
+    () => {
       if (!executingCommand) reportNow()
     },
     { immediate: true }
@@ -303,8 +282,8 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       settingsOpen.value,
       settingsTab?.value ?? 'general',
       settingsLibrarySubPage?.value ?? 'root',
-      mcpUiDrawerState.kind,
-      mcpUiDrawerState.resourceId
+      resourceDrawerState.kind,
+      resourceDrawerState.resourceId
     ],
     () => {
       if (!executingCommand) reportNow()

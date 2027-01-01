@@ -1,19 +1,20 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { effectScope, nextTick, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createApp, defineComponent, effectScope, h, nextTick, ref } from 'vue'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import {
-  mcpUiDrawerState,
-  registerMcpUiDrawerController,
-  resetMcpUiDrawerBridgeForTests,
-  setMcpUiDrawerState,
-  type McpUiDrawerController
-} from '@/composables/use-mcp-ui-drawer-bridge'
+  resetResourceDrawerHostForTests,
+  resourceDrawerState,
+  useResourceDrawerHost,
+  type ResourceDrawerHostHandle
+} from '@/composables/use-resource-drawer-host'
 import type { LibraryRuntime, UIFilterCommandDTO, UIViewStateDTO } from '@/services/library/types'
 import { useGalleryStore } from '@/stores/gallery'
-import { useLibraryStore } from '@/stores/library'
+import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
+
+import { ResourceKind } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
 
 const toastInfo = vi.fn<(...args: unknown[]) => void>()
 vi.mock('@greypan/web-ui/components/toast', () => ({
@@ -23,6 +24,25 @@ vi.mock('@greypan/web-ui/components/toast', () => ({
 }))
 
 import { useMcpUiFilterSync, type McpSettingsLibrarySubPage, type McpSettingsTab } from '../use-mcp-ui-filter-sync'
+
+function makeResource(id: string, sourceType: ResourceSourceView['type'] = 'file'): ResourceView {
+  const preferred = fromPartial<ResourceSourceView>({
+    id: `src-${id}`,
+    type: sourceType,
+    location: sourceType === 'url' ? `https://example.com/${id}` : `/tmp/${id}.png`,
+    available: true
+  })
+  return fromPartial<ResourceView>({
+    id,
+    title: `Resource ${id}`,
+    kind: sourceType === 'url' ? ResourceKind.ResourceKindWeb : ResourceKind.ResourceKindImage,
+    available: true,
+    preferred,
+    sources: [preferred],
+    tagNames: [],
+    note: ''
+  })
+}
 
 function createTestRouter(initialPath = '/library') {
   const router = createRouter({
@@ -74,12 +94,12 @@ describe('useMcpUiFilterSync', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
-    resetMcpUiDrawerBridgeForTests()
+    resetResourceDrawerHostForTests()
     toastInfo.mockReset()
   })
 
   afterEach(() => {
-    resetMcpUiDrawerBridgeForTests()
+    resetResourceDrawerHostForTests()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -430,26 +450,17 @@ describe('useMcpUiFilterSync', () => {
     const { runtime, reportViewState, emitCommand } = createRuntimeStub()
     const settingsOpen = ref(true)
 
-    const galleryCtrl: McpUiDrawerController = {
-      canHandleResource: () => false,
-      openPreview: vi.fn<() => void>(),
-      openDetail: vi.fn<() => void>(),
-      closePreview: vi.fn<() => void>(),
-      closeDetail: vi.fn<() => void>()
-    }
-    const libraryOpenDetail = vi.fn<(id: string) => Promise<void>>(async id => {
-      setMcpUiDrawerState('detail', id)
-    })
-    const libraryCtrl: McpUiDrawerController = {
-      openPreview: vi.fn<() => void>(),
-      openDetail: libraryOpenDetail,
-      closePreview: vi.fn<() => void>(),
-      closeDetail: vi.fn<() => void>()
-    }
+    const galleryResolve = vi.fn<(id: string) => ResourceView | null>(() => null)
+    const libraryResolve = vi.fn<(id: string) => Promise<ResourceView | null>>(async id => makeResource(id))
 
     const scope = effectScope()
     scope.run(() => {
-      registerMcpUiDrawerController('gallery', galleryCtrl)
+      useResourceDrawerHost({
+        route: 'gallery',
+        runtime,
+        canHandleResource: () => false,
+        resolveResource: galleryResolve
+      })
       useMcpUiFilterSync({ router, runtime, settingsOpen })
     })
 
@@ -467,16 +478,20 @@ describe('useMcpUiFilterSync', () => {
       resetKind: false
     })
 
-    // Wait until router navigates to /library while waiting for library controller registration
+    // Wait until router navigates to /library while waiting for library host registration
     await vi.waitFor(() => {
       expect(router.currentRoute.value.path).toBe('/library')
     })
-    // Must not have prematurely ACKed commandSeq 51 before library controller opened the drawer
+    // Must not have prematurely ACKed commandSeq 51 before library host opened the drawer
     expect(reportViewState.mock.calls.length).toBe(callsBeforeCommand)
 
-    // Register library controller after route mount
+    // Register library host after route mount
     scope.run(() => {
-      registerMcpUiDrawerController('library', libraryCtrl)
+      useResourceDrawerHost({
+        route: 'library',
+        runtime,
+        resolveResource: libraryResolve
+      })
     })
 
     await vi.waitFor(() => {
@@ -484,8 +499,8 @@ describe('useMcpUiFilterSync', () => {
     })
 
     expect(settingsOpen.value).toBe(false)
-    expect(galleryCtrl.openDetail).not.toHaveBeenCalled()
-    expect(libraryOpenDetail).toHaveBeenCalledWith('doc-42')
+    expect(galleryResolve).not.toHaveBeenCalled()
+    expect(libraryResolve).toHaveBeenCalledWith('doc-42')
     expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
       activeView: 'library',
       commandSeq: 51,
@@ -500,12 +515,18 @@ describe('useMcpUiFilterSync', () => {
     await router.isReady()
     const { runtime, reportViewState, closeWebPreview, emitCommand } = createRuntimeStub()
     const settingsOpen = ref(true)
-    setMcpUiDrawerState('web_preview', 'url-9')
 
     const scope = effectScope()
+    let libHost!: ResourceDrawerHostHandle
     scope.run(() => {
+      libHost = useResourceDrawerHost({
+        route: 'library',
+        runtime,
+        resolveResource: id => makeResource(id, 'url')
+      })
       useMcpUiFilterSync({ router, runtime, settingsOpen })
     })
+    await libHost.openPreview('url-9')
 
     emitCommand({
       windowGeneration: 8,
@@ -536,22 +557,20 @@ describe('useMcpUiFilterSync', () => {
     const settingsOpen = ref(false)
     const callOrder: string[] = []
 
-    const libraryCtrl: McpUiDrawerController = {
-      openPreview: vi.fn<() => Promise<void>>(async () => {
-        callOrder.push('openPreview-start')
-        throw new Error('simulated drawer failure')
-      }),
-      openDetail: vi.fn<(id: string) => Promise<void>>(async id => {
-        callOrder.push(`openDetail:${id}`)
-        setMcpUiDrawerState('detail', id)
-      }),
-      closePreview: vi.fn<() => void>(),
-      closeDetail: vi.fn<() => void>()
-    }
-
     const scope = effectScope()
     scope.run(() => {
-      registerMcpUiDrawerController('library', libraryCtrl)
+      useResourceDrawerHost({
+        route: 'library',
+        runtime,
+        resolveResource: async id => {
+          if (id === 'bad-id') {
+            callOrder.push('openPreview-start')
+            throw new Error('simulated drawer failure')
+          }
+          callOrder.push(`openDetail:${id}`)
+          return makeResource(id)
+        }
+      })
       useMcpUiFilterSync({ router, runtime, settingsOpen })
     })
 
@@ -591,56 +610,99 @@ describe('useMcpUiFilterSync', () => {
     scope.stop()
   })
 
-  it('resets stale drawer state to none when leaving a route manually or via navigate command', async () => {
-    const router = createTestRouter('/map')
-    await router.isReady()
+  it('resets drawer state to none via host onBeforeRouteLeave when leaving a route manually or via navigate command', async () => {
     const { runtime, reportViewState, emitCommand } = createRuntimeStub()
     const settingsOpen = ref(false)
+    let mapHost!: ResourceDrawerHostHandle
+    let libraryHost!: ResourceDrawerHostHandle
+
+    const MapPage = defineComponent({
+      setup() {
+        mapHost = useResourceDrawerHost({
+          route: 'map',
+          runtime,
+          resolveResource: id => makeResource(id)
+        })
+        return () => h('div', 'map')
+      }
+    })
+    const LibraryPage = defineComponent({
+      setup() {
+        libraryHost = useResourceDrawerHost({
+          route: 'library',
+          runtime,
+          resolveResource: id => makeResource(id)
+        })
+        return () => h('div', 'library')
+      }
+    })
+    const ExtensionsPage = defineComponent({ render: () => h('div', 'extensions') })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/map', component: MapPage },
+        { path: '/library', component: LibraryPage },
+        { path: '/extensions', component: ExtensionsPage }
+      ]
+    })
+    await router.push('/map')
+    await router.isReady()
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(defineComponent({ render: () => h(RouterView) }))
+    app.use(router)
+    app.mount(container)
 
     const scope = effectScope()
     scope.run(() => {
       useMcpUiFilterSync({ router, runtime, settingsOpen })
     })
 
-    setMcpUiDrawerState('detail', 'map-res-1')
-    await nextTick()
-    expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
-      kind: 'detail',
-      resourceId: 'map-res-1'
-    })
+    try {
+      await mapHost.openDetail('map-res-1')
+      await nextTick()
+      expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
+        kind: 'detail',
+        resourceId: 'map-res-1'
+      })
 
-    // Manual route transition from /map -> /library clears stale drawer state
-    await router.push('/library')
-    await nextTick()
-    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
-    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
-      activeView: 'library',
-      drawer: { kind: 'none' }
-    })
+      // Manual route transition from /map -> /library closes host drawer and clears resourceDrawerState
+      await router.push('/library')
+      await nextTick()
+      expect(resourceDrawerState).toEqual({ kind: 'none', resourceId: '' })
+      expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+        activeView: 'library',
+        drawer: { kind: 'none' }
+      })
 
-    // Programmatic navigate command from /library -> /extensions also clears stale drawer state
-    setMcpUiDrawerState('preview', 'lib-res-2')
-    await nextTick()
-    emitCommand({
-      windowGeneration: 10,
-      commandSeq: 81,
-      source: 'mcp',
-      action: 'navigate',
-      targetView: 'extensions',
-      criteria: null,
-      resetKind: false
-    })
+      // Programmatic navigate command from /library -> /extensions also closes host drawer
+      await libraryHost.openPreview('lib-res-2')
+      await nextTick()
+      emitCommand({
+        windowGeneration: 10,
+        commandSeq: 81,
+        source: 'mcp',
+        action: 'navigate',
+        targetView: 'extensions',
+        criteria: null,
+        resetKind: false
+      })
 
-    await vi.waitFor(() => {
-      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(81)
-    })
+      await vi.waitFor(() => {
+        expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(81)
+      })
 
-    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
-    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
-      activeView: 'extensions',
-      drawer: { kind: 'none' }
-    })
-
-    scope.stop()
+      expect(resourceDrawerState).toEqual({ kind: 'none', resourceId: '' })
+      expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+        activeView: 'extensions',
+        drawer: { kind: 'none' }
+      })
+    } finally {
+      scope.stop()
+      app.unmount()
+      container.remove()
+    }
   })
 })

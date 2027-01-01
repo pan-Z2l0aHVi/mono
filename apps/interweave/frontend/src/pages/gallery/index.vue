@@ -30,22 +30,16 @@ import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
-import {
-  mcpUiDrawerState,
-  registerMcpUiDrawerController,
-  setMcpUiDrawerState
-} from '@/composables/use-mcp-ui-drawer-bridge'
 import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
+import { useResourceDrawerHost } from '@/composables/use-resource-drawer-host'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
-import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
 import GalleryMasonry from '@/pages/gallery/-components/gallery-masonry/index.vue'
 import GalleryToolbar from '@/pages/gallery/-components/gallery-toolbar/index.vue'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore, type ResourceSourceView, type ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
-import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import {
   createOptimisticRename,
   DRAWER_TITLE_EDITOR_KEY,
@@ -78,7 +72,6 @@ const {
   convertingResourceIds,
   fileManagerIconUrl,
   openExternal,
-  openWebPreview,
   openResource,
   showInFileManager,
   copyResource,
@@ -120,9 +113,6 @@ const filterOpen = computed({
 })
 const searchOpen = ref(Boolean(galleryStore.searchQuery.trim()))
 
-const activeResourceId = ref<string | null>(null)
-const detailOpen = ref(false)
-const previewOpen = ref(false)
 const advancedFilterOpen = ref(false)
 const tagsOpen = ref(false)
 const tagTargetId = ref<string | null>(null)
@@ -163,7 +153,12 @@ const {
 } = useLibrarySelection({
   visibleResources,
   resources: allGalleryResources,
-  detailOpen,
+  detailOpen: computed({
+    get: () => detailOpen.value,
+    set: open => {
+      detailOpen.value = open
+    }
+  }),
   stopResourceRename,
   canExitOnEscape: () =>
     !(
@@ -177,6 +172,45 @@ const {
     )
 })
 
+const drawerHost = useResourceDrawerHost({
+  route: 'gallery',
+  runtime,
+  liveResources: () => libraryStore.activeResources,
+  canHandleResource(resourceId) {
+    const target = libraryStore.activeResources.find(item => item.id === resourceId)
+    return Boolean(target && (target.kind === 'image' || target.kind === 'video' || target.kind === 'audio'))
+  },
+  resolveResource(resourceId) {
+    return libraryStore.activeResources.find(item => item.id === resourceId) ?? null
+  },
+  webPreviewCloseTriggers: [selectionMode],
+  hooks: {
+    beforeOpen(kind) {
+      advancedFilterOpen.value = false
+      cancelHover()
+      if (kind === 'preview' || kind === 'web_preview') {
+        audioController.stop()
+        stopResourceRename()
+      } else if (editingNameKey.value && editingNameKey.value !== DRAWER_TITLE_EDITOR_KEY) {
+        stopResourceRename()
+      }
+    },
+    afterOpen(kind, resource) {
+      if (kind === 'detail') {
+        void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+          if (updated) libraryStore.upsertResource(updated)
+        })
+      }
+    },
+    afterClose(closedKind) {
+      if (closedKind === 'detail' && editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) {
+        stopResourceRename()
+      }
+    }
+  }
+})
+const { resource: selectedResource, previewOpen, detailOpen } = drawerHost
+
 const batchTagsDialog = useBatchTagsDialog({
   selectedResources,
   visibleResources,
@@ -186,9 +220,6 @@ const batchTagsDialog = useBatchTagsDialog({
   upsertResources: resources => libraryStore.upsertResources(resources)
 })
 
-const selectedResource = computed(
-  () => libraryStore.activeResources.find(resource => resource.id === activeResourceId.value) ?? null
-)
 const activeTagTarget = computed(
   () => libraryStore.activeResources.find(resource => resource.id === tagTargetId.value) ?? null
 )
@@ -216,31 +247,6 @@ function handleMediaMetaObserved(sourceId: string, width: number, height: number
   })
 }
 
-useWebPreviewSync({
-  closeTriggers: [previewOpen, detailOpen, selectionMode]
-})
-
-watch(
-  previewOpen,
-  open => {
-    if (open) {
-      cancelHover()
-      audioController.stop()
-      stopResourceRename()
-    }
-  },
-  { flush: 'sync' }
-)
-
-watch(detailOpen, open => {
-  if (open) {
-    cancelHover()
-    if (editingNameKey.value && editingNameKey.value !== DRAWER_TITLE_EDITOR_KEY) {
-      stopResourceRename()
-    }
-  }
-})
-
 watch(advancedFilterOpen, open => {
   if (open) {
     cancelHover()
@@ -259,11 +265,6 @@ watch(
   () => libraryStore.activeResources,
   resources => {
     const idSet = new Set(resources.map(item => item.id))
-    if (activeResourceId.value && !idSet.has(activeResourceId.value)) {
-      detailOpen.value = false
-      previewOpen.value = false
-      activeResourceId.value = null
-    }
     if (tagTargetId.value && !idSet.has(tagTargetId.value)) {
       tagsOpen.value = false
       tagTargetId.value = null
@@ -355,27 +356,11 @@ onMounted(() => {
 
 // ==================== 交互动作 ====================
 function openPreview(resource: ResourceView) {
-  activeResourceId.value = resource.id
-  detailOpen.value = false
-  advancedFilterOpen.value = false
-  const webTarget = resolveWebPreviewTarget(resource)
-  if (webTarget) {
-    previewOpen.value = false
-    setMcpUiDrawerState('web_preview', resource.id)
-    void openWebPreview(webTarget.url, webTarget.title)
-    return
-  }
-  previewOpen.value = true
+  void drawerHost.openPreview(resource)
 }
 
 function openResourceDetail(resource: ResourceView) {
-  activeResourceId.value = resource.id
-  previewOpen.value = false
-  advancedFilterOpen.value = false
-  detailOpen.value = true
-  void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
-    if (updated) libraryStore.upsertResource(updated)
-  })
+  void drawerHost.openDetail(resource)
 }
 
 function handleMediaPlaybackError(resource: ResourceView) {
@@ -385,64 +370,9 @@ function handleMediaPlaybackError(resource: ResourceView) {
 }
 
 function openAdvancedFilter() {
-  detailOpen.value = false
-  previewOpen.value = false
+  drawerHost.closeAll()
   advancedFilterOpen.value = true
 }
-
-function setDetailOpen(open: boolean) {
-  detailOpen.value = open
-  if (!open && editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
-}
-
-watch([previewOpen, detailOpen, activeResourceId], ([preview, detail, id]) => {
-  const currentPath = router?.currentRoute?.value?.path
-  if (currentPath && currentPath !== '/gallery') return
-  if (detail && id) {
-    setMcpUiDrawerState('detail', id)
-  } else if (preview && id) {
-    setMcpUiDrawerState('preview', id)
-  } else if (mcpUiDrawerState.kind !== 'web_preview') {
-    setMcpUiDrawerState('none')
-  }
-})
-
-registerMcpUiDrawerController('gallery', {
-  canHandleResource(resourceId: string) {
-    const target = libraryStore.activeResources.find(item => item.id === resourceId)
-    return Boolean(target && (target.kind === 'image' || target.kind === 'video' || target.kind === 'audio'))
-  },
-  openPreview(resourceId: string) {
-    const resource = libraryStore.activeResources.find(item => item.id === resourceId)
-    if (!resource) return
-    if (detailOpen.value) setDetailOpen(false)
-    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
-      setMcpUiDrawerState('none')
-      void runtime.system.closeWebPreview?.()?.catch(() => {})
-    }
-    openPreview(resource)
-  },
-  openDetail(resourceId: string) {
-    const resource = libraryStore.activeResources.find(item => item.id === resourceId)
-    if (!resource) return
-    previewOpen.value = false
-    if (mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void runtime.system.closeWebPreview?.()?.catch(() => {})
-    openResourceDetail(resource)
-  },
-  closePreview() {
-    previewOpen.value = false
-    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void runtime.system.closeWebPreview?.()?.catch(() => {})
-  },
-  closeDetail() {
-    setDetailOpen(false)
-  }
-})
 
 function startResourceRename(resource: ResourceView, surface: 'card' | 'drawer' = 'card') {
   if (surface === 'card') {
@@ -536,10 +466,8 @@ async function handleConvertToLocalFile(resource: ResourceView) {
 const { scheduleDeleteResources } = useDeferredResourceDelete({ deleteResources })
 
 function finishDelete(acceptedIds: string[]) {
-  if (activeResourceId.value && acceptedIds.includes(activeResourceId.value)) {
-    detailOpen.value = false
-    previewOpen.value = false
-    activeResourceId.value = null
+  if (drawerHost.resourceId.value && acceptedIds.includes(drawerHost.resourceId.value)) {
+    drawerHost.closeAll()
   }
 }
 
@@ -759,7 +687,7 @@ function goForward() {
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
-      @update:open="setDetailOpen"
+      @update:open="detailOpen = $event"
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
