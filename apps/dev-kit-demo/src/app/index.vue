@@ -189,6 +189,7 @@ useHead({
   ]
 })
 function syncCurrentSeoMeta(titleOverride?: string) {
+  if (route.matched.length === 0) return
   const seo = resolvedSeoMeta.value
   syncDocumentSeoMeta({
     title: titleOverride || seo.title,
@@ -196,13 +197,9 @@ function syncCurrentSeoMeta(titleOverride?: string) {
     preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
   })
 }
-watch(
-  [() => route.path, currentLocale, resolvedSeoMeta],
-  () => {
-    syncCurrentSeoMeta()
-  },
-  { immediate: true }
-)
+watch([() => route.path, currentLocale, resolvedSeoMeta], () => {
+  syncCurrentSeoMeta()
+})
 let lastObservedTitle = ''
 let titleObserver: MutationObserver | null = null
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -213,7 +210,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
       syncCurrentSeoMeta(renderedTitle)
     }
   })
-  titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true })
+  const titleEl = document.head.querySelector('title')
+  if (titleEl) {
+    titleObserver.observe(titleEl, { childList: true, characterData: true, subtree: true })
+  } else {
+    titleObserver.observe(document.head, { childList: true })
+  }
   onScopeDispose(() => {
     titleObserver?.disconnect()
     titleObserver = null
@@ -263,6 +265,7 @@ onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
   if (disposed) return
+  syncCurrentSeoMeta()
   scheduleSidebarScroll('center')
   sectionHash.start()
 })

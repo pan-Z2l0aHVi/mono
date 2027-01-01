@@ -43,8 +43,8 @@ function isDevKitPkg(value: string): value is DevKitPkg {
 }
 
 /**
- * 从当前路由路径、路由元数据与语种同步派生 `Dev Kit` 页面的完整标题与双语 SEO description。
- * 不反向读取 `document.title`，避免与 `@unhead/vue` DOM commit 产生异步竞态。
+ * 从当前路由路径、路由元数据与语种同步派生 `Dev Kit` 页面的回退标题与双语 SEO description。
+ * 子页面通过 `useHead` 更新 `<title>` 后，由外层壳体的 `<title>` 观察器将最终渲染标题同步到 OG/Twitter 标签。
  */
 export function resolveDevKitRouteSeoMeta(input: DevKitRouteSeoMetaInput): DevKitRouteSeoMeta {
   const { path, locale, meta, isNotFound } = input

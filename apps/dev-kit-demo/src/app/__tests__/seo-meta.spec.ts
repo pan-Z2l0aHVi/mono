@@ -36,6 +36,8 @@ describe('dev-kit-demo runtime SEO meta sync', () => {
     })
     expect(zhModule.title).toBe('dom · browser-kit · Dev Kit')
     expect(zhModule.description).toContain('@greypan/browser-kit dom')
+    expect(zhModule.description).toMatch(/[\u4e00-\u9fff]/)
+    expect(zhModule.description).toContain('模块文档')
   })
 
   it('preserves static zh-CN description on first landing, then syncs on en/zh-CN switches with zero duplicates', () => {

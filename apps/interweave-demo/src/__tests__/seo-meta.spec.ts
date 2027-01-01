@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vite-plus/test'
 
-import { buildInterweaveDemoSeoTags } from '../seo-meta'
+import { buildInterweaveDemoSeoTags, demoSeoMetaPlugin } from '../seo-meta'
 
 const testDir = path.dirname(fileURLToPath(import.meta.url))
 const demoDir = path.resolve(testDir, '../..')
@@ -85,5 +85,28 @@ describe('interweave-demo SEO meta injection', () => {
   it('references an existing og-cover.png asset in apps/official-website', () => {
     const ogCoverPath = path.resolve(demoDir, '../official-website/public/interweave/og-cover.png')
     expect(existsSync(ogCoverPath)).toBe(true)
+  })
+
+  it('wires configResolved basePath into transformIndexHtml via demoSeoMetaPlugin', async () => {
+    const plugin = demoSeoMetaPlugin({ siteOrigin: 'https://greypan.com' })
+    const configResolved = plugin.configResolved
+    const transformIndexHtml = plugin.transformIndexHtml
+    expect(typeof configResolved).toBe('function')
+    expect(typeof transformIndexHtml).toBe('function')
+
+    if (typeof configResolved === 'function') {
+      await configResolved.call({} as never, { base: '/mono/interweave-demo/' } as never)
+    }
+    const result =
+      typeof transformIndexHtml === 'function'
+        ? await transformIndexHtml.call({} as never, '<html><head></head><body></body></html>', {} as never)
+        : undefined
+    expect(result && typeof result === 'object' && 'tags' in result).toBe(true)
+    const tags = (result as { tags: ReturnType<typeof buildInterweaveDemoSeoTags> }).tags
+    expect(getMetaContent(tags, 'name', 'robots')).toBe('noindex,follow')
+    expect(getMetaContent(tags, 'property', 'og:url')).toBe('https://greypan.com/mono/interweave-demo/')
+    expect(getMetaContent(tags, 'property', 'og:image')).toBe(
+      'https://greypan.com/mono/official-website/interweave/og-cover.png'
+    )
   })
 })

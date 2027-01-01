@@ -210,28 +210,28 @@ useHead({
     }
   ]
 })
-watch(
-  [() => route.path, currentLocale, resolvedFullTitle],
-  ([path, loc, fullTitle]) => {
-    const componentSlug =
-      'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
-    const subdocSlug =
-      'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
-    const description = resolveWebUiRouteSeoDescription({
-      framework: 'Vue 3',
-      locale: loc,
-      pathname: path,
-      componentSlug,
-      subdocSlug
-    })
-    syncDocumentSeoMeta({
-      title: fullTitle,
-      description,
-      preserveExistingDescription: initialDescriptionGuard.shouldPreserve(loc, path)
-    })
-  },
-  { immediate: true }
-)
+function syncCurrentSeoMeta() {
+  if (route.matched.length === 0) return
+  const componentSlug =
+    'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
+  const subdocSlug =
+    'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+  const description = resolveWebUiRouteSeoDescription({
+    framework: 'Vue 3',
+    locale: currentLocale.value,
+    pathname: route.path,
+    componentSlug,
+    subdocSlug
+  })
+  syncDocumentSeoMeta({
+    title: resolvedFullTitle.value,
+    description,
+    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
+  })
+}
+watch([() => route.path, currentLocale, resolvedFullTitle], () => {
+  syncCurrentSeoMeta()
+})
 watch(
   isKnownRoute,
   known => {
@@ -311,6 +311,7 @@ onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
   if (disposed) return
+  syncCurrentSeoMeta()
   scheduleSidebarScroll('center')
   sectionHash.start()
 })
