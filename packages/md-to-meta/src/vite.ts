@@ -29,12 +29,20 @@ export function resolveArtifactsMode(env: { VITEST?: string | undefined }): 'che
 }
 
 /**
+ * 测试期校验通过时是否静默：与全仓 `MONO_VERBOSE_LOGS` 归一化口径一致（空串、`0`、`false` 视作静默）。
+ * 失败分支仍无条件抛错，不受该开关影响。
+ */
+export function resolveCheckQuiet(env: { MONO_VERBOSE_LOGS?: string | undefined }): boolean {
+  return ['', '0', 'false'].includes(env.MONO_VERBOSE_LOGS ?? '')
+}
+
+/**
  * 判据只有一处：测试期只判不改，dev 与 build 期落盘。两条产出路径（`buildStart` 与 watcher 触发的
  * `regenerate`）都走它——判据若只贴在其中一条上，另一条就会在测试期改写工作区。
  * 落盘不自己发 HMR：字节写进产物目录后，宿主自己的 watcher 会接住这次改动。
  */
-function applyArtifacts(mode: 'check' | 'write', result: GenerateResult): void {
-  if (mode === 'check') checkArtifacts(result.files, result.output)
+function applyArtifacts(mode: 'check' | 'write', result: GenerateResult, checkQuiet: boolean): void {
+  if (mode === 'check') checkArtifacts(result.files, result.output, { quiet: checkQuiet })
   else writeArtifacts(result.files, result.output)
 }
 
@@ -74,8 +82,9 @@ export function mdToMetaTheme(options: MdToMetaThemeOptions = {}): Plugin {
  * 测试档的判定在 `resolveArtifactsMode`，插件实例化时解析一次。
  */
 export function mdToMeta(options: MdToMetaOptions | readonly MdToMetaOptions[]): Plugin {
-  // env 只在这里读一次，两条产出路径共用同一个 mode，测试期才不会有一条漏判去改写工作区。
+  // env 只在这里读一次，两条产出路径共用同一个 mode 与 quiet 判定，测试期才不会漏判或反复刷屏。
   const artifactsMode = resolveArtifactsMode(process.env)
+  const checkQuiet = resolveCheckQuiet(process.env)
   let resolvedList: ResolvedOptions[] | undefined
   const requireResolved = () => {
     if (!resolvedList) throw new Error('md-to-meta: 插件钩子在 configResolved 之前被调用')
@@ -84,7 +93,7 @@ export function mdToMeta(options: MdToMetaOptions | readonly MdToMetaOptions[]):
 
   async function runAll(entries: readonly ResolvedOptions[]) {
     const results = await Promise.all(entries.map(entry => generate(entry)))
-    for (const result of results) applyArtifacts(artifactsMode, result)
+    for (const result of results) applyArtifacts(artifactsMode, result, checkQuiet)
   }
 
   async function regenerate(server: ViteDevServer) {

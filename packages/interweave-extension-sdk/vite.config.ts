@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTestVerbose = !['', '0', 'false'].includes(process.env.MONO_VERBOSE_LOGS ?? '')
+const isVerbose = isCI || isTestVerbose
 const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
 
 export default defineConfig({
@@ -23,8 +24,8 @@ export default defineConfig({
     tsconfig: './tsconfig.app.json'
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     include: ['src/**/*.spec.ts'],
     ...(isTurbo ? { maxWorkers: 2 } : {})

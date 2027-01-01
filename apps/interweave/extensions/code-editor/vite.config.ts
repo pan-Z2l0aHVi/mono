@@ -6,7 +6,8 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTestVerbose = !['', '0', 'false'].includes(process.env.MONO_VERBOSE_LOGS ?? '')
+const isVerbose = isCI || isTestVerbose
 const isTurbo = Boolean(process.env.TURBO_HASH?.trim())
 
 const HOST_SHARED_EXTERNALS = HOST_SHARED_RUNTIME_MODULES.map(item => item.specifier)
@@ -69,8 +70,8 @@ export default defineConfig(({ command, mode }) => ({
   },
   test: {
     environment: 'jsdom',
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     include: ['src/**/*.spec.ts'],
     ...(isTurbo ? { maxWorkers: 2 } : {})

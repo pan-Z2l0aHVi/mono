@@ -1,6 +1,14 @@
 /**
- * 归一化构建与测试环境变量：空串、`0`、`false` 均视作非 CI。
+ * 归一化布尔型环境变量：空串、`0`、`false` 均视作关闭。
  * 与 `docs/agents/build.md` 及根 `vite.config.ts` 保持同一口径，禁止用裸 `Boolean(process.env.CI)`。
+ */
+function isEnvFlagEnabled(value: string | undefined): boolean {
+  return !['', '0', 'false'].includes(value ?? '')
+}
+
+/**
+ * 构建期环境变量归一化：`isCI` 控制生产/发布行为，`isVerbose`（`CI || MONO_VERBOSE_LOGS`）控制构建资产日志；
+ * 测试期日志详细度独立于 `CI`，仅由 `MONO_VERBOSE_LOGS` 控制（见 `baseTestConfig`）。
  */
 export interface BuildEnv {
   readonly isCI: boolean
@@ -8,8 +16,8 @@ export interface BuildEnv {
 }
 
 export function resolveBuildEnv(env: Record<string, string | undefined> = process.env): BuildEnv {
-  const isCI = !['', '0', 'false'].includes(env.CI ?? '')
-  const isVerbose = isCI || Boolean(env.MONO_VERBOSE_LOGS)
+  const isCI = isEnvFlagEnabled(env.CI)
+  const isVerbose = isCI || isEnvFlagEnabled(env.MONO_VERBOSE_LOGS)
   return { isCI, isVerbose }
 }
 
@@ -57,11 +65,12 @@ export interface BaseTestConfig {
  * 避免浅展开覆盖掉归一化的 `CI` 键。
  */
 export function baseTestConfig(env: Record<string, string | undefined> = process.env): BaseTestConfig {
-  const { isCI, isVerbose } = resolveBuildEnv(env)
+  const { isCI } = resolveBuildEnv(env)
+  const isTestVerbose = isEnvFlagEnabled(env.MONO_VERBOSE_LOGS)
   const isTurbo = Boolean(env.TURBO_HASH?.trim())
   return {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
     ...(isTurbo ? { maxWorkers: 2 as const } : {})

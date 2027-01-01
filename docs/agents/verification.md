@@ -13,7 +13,7 @@
 
 - **聚焦测试**：受影响包用 `pnpm exec turbo test --filter=@greypan/<name>`；单 spec 用 `pnpm exec vp test run <路径>`（以 `Test Files 1 passed (1)` 核实生效）。**禁止 `pnpm run test -- <路径>`**（参数透传全包会失败）。
 - **脚本测试**：`*.test.mjs` 由 `pnpm run test-scripts` 执行（不在 `pnpm run test` 内）；未跟踪新脚本测试直接用 `node <路径>`。
-- **浏览器测试陷阱**：无头浏览器默认光标停在左上角易触发 phantom hover，不模拟指针的 `*.browser.spec.ts` 须隔离 `pointer-events`；本地 `vp test` 默认静默通过用例，需全量日志按 [`build.md`](./build.md#命令与上游依赖) 传 `MONO_VERBOSE_LOGS=1`。
+- **浏览器测试陷阱**：无头浏览器默认光标停在左上角易触发 phantom hover，不模拟指针的 `*.browser.spec.ts` 须隔离 `pointer-events`；本地与 CI 下 `vp test` 均默认紧凑静默通过用例，需全量日志按 [`build.md`](./build.md#命令与上游依赖) 传 `MONO_VERBOSE_LOGS=1`。
 
 ## 前端冒烟门
 

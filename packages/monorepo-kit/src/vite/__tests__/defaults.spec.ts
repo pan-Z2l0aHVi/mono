@@ -15,14 +15,21 @@ import {
 } from '../index'
 
 describe('monorepo-kit/vite defaults', () => {
-  it('resolveBuildEnv normalizes empty, 0, and false CI values as non-CI', () => {
+  it('resolveBuildEnv normalizes empty, 0, and false CI and MONO_VERBOSE_LOGS values', () => {
     assert.deepEqual(resolveBuildEnv({}), { isCI: false, isVerbose: false })
     assert.deepEqual(resolveBuildEnv({ CI: '' }), { isCI: false, isVerbose: false })
     assert.deepEqual(resolveBuildEnv({ CI: '0' }), { isCI: false, isVerbose: false })
     assert.deepEqual(resolveBuildEnv({ CI: 'false' }), { isCI: false, isVerbose: false })
     assert.deepEqual(resolveBuildEnv({ CI: 'true' }), { isCI: true, isVerbose: true })
     assert.deepEqual(resolveBuildEnv({ CI: '1' }), { isCI: true, isVerbose: true })
+    assert.deepEqual(resolveBuildEnv({ MONO_VERBOSE_LOGS: '' }), { isCI: false, isVerbose: false })
+    assert.deepEqual(resolveBuildEnv({ MONO_VERBOSE_LOGS: '0' }), { isCI: false, isVerbose: false })
+    assert.deepEqual(resolveBuildEnv({ MONO_VERBOSE_LOGS: 'false' }), { isCI: false, isVerbose: false })
     assert.deepEqual(resolveBuildEnv({ CI: 'false', MONO_VERBOSE_LOGS: '1' }), {
+      isCI: false,
+      isVerbose: true
+    })
+    assert.deepEqual(resolveBuildEnv({ CI: 'false', MONO_VERBOSE_LOGS: 'true' }), {
       isCI: false,
       isVerbose: true
     })
@@ -34,9 +41,10 @@ describe('monorepo-kit/vite defaults', () => {
     assert.equal(resolveAppLogLevel('build', 'production', {}), 'warn')
     assert.equal(resolveAppLogLevel('build', 'production', { CI: 'true' }), 'info')
     assert.equal(resolveAppLogLevel('serve', 'test', { MONO_VERBOSE_LOGS: '1' }), 'info')
+    assert.equal(resolveAppLogLevel('serve', 'test', { MONO_VERBOSE_LOGS: '0' }), 'warn')
   })
 
-  it('baseTestConfig returns normalized reporters, silent, CI env, attachmentsDir, and turbo maxWorkers', () => {
+  it('baseTestConfig stays compact by default (including CI) and expands only on MONO_VERBOSE_LOGS', () => {
     assert.deepEqual(baseTestConfig({}), {
       reporters: ['agent'],
       silent: 'passed-only',
@@ -44,20 +52,32 @@ describe('monorepo-kit/vite defaults', () => {
       attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true' }), {
-      reporters: ['default'],
-      silent: false,
+      reporters: ['agent'],
+      silent: 'passed-only',
       env: { CI: 'true' },
       attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: '' }), {
-      reporters: ['default'],
-      silent: false,
+      reporters: ['agent'],
+      silent: 'passed-only',
       env: { CI: 'true' },
       attachmentsDir: '.vitest-attachments'
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: '   ' }), {
-      reporters: ['default'],
-      silent: false,
+      reporters: ['agent'],
+      silent: 'passed-only',
+      env: { CI: 'true' },
+      attachmentsDir: '.vitest-attachments'
+    })
+    assert.deepEqual(baseTestConfig({ CI: 'true', MONO_VERBOSE_LOGS: '0' }), {
+      reporters: ['agent'],
+      silent: 'passed-only',
+      env: { CI: 'true' },
+      attachmentsDir: '.vitest-attachments'
+    })
+    assert.deepEqual(baseTestConfig({ CI: 'true', MONO_VERBOSE_LOGS: 'false' }), {
+      reporters: ['agent'],
+      silent: 'passed-only',
       env: { CI: 'true' },
       attachmentsDir: '.vitest-attachments'
     })
@@ -75,6 +95,13 @@ describe('monorepo-kit/vite defaults', () => {
       maxWorkers: 2
     })
     assert.deepEqual(baseTestConfig({ CI: 'true', TURBO_HASH: 'abc123' }), {
+      reporters: ['agent'],
+      silent: 'passed-only',
+      env: { CI: 'true' },
+      attachmentsDir: '.vitest-attachments',
+      maxWorkers: 2
+    })
+    assert.deepEqual(baseTestConfig({ CI: 'true', MONO_VERBOSE_LOGS: 'true', TURBO_HASH: 'abc123' }), {
       reporters: ['default'],
       silent: false,
       env: { CI: 'true' },

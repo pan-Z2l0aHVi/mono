@@ -35,3 +35,19 @@ it('defineExec 的 options.env 补进注入环境，而不是整份替换', () =
   assert.equal(result.ok, true, `command failed: ${commandOutput(result)}`)
   assert.equal(result.stdout, 'from-ctx/from-options')
 })
+
+it('默认隔离捕获 stderr，不向父进程泄漏且失败时写入 ExecResult.stderr', () => {
+  const okResult = exec(process.execPath, ['-e', 'process.stderr.write("quiet-ok-stderr"); process.stdout.write("ok")'])
+  assert.equal(okResult.ok, true)
+  assert.equal(okResult.stdout, 'ok')
+  assert.equal(okResult.stderr, undefined)
+
+  const failResult = exec(process.execPath, [
+    '-e',
+    'process.stderr.write("captured-failure-stderr\\n"); process.exit(2)'
+  ])
+  assert.equal(failResult.ok, false)
+  assert.equal(failResult.status, 2)
+  assert.match(failResult.stderr ?? '', /captured-failure-stderr/)
+  assert.match(failureEvidence(failResult), /captured-failure-stderr/)
+})
