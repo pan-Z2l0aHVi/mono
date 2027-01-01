@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { it } from 'vite-plus/test'
 
@@ -37,17 +40,37 @@ it('defineExec 的 options.env 补进注入环境，而不是整份替换', () =
 })
 
 it('默认隔离捕获 stderr，不向父进程泄漏且失败时写入 ExecResult.stderr', () => {
-  const okResult = exec(process.execPath, ['-e', 'process.stderr.write("quiet-ok-stderr"); process.stdout.write("ok")'])
-  assert.equal(okResult.ok, true)
-  assert.equal(okResult.stdout, 'ok')
-  assert.equal(okResult.stderr, undefined)
+  // 在独立子进程中调用 exec() 并显式监听其 OS 级 stderr（fd 2）：
+  // 若 exec() 未设 stdio: ['ignore', 'pipe', 'pipe']，孙进程会直接继承 fd 2 把内容写到此处，触发断言失败。
+  const execModuleUrl = pathToFileURL(path.resolve(import.meta.dirname, '../exec.ts')).href
+  const probe = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      [
+        `import { exec } from ${JSON.stringify(execModuleUrl)}`,
+        `const okRes = exec(process.execPath, ['-e', 'process.stderr.write("quiet-ok-stderr"); process.stdout.write("ok")'])`,
+        `const failRes = exec(process.execPath, ['-e', 'process.stderr.write("captured-failure-stderr\\\\n"); process.exit(2)'])`,
+        `process.stdout.write(JSON.stringify({ okRes, failRes }))`
+      ].join('\n')
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+  )
 
-  const failResult = exec(process.execPath, [
-    '-e',
-    'process.stderr.write("captured-failure-stderr\\n"); process.exit(2)'
-  ])
-  assert.equal(failResult.ok, false)
-  assert.equal(failResult.status, 2)
-  assert.match(failResult.stderr ?? '', /captured-failure-stderr/)
-  assert.match(failureEvidence(failResult), /captured-failure-stderr/)
+  assert.equal(probe.status, 0, `probe failed: ${probe.stderr}`)
+  assert.equal(probe.stderr, '', '子进程 stderr 不得经 fd 2 泄漏到父进程')
+
+  const { okRes, failRes } = JSON.parse(probe.stdout) as {
+    okRes: ReturnType<typeof exec>
+    failRes: ReturnType<typeof exec>
+  }
+  assert.equal(okRes.ok, true)
+  assert.equal(okRes.stdout, 'ok')
+  assert.equal(okRes.stderr, undefined)
+
+  assert.equal(failRes.ok, false)
+  assert.equal(failRes.status, 2)
+  assert.match(failRes.stderr ?? '', /captured-failure-stderr/)
+  assert.match(failureEvidence(failRes), /captured-failure-stderr/)
 })
