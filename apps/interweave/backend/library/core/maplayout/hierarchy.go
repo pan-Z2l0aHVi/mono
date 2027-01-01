@@ -248,17 +248,17 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 	}
 	// 将基准区间收窄为 [coreMin/(1-j), coreMax/(1+j)]，使 height=1 节点在叠加
 	// ±jitter 倍率后仍严格落在 [coreMin, coreMax] 内，且各 height 的角速度上界仍为
-	// hierarchyMaxNodeOmega * hierarchyHeightDecay^(h-1)，累计角速度上界保持 0.40 rad/s。
+	// hierarchyMaxNodeOmega * hierarchyHeightDecay^(h-1)，累计角速度上界保持 hierarchyMaxCumOmega。
 	baseMin := coreMinAngularSpeed / (1 - hierarchyNodeSpeedJitter)
 	baseMax := coreMaxAngularSpeed / (1 + hierarchyNodeSpeedJitter)
 	targetBase := baseMin + hierarchyUnit(sys.minTagID+":hierarchy-root-speed")*(baseMax-baseMin)
-	spin := spinDirection(sys.minTagID + ":system-spin")
+	rootSpin := spinDirection(sys.minTagID + ":system-spin")
 
 	// 计算每个集群节点到其子树最远叶恒星的最坏情况共线杠杆半径（沿父链累加边长）。
 	// 几何上每个集群两子质心间距至少为 hierarchyCorridor=32，故 maxLeafDist[node] >= 16 > 1；
 	// 结合按子树高度几何衰减的单层线速预算，任意深度下叶恒星叠加线速严格受限于
-	// hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) = 120.0 wu/s，累计角速度严格受限于
-	// hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay) = 0.40 rad/s。
+	// hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) ≈ 189.66 wu/s，累计角速度严格受限于
+	// hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay) ≈ 0.586 rad/s。
 	maxLeafDist := make(map[*hierarchyNode]float64, len(nodes))
 	for _, node := range nodes {
 		if node.kind != "leaf" {
@@ -273,24 +273,29 @@ func applyHierarchyClockScale(sys *systemWork, nodes []*hierarchyNode) {
 		}
 	}
 
-	// 自底向上高度锚定 + 节点级确定差异：height=1 的最内层叶恒星父节点围绕 2 星小星系
-	// 基准速率按 node id 哈希做 ±jitter 分布，逐层向外按 hierarchyHeightDecay / hierarchyLinearVDecay
-	// 衰减；因 (1/r)*(1-j)/(1+j) ≈ 1.026 > 1，任意父子节点仍严格保持子层更快。
+	// 自底向上高度锚定 + 节点级确定差异 + 内部子簇独立旋向：
+	// height=1 的最内层叶恒星父节点按 node id 哈希做 ±jitter 分布（线速受限路径同比例保留差异），
+	// 逐层向外按 hierarchyHeightDecay / hierarchyLinearVDecay 衰减；
+	// 因 (1/0.42)*(0.72/1.28) ≈ 1.339 > 1，任意相邻父子节点仍严格保持子层更快且反号不抵消。
 	for _, node := range nodes {
 		if node.kind != "cluster" {
 			node.angularSpeed = 0
 			continue
 		}
-		speed := targetBase * math.Pow(hierarchyHeightDecay, float64(node.height-1))
-		speed *= hierarchyNodeSpeedFactor(node.id)
+		nodeFactor := hierarchyNodeSpeedFactor(node.id)
+		speed := targetBase * math.Pow(hierarchyHeightDecay, float64(node.height-1)) * nodeFactor
 		if speed > hierarchyMaxNodeOmega {
 			speed = hierarchyMaxNodeOmega
 		}
-		nodeLinearCap := hierarchyMaxNodeLinearV * math.Pow(hierarchyLinearVDecay, float64(node.height-1))
+		nodeLinearCap := hierarchyMaxNodeLinearV * math.Pow(hierarchyLinearVDecay, float64(node.height-1)) * (nodeFactor / (1 + hierarchyNodeSpeedJitter))
 		if r := maxLeafDist[node]; r > 1 && speed*r > nodeLinearCap {
 			speed = nodeLinearCap / r
 		}
-		node.angularSpeed = speed * spin
+		nodeSpin := rootSpin
+		if node.parent != nil {
+			nodeSpin = spinDirection(node.id + ":hierarchy-node-spin")
+		}
+		node.angularSpeed = speed * nodeSpin
 	}
 
 	sys.coreAngularSpeed = root.angularSpeed

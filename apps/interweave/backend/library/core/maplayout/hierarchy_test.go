@@ -242,7 +242,7 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 		if w > hierarchyMaxNodeOmega {
 			w = hierarchyMaxNodeOmega
 		}
-		linearCap := hierarchyMaxNodeLinearV * math.Pow(hierarchyLinearVDecay, float64(h-1))
+		linearCap := hierarchyMaxNodeLinearV * math.Pow(hierarchyLinearVDecay, float64(h-1)) * (nodeFactor / (1 + hierarchyNodeSpeedJitter))
 		if dist := maxLeafDistByID[n.ID]; dist > 1 && w*dist > linearCap {
 			w = linearCap / dist
 		}
@@ -298,8 +298,8 @@ func TestHierarchyBalancedTreeMassAndDepthContrastSpeeds(t *testing.T) {
 					node.ID, math.Abs(node.AngularSpeed), parent.ID, math.Abs(parent.AngularSpeed))
 			}
 		}
-		if node.AngularSpeed*root.AngularSpeed <= 0 {
-			t.Fatalf("node %s angular speed %f spin mismatch root %f", node.ID, node.AngularSpeed, root.AngularSpeed)
+		if node.AngularSpeed == 0 {
+			t.Fatalf("cluster node %s must have non-zero angular speed", node.ID)
 		}
 		if step := math.Abs(node.AngularSpeed) / 60.0; step > 0.105 {
 			t.Fatalf("node %s 60Hz phase step %f exceeds safe bound", node.ID, step)
@@ -812,8 +812,8 @@ func TestHierarchyInnerNodeSpeedStaysCalmAcrossDeepTrees(t *testing.T) {
 				if absW > hierarchyMaxNodeOmega+1e-9 {
 					t.Fatalf("node %s angular speed %.4f exceeds calm cap %.4f", node.ID, absW, hierarchyMaxNodeOmega)
 				}
-				if period := 2 * math.Pi / absW; period < 44.0 {
-					t.Fatalf("node %s revolution period %.2fs too fast (< 44s)", node.ID, period)
+				if period := 2 * math.Pi / absW; period < 18.0 {
+					t.Fatalf("node %s revolution period %.2fs too fast (< 18s)", node.ID, period)
 				}
 				if node.ParentID != "" {
 					parent := byID[node.ParentID]
@@ -909,8 +909,9 @@ func TestHierarchyTwoStarMatchesHeightAnchoredBaseline(t *testing.T) {
 			if expectedSpeed > hierarchyMaxNodeOmega {
 				expectedSpeed = hierarchyMaxNodeOmega
 			}
-			if maxDist > 1 && expectedSpeed*maxDist > hierarchyMaxNodeLinearV {
-				expectedSpeed = hierarchyMaxNodeLinearV / maxDist
+			expectedLinearCap := hierarchyMaxNodeLinearV * (nodeFactor / (1 + hierarchyNodeSpeedJitter))
+			if maxDist > 1 && expectedSpeed*maxDist > expectedLinearCap {
+				expectedSpeed = expectedLinearCap / maxDist
 			}
 			expectedSigned := expectedSpeed * spinDirection(minTagID+":system-spin")
 			expectedAbs := math.Abs(expectedSigned)
@@ -1094,4 +1095,118 @@ func BenchmarkUniverse1024StarSystem(b *testing.B) {
 	stars, resources := exclusiveStarInput(tags, 1)
 	resources = addShared(resources, "res-connector", 2900000000, tags...)
 	benchmarkUniverseInput(b, UniverseInput{Stars: stars, Resources: resources})
+}
+
+func TestGalacticAngularSpeedHalved(t *testing.T) {
+	tags := tagList(3)
+	stars, resources := exclusiveStarInput(tags, 2)
+	resources = addShared(resources, "res-gal-sh", 2700000001, tags[0], tags[1])
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	if math.Abs(res.GalacticAngularSpeed-(-0.0125)) > 1e-12 {
+		t.Fatalf("GalacticAngularSpeed=%v want -0.0125", res.GalacticAngularSpeed)
+	}
+	for _, sys := range res.Systems {
+		if math.Abs(sys.AngularSpeed-(-0.0125)) > 1e-12 {
+			t.Fatalf("system %d AngularSpeed=%v want -0.0125", sys.ID, sys.AngularSpeed)
+		}
+	}
+}
+
+func TestHierarchyInnerClustersHaveIndependentSpinsAndNonCancelingAdjacentSpeeds(t *testing.T) {
+	tags := tagList(16)
+	stars, resources := exclusiveStarInput(tags, 3)
+	for i := 1; i < len(tags); i++ {
+		resources = addShared(resources, fmt.Sprintf("res-spin-%02d", i), int64(2710000000+i), tags[i-1], tags[i])
+	}
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	sys := findSystemWithStars(res, 16)
+	nodes := nodesForSystem(res, sys.ID)
+	byID := make(map[string]StarNodeLayout, len(nodes))
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	posCount, negCount := 0, 0
+	for _, n := range nodes {
+		if n.Kind != "cluster" || n.ParentID == "" {
+			continue
+		}
+		if n.AngularSpeed > 0 {
+			posCount++
+		} else if n.AngularSpeed < 0 {
+			negCount++
+		}
+		parent := byID[n.ParentID]
+		// 相邻父子反号时，合成净角速度必须仍保留子层自身速率的 ≥25%（不出现净速趋零）
+		if n.AngularSpeed*parent.AngularSpeed < 0 {
+			netRatio := math.Abs(n.AngularSpeed+parent.AngularSpeed) / math.Abs(n.AngularSpeed)
+			if netRatio < 0.25 {
+				t.Fatalf("adjacent counter-rotating pair %s (%.6f) / parent %s (%.6f) net ratio %.4f < 0.25",
+					n.ID, n.AngularSpeed, parent.ID, parent.AngularSpeed, netRatio)
+			}
+		}
+	}
+	if posCount == 0 || negCount == 0 {
+		t.Fatalf("expected both positive and negative inner cluster spins in 16-star system, got pos=%d neg=%d", posCount, negCount)
+	}
+}
+
+func TestHierarchyLinearCappedSiblingsPreserveSpeedSpread(t *testing.T) {
+	// 每星 25 颗专属行星，令 8 星系统的多个 height=1 兄弟集群均触及线速上限，验证仍保留显著差速。
+	tags := tagList(8)
+	stars, resources := exclusiveStarInput(tags, 25)
+	for i := 1; i < len(tags); i++ {
+		resources = addShared(resources, fmt.Sprintf("res-cap-%02d", i), int64(2720000000+i), tags[i-1], tags[i])
+	}
+	res, err := ComputeUniverse(context.Background(), UniverseInput{Stars: stars, Resources: resources})
+	if err != nil {
+		t.Fatalf("ComputeUniverse failed: %v", err)
+	}
+	sys := findSystemWithStars(res, 8)
+	nodes := nodesForSystem(res, sys.ID)
+	byID := make(map[string]StarNodeLayout, len(nodes))
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	var h1Speeds []float64
+	cappedCount := 0
+	for _, n := range nodes {
+		if n.Kind != "cluster" {
+			continue
+		}
+		left, right := byID[n.LeftID], byID[n.RightID]
+		if left.Kind == "leaf" && right.Kind == "leaf" {
+			w := math.Abs(n.AngularSpeed)
+			h1Speeds = append(h1Speeds, w)
+			maxDist := math.Max(math.Hypot(left.LocalX, left.LocalY), math.Hypot(right.LocalX, right.LocalY))
+			linearCap := hierarchyMaxNodeLinearV * (hierarchyNodeSpeedFactor(n.ID) / (1 + hierarchyNodeSpeedJitter))
+			if math.Abs(w*maxDist-linearCap) <= 1e-6 {
+				cappedCount++
+			}
+		}
+	}
+	if len(h1Speeds) < 4 {
+		t.Fatalf("expected >=4 height=1 clusters, got %d", len(h1Speeds))
+	}
+	if cappedCount < 2 {
+		t.Fatalf("expected >=2 height=1 sibling clusters to hit linear speed cap, got %d", cappedCount)
+	}
+	minW, maxW := h1Speeds[0], h1Speeds[0]
+	for _, w := range h1Speeds[1:] {
+		if w < minW {
+			minW = w
+		}
+		if w > maxW {
+			maxW = w
+		}
+	}
+	if maxW/minW < 1.15 {
+		t.Fatalf("expected linear-capped height=1 siblings to preserve speed spread (>=1.15x), got min=%.6f max=%.6f ratio=%.3f",
+			minW, maxW, maxW/minW)
+	}
 }
