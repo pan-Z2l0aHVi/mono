@@ -473,6 +473,10 @@ dialog.is-dragging .wui-drawer-drag-zone {
   display: none;
 }
 
+.wui-drawer-heading {
+  text-wrap: balance;
+}
+
 .wui-drawer-content {
   overflow: auto;
   overscroll-behavior: contain;

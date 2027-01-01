@@ -314,6 +314,10 @@ dialog[open].is-visible .wui-dialog-body {
   display: none;
 }
 
+.wui-dialog-heading {
+  text-wrap: balance;
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog.is-closing .wui-dialog-body,
   dialog[open].is-visible .wui-dialog-body {

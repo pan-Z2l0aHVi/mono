@@ -126,13 +126,19 @@
   overflow-wrap: break-word;
 }
 
+.wui-spinner-overlay-content .spinner-description {
+  text-wrap: balance;
+}
+
 :host([variant='box']) .spinner-description {
   color: var(--wui-spinner-box-color, #fff);
+  text-wrap: balance;
 }
 
 :host([variant='box']) ::slotted([slot='description']) {
   max-width: 240px;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: break-word;
 }
 
