@@ -7,5 +7,6 @@ export {
 };
 
 export {
-    ClipboardContentDTO
+    ClipboardContentDTO,
+    DownloadProgressEvent
 } from "./models.js";

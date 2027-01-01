@@ -56,7 +56,10 @@ import {
   type ResourceKind,
   type SourceType
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
+import type {
+  ClipboardContentDTO,
+  DownloadProgressEvent
+} from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service'
 
 /**
  * 可用性翻转的推送载荷。类型直接取生成绑定，事件名与字段名因此只有 Go 一份源。
@@ -235,11 +238,7 @@ export interface LibraryMediaCapabilities {
   saveThumbnail(thumbnailUrl: string, jpeg: Blob): Promise<void>
 }
 
-export interface DownloadProgressEventDTO {
-  resource_id: string
-  bytes_written: number
-  total_bytes: number
-  percent: number
+export interface DownloadProgressEventDTO extends Omit<DownloadProgressEvent, 'status'> {
   status: 'downloading' | 'completed' | 'failed'
 }
 

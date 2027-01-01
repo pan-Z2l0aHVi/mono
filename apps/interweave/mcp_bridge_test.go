@@ -620,3 +620,379 @@ func TestMcpUIViewBridge_NavigateDrawerAndWebPreviewFallback(t *testing.T) {
 		t.Fatalf("unexpected emitted commands: %+v", emitted)
 	}
 }
+
+func TestMcpUIViewBridge_OpenDrawerClosesSettingsOptimistically(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	emitOK := true
+	var emitted []libraryService.UIFilterCommandDTO
+	bridge := newMcpUIViewBridge(
+		func() bool { return true },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitted = append(emitted, cmd)
+			return emitOK
+		},
+	)
+	bridge.now = func() time.Time { return now }
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+		Settings: &libraryService.UISettingsStateDTO{
+			Open:           true,
+			Tab:            "library",
+			LibrarySubPage: "rss",
+		},
+	})
+
+	before := bridge.GetViewState()
+	if !before.Settings.Open || before.Drawer.Kind != "none" {
+		t.Fatalf("unexpected initial state: settings=%+v drawer=%+v", before.Settings, before.Drawer)
+	}
+
+	// Negative gate: when emitCommand fails, Settings.Open and Drawer stay untouched.
+	emitOK = false
+	if bridge.OpenDrawer("detail", "res-blocked", "drawer") {
+		t.Fatal("expected OpenDrawer=false when emitCommand returns false")
+	}
+	afterFail := bridge.GetViewState()
+	if !afterFail.Settings.Open || afterFail.Drawer.Kind != "none" {
+		t.Fatalf("failed OpenDrawer must not mutate state: settings=%+v drawer=%+v", afterFail.Settings, afterFail.Drawer)
+	}
+
+	// Happy path: OpenDrawer closes Settings.Open optimistically while preserving tab/subpage.
+	emitOK = true
+	if !bridge.OpenDrawer("detail", "res-42", "drawer") {
+		t.Fatal("expected OpenDrawer=true when emitCommand succeeds")
+	}
+	if len(emitted) != 2 || emitted[1].Action != "open_drawer" || emitted[1].DrawerKind != "detail" ||
+		emitted[1].ResourceID != "res-42" || emitted[1].Source != "mcp" {
+		t.Fatalf("unexpected emitted open_drawer command: %+v", emitted)
+	}
+	afterOK := bridge.GetViewState()
+	if afterOK.Settings.Open {
+		t.Fatalf("expected OpenDrawer to close Settings.Open optimistically, got %+v", afterOK.Settings)
+	}
+	if afterOK.Settings.Tab != "library" || afterOK.Settings.LibrarySubPage != "rss" {
+		t.Fatalf("expected OpenDrawer to preserve settings tab/subpage, got %+v", afterOK.Settings)
+	}
+	if afterOK.Drawer.Kind != "detail" || afterOK.Drawer.ResourceID != "res-42" {
+		t.Fatalf("unexpected drawer state after OpenDrawer: %+v", afterOK.Drawer)
+	}
+}
+
+func TestMcpUIViewBridge_DispatchGuardsInFlightEmit(t *testing.T) {
+	t.Run("window recreated during emitCommand skips stale pending and optimistic update", func(t *testing.T) {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		var bridge *mcpUIViewBridge
+		bridge = newMcpUIViewBridge(
+			func() bool { return true },
+			func(cmd libraryService.UIFilterCommandDTO) bool {
+				if cmd.WindowGeneration == 1 {
+					// Simulate window rebuild + fresh gen=2 sync while gen=1 command is emitting.
+					bridge.OnWindowCreated()
+					bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+						WindowGeneration: 2,
+						CommandSeq:       0,
+						ActiveView:       "library",
+						Library:          libraryService.UILibraryFilterStateDTO{Query: "gen2-fresh"},
+					})
+				}
+				return true
+			},
+		)
+		bridge.now = func() time.Time { return now }
+		bridge.OnWindowCreated()
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+			Library:          libraryService.UILibraryFilterStateDTO{Query: "gen1-init"},
+		})
+
+		if !bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{Query: "stale-gen1"}) {
+			t.Fatal("expected ApplyFilter=true when emitCommand succeeds")
+		}
+
+		st := bridge.GetViewState()
+		if st.ActiveView != "library" || st.Library.Query != "gen2-fresh" || st.Gallery.Query != "" {
+			t.Fatalf("stale gen=1 command must not overwrite gen=2 state: %+v", st)
+		}
+
+		// Verify pendingCommandSeq was not set by stale gen=1: gen=2 seq=0 report within TTL is accepted immediately.
+		now = now.Add(200 * time.Millisecond)
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 2,
+			CommandSeq:       0,
+			ActiveView:       "library",
+			Library:          libraryService.UILibraryFilterStateDTO{Query: "gen2-next"},
+		})
+		if got := bridge.GetViewState(); got.Library.Query != "gen2-next" {
+			t.Fatalf("gen=2 seq=0 report should not be blocked by stale gen=1 pending seq: %+v", got)
+		}
+	})
+
+	t.Run("window destroyed during emitCommand skips optimistic update", func(t *testing.T) {
+		var bridge *mcpUIViewBridge
+		bridge = newMcpUIViewBridge(
+			func() bool { return true },
+			func(cmd libraryService.UIFilterCommandDTO) bool {
+				bridge.OnWindowDestroyed()
+				return true
+			},
+		)
+		bridge.OnWindowCreated()
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+		})
+
+		if !bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{Query: "after-destroy"}) {
+			t.Fatal("expected ApplyFilter=true when emitCommand succeeds")
+		}
+		st := bridge.GetViewState()
+		if st.StateSynced || st.ActiveView != "library" || st.Gallery.Query != "" {
+			t.Fatalf("destroyed window must not receive optimistic update: %+v", st)
+		}
+	})
+
+	t.Run("overtaken by newer command during emitCommand skips stale pending and optimistic update", func(t *testing.T) {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		cmd1Started := make(chan struct{})
+		releaseCmd1 := make(chan struct{})
+		bridge := newMcpUIViewBridge(
+			func() bool { return true },
+			func(cmd libraryService.UIFilterCommandDTO) bool {
+				if cmd.CommandSeq == 1 {
+					close(cmd1Started)
+					<-releaseCmd1
+				}
+				return true
+			},
+		)
+		bridge.now = func() time.Time { return now }
+		bridge.OnWindowCreated()
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+		})
+
+		cmd1Done := make(chan bool, 1)
+		go func() {
+			cmd1Done <- bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{Query: "stale-cmd1"})
+		}()
+
+		// Negative gate: prove command 1 is in-flight inside emitCommand before issuing command 2.
+		<-cmd1Started
+
+		if !bridge.Navigate("extensions", "", "") {
+			t.Fatal("expected newer Navigate(extensions) command to succeed")
+		}
+		close(releaseCmd1)
+		if !<-cmd1Done {
+			t.Fatal("expected overtaken command 1 to still return true after emit")
+		}
+
+		st := bridge.GetViewState()
+		if st.ActiveView != "extensions" || st.Gallery.Query != "" {
+			t.Fatalf("overtaken cmd1 must not clobber newer cmd2 optimistic state: %+v", st)
+		}
+
+		// Verify pendingCommandSeq stayed at 2: seq=1 within TTL is rejected, seq=2 is accepted.
+		now = now.Add(200 * time.Millisecond)
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       1,
+			ActiveView:       "gallery",
+			Gallery:          libraryService.UIGalleryFilterStateDTO{Query: "old-ack-1"},
+		})
+		if got := bridge.GetViewState(); got.ActiveView != "extensions" {
+			t.Fatalf("seq=1 report within TTL must be rejected when pending seq is 2: %+v", got)
+		}
+
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       2,
+			ActiveView:       "extensions",
+			Library:          libraryService.UILibraryFilterStateDTO{Query: "ack-2"},
+		})
+		if got := bridge.GetViewState(); got.ActiveView != "extensions" || got.Library.Query != "ack-2" {
+			t.Fatalf("seq=2 report should be accepted with updated state: %+v", got)
+		}
+	})
+
+	t.Run("emitCommand returning false leaves pending lock and state untouched", func(t *testing.T) {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		bridge := newMcpUIViewBridge(
+			func() bool { return true },
+			func(cmd libraryService.UIFilterCommandDTO) bool {
+				return false
+			},
+		)
+		bridge.now = func() time.Time { return now }
+		bridge.OnWindowCreated()
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+			Library:          libraryService.UILibraryFilterStateDTO{Query: "before"},
+		})
+
+		if bridge.Navigate("extensions", "", "") {
+			t.Fatal("expected Navigate=false when emitCommand fails")
+		}
+		if got := bridge.GetViewState(); got.ActiveView != "library" {
+			t.Fatalf("failed emit must not mutate state: %+v", got)
+		}
+
+		// Subsequent seq=0 report within TTL is accepted because no pending lock was set.
+		now = now.Add(200 * time.Millisecond)
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+			Library:          libraryService.UILibraryFilterStateDTO{Query: "after"},
+		})
+		if got := bridge.GetViewState(); got.Library.Query != "after" {
+			t.Fatalf("seq=0 report should not be blocked after failed emit: %+v", got)
+		}
+	})
+}
+
+func TestMcpUIViewBridge_ConcurrentDispatchAndSyncRace(t *testing.T) {
+	var emitMu sync.Mutex
+	emittedCount := 0
+	invalidCmd := ""
+
+	bridge := newMcpUIViewBridge(
+		func() bool { return true },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitMu.Lock()
+			defer emitMu.Unlock()
+			emittedCount++
+			if cmd.Source != "mcp" || cmd.CommandSeq == 0 || cmd.WindowGeneration == 0 {
+				invalidCmd = fmt.Sprintf("invalid cmd metadata: %+v", cmd)
+			}
+			return true
+		},
+	)
+	bridge.SetWebPreviewChecker(func() bool { return true })
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+	})
+
+	const iterations = 40
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+
+	// 5 concurrent command dispatchers covering every command method
+	wg.Add(7)
+	go func() {
+		defer wg.Done()
+		<-start
+		avail := true
+		for i := 0; i < iterations; i++ {
+			view := "library"
+			if i%2 == 1 {
+				view = "gallery"
+			}
+			bridge.ApplyFilter(view, interweaveMCP.UIFilterCriteria{
+				Query:     fmt.Sprintf("q-%d", i),
+				Tags:      []string{"t1", "t2"},
+				Kinds:     []string{"image"},
+				Origins:   []string{"manual", "rss"},
+				Available: &avail,
+				AIFilter: &interweaveMCP.UIAIFilter{
+					ResourceIDs: []string{"r1", "r2"},
+					Label:       "ai",
+				},
+				UseAIOrder: true,
+			})
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		views := []string{"library", "gallery", "all"}
+		for i := 0; i < iterations; i++ {
+			bridge.ClearFilter(views[i%len(views)], i%2 == 0)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		for i := 0; i < iterations; i++ {
+			if i%2 == 0 {
+				bridge.Navigate("settings", "library", "rss")
+			} else {
+				bridge.Navigate("library", "", "")
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		for i := 0; i < iterations; i++ {
+			surface := "drawer"
+			if i%2 == 1 {
+				surface = "web_preview"
+			}
+			bridge.OpenDrawer("preview", fmt.Sprintf("res-%d", i), surface)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		drawers := []string{"preview", "detail", "settings", "all"}
+		for i := 0; i < iterations; i++ {
+			bridge.CloseDrawer(drawers[i%len(drawers)])
+		}
+	}()
+	// Concurrent frontend state syncs
+	go func() {
+		defer wg.Done()
+		<-start
+		for i := 0; i < iterations; i++ {
+			bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+				WindowGeneration: 1,
+				CommandSeq:       uint64(i),
+				ActiveView:       "library",
+				Library: libraryService.UILibraryFilterStateDTO{
+					Query: fmt.Sprintf("fe-%d", i),
+					Tags:  []string{"fe"},
+				},
+			})
+		}
+	}()
+	// Concurrent readers mutating returned copies to verify snapshot isolation
+	go func() {
+		defer wg.Done()
+		<-start
+		for i := 0; i < iterations; i++ {
+			st := bridge.GetViewState()
+			if len(st.Library.Tags) > 0 {
+				st.Library.Tags[0] = "caller-mutated"
+			}
+			if st.Library.Available != nil {
+				*st.Library.Available = false
+			}
+		}
+	}()
+
+	close(start)
+	wg.Wait()
+
+	emitMu.Lock()
+	defer emitMu.Unlock()
+	if invalidCmd != "" {
+		t.Fatal(invalidCmd)
+	}
+	if emittedCount != 5*iterations {
+		t.Fatalf("expected %d emitted commands, got %d", 5*iterations, emittedCount)
+	}
+}
