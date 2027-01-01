@@ -24,6 +24,10 @@ const (
 	maxDetailNoteBytes     = 32 << 10 // 32 KiB
 	maxLocationMatchResult = 100
 	maxBatchCreateItems    = 100
+	maxBatchResourceIDs    = 200
+	maxBatchTagNames       = 50
+	maxBatchExclusionPaths = 200
+	maxBatchRestoreItems   = 100
 )
 
 type toolErrorPayload struct {
@@ -61,6 +65,16 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 		if in.Offset < 0 {
 			return toolErrorResult("invalid_argument", "offset must be >= 0", nil), SearchResourcesOutput{}, nil
 		}
+		var resourceIDs []string
+		if len(in.ResourceIDs) > 0 {
+			resourceIDs = dedupeTrimmedStrings(in.ResourceIDs)
+			if len(resourceIDs) > maxBatchResourceIDs {
+				return toolErrorResult("limit_exceeded", "resourceIds exceeded maximum limit of 200 items", map[string]any{
+					"limit":    maxBatchResourceIDs,
+					"provided": len(resourceIDs),
+				}), SearchResourcesOutput{}, nil
+			}
+		}
 		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
 		defer cancel()
 
@@ -77,6 +91,7 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 			Origin:       storage.IngestionOrigin(strings.TrimSpace(in.Origin)),
 			Origins:      ingestionOriginsFromStrings(in.Origins),
 			Available:    in.Available,
+			ResourceIDs:  resourceIDs,
 			SortBy:       in.SortBy,
 			SortOrder:    in.SortOrder,
 			Limit:        in.Limit,
@@ -110,6 +125,87 @@ func registerLibraryReadTools(srv *mcpSDK.Server, lib LibraryReader, logf func(f
 			return mapToolError[ResourceDetailDTO](err, logf)
 		}
 		return nil, toResourceDetailDTO(*view), nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "library_get_resources_by_ids",
+		Description: "Batch-fetch full metadata, sources, and semantic tags for up to 200 resources by ID in a single call. Preserves input order and reports any unknown IDs in missingIds.",
+		Annotations: readOnlyAnnotations("Get Resources by IDs"),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in GetResourcesByIDsInput) (*mcpSDK.CallToolResult, GetResourcesByIDsOutput, error) {
+		ids := dedupeTrimmedStrings(in.IDs)
+		if len(ids) == 0 {
+			return toolErrorResult("invalid_argument", "ids must contain at least one non-empty resource ID", nil), GetResourcesByIDsOutput{}, nil
+		}
+		if len(ids) > maxBatchResourceIDs {
+			return toolErrorResult("limit_exceeded", "ids exceeded maximum limit of 200 items", map[string]any{
+				"limit":    maxBatchResourceIDs,
+				"provided": len(ids),
+			}), GetResourcesByIDsOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		views, err := lib.GetResourcesByIDs(callCtx, ids)
+		if err != nil {
+			return mapToolError[GetResourcesByIDsOutput](err, logf)
+		}
+		found := make(map[string]core.ResourceView, len(views))
+		for _, v := range views {
+			found[v.Resource.ID] = v
+		}
+		items := make([]ResourceDetailDTO, 0, len(views))
+		missing := make([]string, 0)
+		for _, id := range ids {
+			if v, ok := found[id]; ok {
+				items = append(items, toResourceDetailDTO(v))
+			} else {
+				missing = append(missing, id)
+			}
+		}
+		return nil, GetResourcesByIDsOutput{
+			Items:      items,
+			MissingIDs: missing,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "library_get_bridge_resources",
+		Description: "Get resources that share two semantic tags (a bridge edge in the semantic map), with pagination.",
+		Annotations: readOnlyAnnotations("Get Bridge Resources"),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in GetBridgeResourcesInput) (*mcpSDK.CallToolResult, GetBridgeResourcesOutput, error) {
+		tagAID := strings.TrimSpace(in.TagAID)
+		tagBID := strings.TrimSpace(in.TagBID)
+		if tagAID == "" || tagBID == "" {
+			return toolErrorResult("invalid_argument", "tagAId and tagBId are required", nil), GetBridgeResourcesOutput{}, nil
+		}
+		if in.Limit < 0 || in.Limit > 100 {
+			return toolErrorResult("invalid_argument", "limit must be between 0 and 100", nil), GetBridgeResourcesOutput{}, nil
+		}
+		if in.Offset < 0 {
+			return toolErrorResult("invalid_argument", "offset must be >= 0", nil), GetBridgeResourcesOutput{}, nil
+		}
+		limit := in.Limit
+		if limit == 0 {
+			limit = 50
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		res, err := lib.GetBridgeResources(callCtx, tagAID, tagBID, limit, in.Offset)
+		if err != nil {
+			return mapToolError[GetBridgeResourcesOutput](err, logf)
+		}
+		items := make([]ResourceSummaryDTO, len(res.Resources))
+		for i, v := range res.Resources {
+			items[i] = toResourceSummaryDTO(v)
+		}
+		return nil, GetBridgeResourcesOutput{
+			TagAID:     res.TagA.ID,
+			TagBID:     res.TagB.ID,
+			TotalCount: res.Total,
+			Items:      items,
+			HasMore:    res.HasMore,
+		}, nil
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
@@ -510,6 +606,7 @@ func classifyDomainError(err error, logf func(format string, args ...any), logLa
 		errors.Is(err, core.ErrConflictingTagParams),
 		errors.Is(err, core.ErrFileNotServable),
 		errors.Is(err, core.ErrEmptySourceLocation),
+		errors.Is(err, core.ErrOnlyURLSourceRefreshable),
 		errors.Is(err, core.ErrSyncRootInvalid),
 		errors.Is(err, core.ErrSyncExclusionOutsideRoot),
 		errors.Is(err, core.ErrSyncExclusionPatternEmpty),
@@ -584,4 +681,21 @@ func toolErrorResult(code string, message string, details map[string]any) *mcpSD
 			&mcpSDK.TextContent{Text: string(encoded)},
 		},
 	}
+}
+
+func dedupeTrimmedStrings(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" {
+			continue
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		out = append(out, trimmed)
+	}
+	return out
 }

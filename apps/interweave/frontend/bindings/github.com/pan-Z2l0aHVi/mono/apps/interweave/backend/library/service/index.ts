@@ -67,10 +67,12 @@ export {
     SyncSubdirCountDTO,
     TagDTO,
     UIAIFilterDTO,
+    UIDrawerStateDTO,
     UIFilterCommandDTO,
     UIFilterCriteriaDTO,
     UIGalleryFilterStateDTO,
     UILibraryFilterStateDTO,
+    UISettingsStateDTO,
     UIViewStateDTO,
     UniverseBoundsDTO,
     UniverseDTO

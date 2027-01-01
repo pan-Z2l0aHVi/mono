@@ -50,6 +50,8 @@ func parseExclusionKind(raw string) (storage.SyncExclusionKind, bool) {
 	switch storage.SyncExclusionKind(strings.TrimSpace(raw)) {
 	case storage.SyncExclusionKindDir:
 		return storage.SyncExclusionKindDir, true
+	case storage.SyncExclusionKindFile:
+		return storage.SyncExclusionKindFile, true
 	case storage.SyncExclusionKindGlob:
 		return storage.SyncExclusionKindGlob, true
 	default:
@@ -98,7 +100,7 @@ func registerSyncTools(
 		for _, ex := range in.Exclusions {
 			kind, valid := parseExclusionKind(ex.Kind)
 			if !valid {
-				return toolErrorResult("invalid_argument", "exclusion kind must be 'dir' or 'glob'", nil), SyncPrescanFolderOutput{}, nil
+				return toolErrorResult("invalid_argument", "exclusion kind must be 'dir', 'file', or 'glob'", nil), SyncPrescanFolderOutput{}, nil
 			}
 			if strings.TrimSpace(ex.Pattern) == "" {
 				return toolErrorResult("invalid_argument", "exclusion pattern must not be empty", nil), SyncPrescanFolderOutput{}, nil
@@ -149,7 +151,7 @@ func registerSyncTools(
 		for _, ex := range in.Exclusions {
 			kind, valid := parseExclusionKind(ex.Kind)
 			if !valid {
-				return toolErrorResult("invalid_argument", "exclusion kind must be 'dir' or 'glob'", nil), SyncFolderDTO{}, nil
+				return toolErrorResult("invalid_argument", "exclusion kind must be 'dir', 'file', or 'glob'", nil), SyncFolderDTO{}, nil
 			}
 			if strings.TrimSpace(ex.Pattern) == "" {
 				return toolErrorResult("invalid_argument", "exclusion pattern must not be empty", nil), SyncFolderDTO{}, nil
@@ -253,7 +255,7 @@ func registerSyncTools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "sync_add_exclusion",
-		Description: "Add a 'dir' or 'glob' exclusion rule to a sync folder. Idempotent if the rule already exists. Any already-imported auto-synced resources matching the new rule are detached from the folder and kept as manual resources (so subsequent sync_remove_folder with removeUnedited=true will not delete them).",
+		Description: "Add a 'dir', 'file', or 'glob' exclusion rule to a sync folder. Idempotent if the rule already exists. Any already-imported auto-synced resources matching the new rule are detached from the folder and kept as manual resources (so subsequent sync_remove_folder with removeUnedited=true will not delete them).",
 		Annotations: makeAnnotations("Add Sync Exclusion", false, false, true, false),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SyncAddExclusionInput) (*mcpSDK.CallToolResult, SyncFolderDTO, error) {
 		folderID := strings.TrimSpace(in.FolderID)
@@ -262,7 +264,7 @@ func registerSyncTools(
 		}
 		kind, valid := parseExclusionKind(in.Kind)
 		if !valid {
-			return toolErrorResult("invalid_argument", "kind must be 'dir' or 'glob'", nil), SyncFolderDTO{}, nil
+			return toolErrorResult("invalid_argument", "kind must be 'dir', 'file', or 'glob'", nil), SyncFolderDTO{}, nil
 		}
 		if strings.TrimSpace(in.Pattern) == "" {
 			return toolErrorResult("invalid_argument", "pattern is required", nil), SyncFolderDTO{}, nil
@@ -348,6 +350,46 @@ func registerSyncTools(
 			UpdatedCount: len(res.UpdatedIDs),
 			RemovedCount: len(res.RemovedIDs),
 			TrippedState: string(res.TrippedState),
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "sync_batch_add_exclusion_paths",
+		Description: "Batch-add up to 200 local file or subdirectory paths inside a sync folder as manual exclusion rules (auto-classified as dir or file). Paths outside the root or missing on disk are skipped and counted.",
+		Annotations: makeAnnotations("Batch Add Sync Exclusion Paths", false, false, true, false),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in SyncBatchAddExclusionPathsInput) (*mcpSDK.CallToolResult, SyncBatchAddExclusionPathsOutput, error) {
+		folderID := strings.TrimSpace(in.FolderID)
+		if folderID == "" {
+			return toolErrorResult("invalid_argument", "folderId is required", nil), SyncBatchAddExclusionPathsOutput{}, nil
+		}
+		paths := dedupeTrimmedStrings(in.Paths)
+		if len(paths) == 0 {
+			return toolErrorResult("invalid_argument", "paths must contain at least one non-empty path", nil), SyncBatchAddExclusionPathsOutput{}, nil
+		}
+		if len(paths) > maxBatchExclusionPaths {
+			return toolErrorResult("limit_exceeded", "paths exceeded maximum limit of 200 items", map[string]any{
+				"limit":    maxBatchExclusionPaths,
+				"provided": len(paths),
+			}), SyncBatchAddExclusionPathsOutput{}, nil
+		}
+		release, ok := acquireHeavySem(heavySem)
+		if !ok {
+			return toolErrorResult("overloaded", "too many concurrent heavy operations; retry shortly", nil), SyncBatchAddExclusionPathsOutput{}, nil
+		}
+		defer release()
+
+		callCtx, cancel := context.WithTimeout(ctx, longToolCallTimeout)
+		defer cancel()
+
+		res, err := syncCoord.AddSyncExclusionPaths(callCtx, folderID, paths)
+		if err != nil {
+			return mapToolError[SyncBatchAddExclusionPathsOutput](err, logf)
+		}
+		return nil, SyncBatchAddExclusionPathsOutput{
+			Folder:              toSyncFolderDTO(res.Folder),
+			AddedCount:          res.AddedCount,
+			SkippedOutsideCount: res.SkippedOutsideCount,
+			SkippedMissingCount: res.SkippedMissingCount,
 		}, nil
 	})
 }

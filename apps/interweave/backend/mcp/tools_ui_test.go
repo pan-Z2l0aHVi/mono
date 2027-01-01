@@ -30,6 +30,17 @@ type fakeUIViewController struct {
 		targetView string
 		resetKind  bool
 	}
+	navigateCalls []struct {
+		view            string
+		settingsTab     string
+		settingsSubPage string
+	}
+	openDrawerCalls []struct {
+		drawer     string
+		resourceID string
+		surface    string
+	}
+	closeDrawerCalls []string
 }
 
 func newFakeUIViewController(windowAvail, synced bool, activeView string) *fakeUIViewController {
@@ -68,6 +79,35 @@ func (f *fakeUIViewController) ClearFilter(targetView string, resetKind bool) bo
 		targetView string
 		resetKind  bool
 	}{targetView: targetView, resetKind: resetKind})
+	return f.syncOK
+}
+
+func (f *fakeUIViewController) Navigate(view string, settingsTab string, settingsSubPage string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.navigateCalls = append(f.navigateCalls, struct {
+		view            string
+		settingsTab     string
+		settingsSubPage string
+	}{view: view, settingsTab: settingsTab, settingsSubPage: settingsSubPage})
+	return f.syncOK
+}
+
+func (f *fakeUIViewController) OpenDrawer(drawer string, resourceID string, surface string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.openDrawerCalls = append(f.openDrawerCalls, struct {
+		drawer     string
+		resourceID string
+		surface    string
+	}{drawer: drawer, resourceID: resourceID, surface: surface})
+	return f.syncOK
+}
+
+func (f *fakeUIViewController) CloseDrawer(drawer string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closeDrawerCalls = append(f.closeDrawerCalls, drawer)
 	return f.syncOK
 }
 

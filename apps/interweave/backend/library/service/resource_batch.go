@@ -39,37 +39,25 @@ type DeleteResourcesResultDTO struct {
 // 保留事务、事件、deleted_file 排除、RSS tombstone 与孤儿标签清理语义；
 // 单条失败不阻断其余项，`resource not found` 按幂等成功计入 deleted_ids。
 func (s *ResourceService) DeleteResources(ctx context.Context, resourceIDs []string) (DeleteResourcesResultDTO, error) {
+	coreRes, err := s.core.DeleteResources(ctx, resourceIDs)
 	result := DeleteResourcesResultDTO{
-		DeletedIDs:  make([]string, 0, len(resourceIDs)),
-		FailedIDs:   make([]string, 0),
-		FailedItems: make([]DeleteResourceFailureDTO, 0),
+		DeletedIDs:  make([]string, 0, len(coreRes.DeletedIDs)),
+		FailedIDs:   make([]string, 0, len(coreRes.FailedItems)),
+		FailedItems: make([]DeleteResourceFailureDTO, 0, len(coreRes.FailedItems)),
 	}
-	seen := make(map[string]struct{}, len(resourceIDs))
-	for _, resourceID := range resourceIDs {
-		if err := ctx.Err(); err != nil {
-			return result, err
+	result.DeletedIDs = append(result.DeletedIDs, coreRes.DeletedIDs...)
+	for _, item := range coreRes.FailedItems {
+		result.FailedIDs = append(result.FailedIDs, item.ID)
+		msg := ""
+		if item.Err != nil {
+			msg = item.Err.Error()
 		}
-		if _, duplicated := seen[resourceID]; duplicated {
-			continue
-		}
-		seen[resourceID] = struct{}{}
-
-		err := s.core.DeleteResource(ctx, resourceID)
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return result, ctxErr
-		}
-		switch {
-		case err == nil, errors.Is(err, core.ErrResourceNotFound):
-			result.DeletedIDs = append(result.DeletedIDs, resourceID)
-		default:
-			result.FailedIDs = append(result.FailedIDs, resourceID)
-			result.FailedItems = append(result.FailedItems, DeleteResourceFailureDTO{
-				ID:    resourceID,
-				Error: err.Error(),
-			})
-		}
+		result.FailedItems = append(result.FailedItems, DeleteResourceFailureDTO{
+			ID:    item.ID,
+			Error: msg,
+		})
 	}
-	return result, nil
+	return result, err
 }
 
 // CreateResourceBatchResultDTO 是批量纳入的单项最终结果，按输入下标对齐。

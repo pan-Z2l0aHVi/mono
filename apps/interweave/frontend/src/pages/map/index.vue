@@ -14,6 +14,11 @@ import { hasEditableFocus } from '@/composables/plain-text-clipboard'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import {
+  mcpUiDrawerState,
+  registerMcpUiDrawerController,
+  setMcpUiDrawerState
+} from '@/composables/use-mcp-ui-drawer-bridge'
+import {
   openReplaceResource,
   openConvertToLocalConflict,
   useReplaceResourceHost
@@ -300,6 +305,7 @@ function openPreview(resource: ResourceView) {
     previewReturnFocusTarget.value = null
     previewOpen.value = false
     detailOpen.value = false
+    setMcpUiDrawerState('web_preview', resource.id)
     void openWebPreview(webTarget.url, webTarget.title)
     return
   }
@@ -355,6 +361,62 @@ function openDetail(resource: ResourceView) {
   }
   detailOpen.value = true
 }
+
+watch(
+  [previewOpen, detailOpen, () => previewResource.value?.id ?? '', () => detailResource.value?.id ?? ''],
+  ([preview, detail, previewId, detailId]) => {
+    const currentPath = router?.currentRoute?.value?.path
+    if (currentPath && currentPath !== '/map') return
+    if (detail && detailId) {
+      setMcpUiDrawerState('detail', detailId)
+    } else if (preview && previewId) {
+      setMcpUiDrawerState('preview', previewId)
+    } else if (mcpUiDrawerState.kind !== 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+  }
+)
+
+registerMcpUiDrawerController('map', {
+  async openPreview(resourceId: string) {
+    const resource = await resolveResourceView(resourceId)
+    if (!resource) return
+    detailOpen.value = false
+    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
+      setMcpUiDrawerState('none')
+      void rt.system.closeWebPreview?.()?.catch(() => {})
+    }
+    openPreview(resource)
+  },
+  async openDetail(resourceId: string) {
+    const resource = await resolveResourceView(resourceId)
+    if (!resource) return
+    previewOpen.value = false
+    if (mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void rt.system.closeWebPreview?.()?.catch(() => {})
+    openDetail(resource)
+  },
+  closePreview() {
+    previewOpen.value = false
+    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void rt.system.closeWebPreview?.()?.catch(() => {})
+  },
+  closeDetail() {
+    detailOpen.value = false
+  }
+})
+
+onBeforeRouteLeave(() => {
+  previewOpen.value = false
+  detailOpen.value = false
+  if (mcpUiDrawerState.kind !== 'none') {
+    setMcpUiDrawerState('none')
+  }
+})
 
 function handleMediaPlaybackError(resource: ResourceView) {
   void actions.probeURLSourceOnPlaybackError(resource.preferred).then(updated => {

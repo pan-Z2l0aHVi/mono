@@ -4,6 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import {
+  mcpUiDrawerState,
+  registerMcpUiDrawerController,
+  resetMcpUiDrawerBridgeForTests,
+  setMcpUiDrawerState,
+  type McpUiDrawerController
+} from '@/composables/use-mcp-ui-drawer-bridge'
 import type { LibraryRuntime, UIFilterCommandDTO, UIViewStateDTO } from '@/services/library/types'
 import { useGalleryStore } from '@/stores/gallery'
 import { useLibraryStore } from '@/stores/library'
@@ -15,7 +22,7 @@ vi.mock('@greypan/web-ui/components/toast', () => ({
   }
 }))
 
-import { useMcpUiFilterSync } from '../use-mcp-ui-filter-sync'
+import { useMcpUiFilterSync, type McpSettingsLibrarySubPage, type McpSettingsTab } from '../use-mcp-ui-filter-sync'
 
 function createTestRouter(initialPath = '/library') {
   const router = createRouter({
@@ -23,7 +30,8 @@ function createTestRouter(initialPath = '/library') {
     routes: [
       { path: '/library', component: { template: '<div />' } },
       { path: '/gallery', component: { template: '<div />' } },
-      { path: '/map', component: { template: '<div />' } }
+      { path: '/map', component: { template: '<div />' } },
+      { path: '/extensions', component: { template: '<div />' } }
     ]
   })
   void router.push(initialPath)
@@ -33,6 +41,7 @@ function createTestRouter(initialPath = '/library') {
 function createRuntimeStub() {
   let commandHandler: ((cmd: UIFilterCommandDTO) => void) | null = null
   const reportViewState = vi.fn<(state: UIViewStateDTO) => Promise<void>>().mockResolvedValue(undefined)
+  const closeWebPreview = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
   const runtime = fromPartial<LibraryRuntime>({
     isAvailable: true,
     events: {
@@ -45,12 +54,16 @@ function createRuntimeStub() {
     },
     ui: {
       reportViewState
+    },
+    system: {
+      closeWebPreview
     }
   })
 
   return {
     runtime,
     reportViewState,
+    closeWebPreview,
     emitCommand(cmd: UIFilterCommandDTO) {
       commandHandler?.(cmd)
     }
@@ -61,10 +74,12 @@ describe('useMcpUiFilterSync', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
+    resetMcpUiDrawerBridgeForTests()
     toastInfo.mockReset()
   })
 
   afterEach(() => {
+    resetMcpUiDrawerBridgeForTests()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -85,7 +100,9 @@ describe('useMcpUiFilterSync', () => {
     expect(reportViewState.mock.calls[0]![0]).toMatchObject({
       activeView: 'library',
       windowGeneration: 0,
-      commandSeq: 0
+      commandSeq: 0,
+      settings: { open: false, tab: 'general', librarySubPage: 'root' },
+      drawer: { kind: 'none' }
     })
 
     library.searchQuery = 'design'
@@ -193,7 +210,9 @@ describe('useMcpUiFilterSync', () => {
       resetKind: true
     })
 
-    await nextTick()
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(12)
+    })
 
     expect(library.searchQuery).toBe('')
     expect(library.filterOrigin).toBe('user')
@@ -247,6 +266,7 @@ describe('useMcpUiFilterSync', () => {
     await vi.waitFor(() => {
       expect(router.currentRoute.value.path).toBe('/gallery')
       expect(toastInfo).toHaveBeenCalledWith('已按 AI 筛选条件更新画廊视图', { position: 'top-center' })
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(20)
     })
 
     expect(gallery.aiFilter).toEqual({
@@ -320,8 +340,305 @@ describe('useMcpUiFilterSync', () => {
     await vi.waitFor(() => {
       expect(library.filterIngestionOrigins).toEqual(['rss', 'manual'])
       const latest = reportViewState.mock.calls.at(-1)![0]
+      expect(latest.commandSeq).toBe(31)
       expect(latest.library.origin).toBe('')
       expect(latest.library.origins).toEqual(['rss', 'manual'])
+    })
+
+    scope.stop()
+  })
+
+  it('handles navigate command for pages and settings tabs/subpages', async () => {
+    const router = createTestRouter('/library')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+    const settingsTab = ref<McpSettingsTab>('general')
+    const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
+    const navigateSettings = vi.fn<(tab: McpSettingsTab, subPage: McpSettingsLibrarySubPage) => void>(
+      (tab, subPage) => {
+        settingsTab.value = tab
+        settingsLibrarySubPage.value = subPage
+        settingsOpen.value = true
+      }
+    )
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({
+        router,
+        runtime,
+        settingsOpen,
+        settingsTab,
+        settingsLibrarySubPage,
+        navigateSettings
+      })
+    })
+
+    emitCommand({
+      windowGeneration: 6,
+      commandSeq: 41,
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'settings',
+      settingsTab: 'library',
+      settingsSubPage: 'rss',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(41)
+    })
+
+    expect(navigateSettings).toHaveBeenCalledWith('library', 'rss')
+    expect(settingsOpen.value).toBe(true)
+    expect(reportViewState.mock.calls.at(-1)![0].settings).toEqual({
+      open: true,
+      tab: 'library',
+      librarySubPage: 'rss'
+    })
+
+    // Navigating to extensions closes settings and updates activeView
+    emitCommand({
+      windowGeneration: 6,
+      commandSeq: 42,
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'extensions',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(42)
+    })
+
+    expect(router.currentRoute.value.path).toBe('/extensions')
+    expect(settingsOpen.value).toBe(false)
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'extensions',
+      settings: { open: false, tab: 'library', librarySubPage: 'rss' }
+    })
+
+    scope.stop()
+  })
+
+  it('handles open_drawer with cross-route fallback to /library and defers ACK until drawer opens', async () => {
+    const router = createTestRouter('/gallery')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(true)
+
+    const galleryCtrl: McpUiDrawerController = {
+      canHandleResource: () => false,
+      openPreview: vi.fn<() => void>(),
+      openDetail: vi.fn<() => void>(),
+      closePreview: vi.fn<() => void>(),
+      closeDetail: vi.fn<() => void>()
+    }
+    const libraryOpenDetail = vi.fn<(id: string) => Promise<void>>(async id => {
+      setMcpUiDrawerState('detail', id)
+    })
+    const libraryCtrl: McpUiDrawerController = {
+      openPreview: vi.fn<() => void>(),
+      openDetail: libraryOpenDetail,
+      closePreview: vi.fn<() => void>(),
+      closeDetail: vi.fn<() => void>()
+    }
+
+    const scope = effectScope()
+    scope.run(() => {
+      registerMcpUiDrawerController('gallery', galleryCtrl)
+      useMcpUiFilterSync({ router, runtime, settingsOpen })
+    })
+
+    const callsBeforeCommand = reportViewState.mock.calls.length
+
+    emitCommand({
+      windowGeneration: 7,
+      commandSeq: 51,
+      source: 'mcp',
+      action: 'open_drawer',
+      targetView: '',
+      drawerKind: 'detail',
+      resourceId: 'doc-42',
+      criteria: null,
+      resetKind: false
+    })
+
+    // Wait until router navigates to /library while waiting for library controller registration
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/library')
+    })
+    // Must not have prematurely ACKed commandSeq 51 before library controller opened the drawer
+    expect(reportViewState.mock.calls.length).toBe(callsBeforeCommand)
+
+    // Register library controller after route mount
+    scope.run(() => {
+      registerMcpUiDrawerController('library', libraryCtrl)
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(51)
+    })
+
+    expect(settingsOpen.value).toBe(false)
+    expect(galleryCtrl.openDetail).not.toHaveBeenCalled()
+    expect(libraryOpenDetail).toHaveBeenCalledWith('doc-42')
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'library',
+      commandSeq: 51,
+      drawer: { kind: 'detail', resourceId: 'doc-42' }
+    })
+
+    scope.stop()
+  })
+
+  it('handles close_drawer for preview, detail, settings, all and falls back to closeWebPreview without controller', async () => {
+    const router = createTestRouter('/extensions')
+    await router.isReady()
+    const { runtime, reportViewState, closeWebPreview, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(true)
+    setMcpUiDrawerState('web_preview', 'url-9')
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({ router, runtime, settingsOpen })
+    })
+
+    emitCommand({
+      windowGeneration: 8,
+      commandSeq: 61,
+      source: 'mcp',
+      action: 'close_drawer',
+      targetView: '',
+      drawerKind: 'all',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(61)
+    })
+
+    expect(settingsOpen.value).toBe(false)
+    expect(closeWebPreview).toHaveBeenCalledTimes(1)
+    expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({ kind: 'none' })
+
+    scope.stop()
+  })
+
+  it('serializes back-to-back commands and recovers cleanly when a command throws', async () => {
+    const router = createTestRouter('/library')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+    const callOrder: string[] = []
+
+    const libraryCtrl: McpUiDrawerController = {
+      openPreview: vi.fn<() => Promise<void>>(async () => {
+        callOrder.push('openPreview-start')
+        throw new Error('simulated drawer failure')
+      }),
+      openDetail: vi.fn<(id: string) => Promise<void>>(async id => {
+        callOrder.push(`openDetail:${id}`)
+        setMcpUiDrawerState('detail', id)
+      }),
+      closePreview: vi.fn<() => void>(),
+      closeDetail: vi.fn<() => void>()
+    }
+
+    const scope = effectScope()
+    scope.run(() => {
+      registerMcpUiDrawerController('library', libraryCtrl)
+      useMcpUiFilterSync({ router, runtime, settingsOpen })
+    })
+
+    emitCommand({
+      windowGeneration: 9,
+      commandSeq: 71,
+      source: 'mcp',
+      action: 'open_drawer',
+      targetView: '',
+      drawerKind: 'preview',
+      resourceId: 'bad-id',
+      criteria: null,
+      resetKind: false
+    })
+    emitCommand({
+      windowGeneration: 9,
+      commandSeq: 72,
+      source: 'mcp',
+      action: 'open_drawer',
+      targetView: '',
+      drawerKind: 'detail',
+      resourceId: 'good-id',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(72)
+    })
+
+    expect(callOrder).toEqual(['openPreview-start', 'openDetail:good-id'])
+    expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
+      kind: 'detail',
+      resourceId: 'good-id'
+    })
+
+    scope.stop()
+  })
+
+  it('resets stale drawer state to none when leaving a route manually or via navigate command', async () => {
+    const router = createTestRouter('/map')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({ router, runtime, settingsOpen })
+    })
+
+    setMcpUiDrawerState('detail', 'map-res-1')
+    await nextTick()
+    expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
+      kind: 'detail',
+      resourceId: 'map-res-1'
+    })
+
+    // Manual route transition from /map -> /library clears stale drawer state
+    await router.push('/library')
+    await nextTick()
+    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'library',
+      drawer: { kind: 'none' }
+    })
+
+    // Programmatic navigate command from /library -> /extensions also clears stale drawer state
+    setMcpUiDrawerState('preview', 'lib-res-2')
+    await nextTick()
+    emitCommand({
+      windowGeneration: 10,
+      commandSeq: 81,
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'extensions',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(81)
+    })
+
+    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'extensions',
+      drawer: { kind: 'none' }
     })
 
     scope.stop()

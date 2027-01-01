@@ -493,7 +493,7 @@ func (a *scanAggregator) doReport(c *RecoveryCandidate) {
 	a.report(a.progress, c)
 }
 
-func (s *Library) ReplaceScannedFileSource(ctx context.Context, sourceID, path, snapshot string) (*ResourceView, error) {
+func (s *Library) ReplaceScannedFileSource(ctx context.Context, sourceID, path, snapshot string, opts ...MutationOption) (*ResourceView, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(snapshot)
 	if err != nil {
 		return nil, fmt.Errorf("invalid scan snapshot: %w", err)
@@ -516,7 +516,7 @@ func (s *Library) ReplaceScannedFileSource(ctx context.Context, sourceID, path, 
 	if src.Type != storage.SourceTypeFile || src.Available || src.Location == "" {
 		return nil, errors.New("source is no longer an unavailable file")
 	}
-	return s.ReplaceSource(ctx, sourceID, path)
+	return s.ReplaceSource(ctx, sourceID, path, opts...)
 }
 
 // cleanMountPath decodes mountinfo's escaped whitespace and backslashes.

@@ -1,6 +1,7 @@
 import { onDeactivated, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 
+import { mcpUiDrawerState, setMcpUiDrawerState } from '@/composables/use-mcp-ui-drawer-bridge'
 import { createLibraryRuntime, type LibraryRuntime } from '@/services/library'
 
 export interface UseWebPreviewSyncOptions {
@@ -14,6 +15,9 @@ export function useWebPreviewSync(options: UseWebPreviewSyncOptions): void {
   const runtime = options.runtime ?? createLibraryRuntime()
 
   const closePreview = () => {
+    if (mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
     void runtime.system.closeWebPreview?.()?.catch(() => {})
   }
 

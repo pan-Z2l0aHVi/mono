@@ -36,12 +36,23 @@ import {
   type ThemeAppearance
 } from '@/stores/settings'
 
+export type SettingsTab = 'general' | 'appearance' | 'library'
+export type LibrarySubPage = 'root' | 'sync' | 'rss'
+export interface SettingsNavigationTarget {
+  seq: number
+  tab: SettingsTab
+  librarySubPage: LibrarySubPage
+}
+
 const props = defineProps<{
   open: boolean
+  navigation?: SettingsNavigationTarget | null
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
+  'update:tab': [value: SettingsTab]
+  'update:librarySubPage': [value: LibrarySubPage]
 }>()
 
 const settings = useSettingsStore()
@@ -74,12 +85,25 @@ const settingsRowClass = `relative box-border flex min-h-10 items-center justify
 const settingsResetButtonClass =
   'mb-3 self-start [--wui-button-px:14px] [--wui-button-color:var(--wui-color-text-secondary)] last:mb-0'
 
-type SettingsTab = 'general' | 'appearance' | 'library'
-type LibrarySubPage = 'root' | 'sync' | 'rss'
-
 /** panel 选择在会话内保持，不入存储：重开设置回到「常规」才是预期的落点。 */
 const activeTab = ref<SettingsTab>('general')
 const librarySubPage = ref<LibrarySubPage>('root')
+let lastConsumedNavSeq = 0
+let openedByNavigationSeq = 0
+let skipNextTabReset = false
+
+function applyNavigation(nav: SettingsNavigationTarget) {
+  lastConsumedNavSeq = nav.seq
+  openedByNavigationSeq = nav.seq
+  const nextSubPage: LibrarySubPage = nav.tab === 'library' ? nav.librarySubPage : 'root'
+  if (activeTab.value !== nav.tab) {
+    skipNextTabReset = true
+    activeTab.value = nav.tab
+  }
+  librarySubPage.value = nextSubPage
+  emit('update:tab', activeTab.value)
+  emit('update:librarySubPage', librarySubPage.value)
+}
 const isLibrarySubpage = computed(() => activeTab.value === 'library' && librarySubPage.value !== 'root')
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
@@ -133,19 +157,45 @@ watch(mcpPort, port => {
   mcpPortDraft.value = port
 })
 
-watch(activeTab, () => {
-  librarySubPage.value = 'root'
+watch(activeTab, tab => {
+  if (skipNextTabReset) {
+    skipNextTabReset = false
+  } else {
+    librarySubPage.value = 'root'
+  }
+  emit('update:tab', tab)
 })
+
+watch(librarySubPage, sub => {
+  emit('update:librarySubPage', sub)
+})
+
+watch(
+  () => props.navigation,
+  nav => {
+    if (nav && nav.seq > lastConsumedNavSeq) {
+      applyNavigation(nav)
+    }
+  },
+  { flush: 'sync', immediate: true }
+)
 
 watch(
   () => props.open,
   open => {
     if (open) {
-      activeTab.value = 'general'
-      librarySubPage.value = 'root'
+      if (props.navigation && props.navigation.seq > lastConsumedNavSeq) {
+        applyNavigation(props.navigation)
+      } else if (!props.navigation || props.navigation.seq !== openedByNavigationSeq) {
+        activeTab.value = 'general'
+        librarySubPage.value = 'root'
+        emit('update:tab', 'general')
+        emit('update:librarySubPage', 'root')
+      }
       mcpPortDraft.value = mcpPort.value
       void settings.loadMCPStatus()
     } else {
+      openedByNavigationSeq = 0
       clearCopyTimer()
       clearPortCommitTimer()
     }

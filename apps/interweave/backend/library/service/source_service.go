@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/i18n"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/assets"
@@ -109,47 +108,39 @@ func (s *SourceService) ReplaceResourceSource(
 // RestoreSources 批量找回失效入口：逐项顺序执行以避免同批内位置冲突竞态，单条失败不阻断其余项，
 // 位置冲突作为该 item 的 Result.Conflicts 返回而不是整批报错；Snapshot 非空走扫描恢复。
 func (s *SourceService) RestoreSources(ctx context.Context, inputs []RestoreSourceInputDTO) ([]RestoreSourceResultDTO, error) {
-	results := make([]RestoreSourceResultDTO, 0, len(inputs))
-	for index, input := range inputs {
-		if err := ctx.Err(); err != nil {
-			return results, err
+	coreInputs := make([]core.RestoreSourceInput, len(inputs))
+	for i, input := range inputs {
+		coreInputs[i] = core.RestoreSourceInput{
+			SourceID:   input.SourceID,
+			TargetType: input.TargetType,
+			Location:   input.Location,
+			Snapshot:   input.Snapshot,
 		}
-		results = append(results, s.restoreSource(ctx, index, input))
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return results, ctxErr
+	}
+	coreResults, err := s.core.RestoreSources(ctx, coreInputs)
+	results := make([]RestoreSourceResultDTO, 0, len(coreResults))
+	for _, item := range coreResults {
+		dto := RestoreSourceResultDTO{Index: item.Index}
+		switch {
+		case item.Err != nil:
+			dto.Error = item.Err.Error()
+		case len(item.Conflicts) > 0:
+			conflicts := make([]SourceLocationConflictDTO, 0, len(item.Conflicts))
+			for _, c := range item.Conflicts {
+				conflicts = append(conflicts, SourceLocationConflictDTO{
+					ResourceID:    c.ResourceID,
+					ResourceTitle: c.ResourceTitle,
+					SourceID:      c.SourceID,
+					Location:      c.Location,
+				})
+			}
+			dto.Result = &ReplaceSourceResultDTO{Conflicts: conflicts}
+		case item.Resource != nil:
+			dto.Result = &ReplaceSourceResultDTO{Resource: resourceViewToDTOWithURLs(item.Resource, s.urls)}
 		}
+		results = append(results, dto)
 	}
-	return results, nil
-}
-
-func (s *SourceService) restoreSource(ctx context.Context, index int, input RestoreSourceInputDTO) RestoreSourceResultDTO {
-	result := RestoreSourceResultDTO{Index: index}
-	if strings.TrimSpace(input.SourceID) == "" {
-		result.Error = "source id is required"
-		return result
-	}
-	if strings.TrimSpace(input.Location) == "" {
-		result.Error = "location is required"
-		return result
-	}
-
-	if input.Snapshot != "" {
-		view, err := s.core.ReplaceScannedFileSource(ctx, input.SourceID, input.Location, input.Snapshot)
-		if err != nil {
-			result.Error = err.Error()
-			return result
-		}
-		result.Result = &ReplaceSourceResultDTO{Resource: resourceViewToDTOWithURLs(view, s.urls)}
-		return result
-	}
-
-	replaced, err := s.ReplaceResourceSource(ctx, input.SourceID, input.TargetType, input.Location, false)
-	if err != nil {
-		result.Error = err.Error()
-		return result
-	}
-	result.Result = replaced
-	return result
+	return results, err
 }
 
 // 首选入口是用户的明确选择，不能出现多个候选。

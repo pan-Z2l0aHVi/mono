@@ -35,6 +35,11 @@ import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-d
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
+import {
+  mcpUiDrawerState,
+  registerMcpUiDrawerController,
+  setMcpUiDrawerState
+} from '@/composables/use-mcp-ui-drawer-bridge'
 import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
@@ -402,6 +407,7 @@ function previewResource(resource: ResourceView) {
   if (webTarget) {
     previewOpen.value = false
     if (detailOpen.value) setDetailOpen(false)
+    setMcpUiDrawerState('web_preview', resource.id)
     void openWebPreview(webTarget.url, webTarget.title)
     return
   }
@@ -478,6 +484,77 @@ function setDetailOpen(open: boolean) {
     if (!previewOpen.value) activeResourceId.value = null
   }
 }
+
+watch([previewOpen, detailOpen, activeResourceId], ([preview, detail, id]) => {
+  const currentPath = router?.currentRoute?.value?.path
+  if (currentPath && currentPath !== '/library') return
+  if (detail && id) {
+    setMcpUiDrawerState('detail', id)
+  } else if (preview && id) {
+    setMcpUiDrawerState('preview', id)
+  } else if (mcpUiDrawerState.kind !== 'web_preview') {
+    setMcpUiDrawerState('none')
+  }
+})
+
+async function resolveLibraryResourceForMcp(resourceId: string): Promise<ResourceView | null> {
+  if (!store.hasLoaded) {
+    await loadResources()
+  }
+  const existing = store.activeResources.find(item => item.id === resourceId)
+  if (existing) return existing
+  try {
+    const dto = await runtime.resources.get(resourceId)
+    if (!dto) return null
+    store.upsertResource(dto)
+    return store.activeResources.find(item => item.id === resourceId) ?? null
+  } catch {
+    return null
+  }
+}
+
+registerMcpUiDrawerController('library', {
+  async openPreview(resourceId: string) {
+    const resource = await resolveLibraryResourceForMcp(resourceId)
+    if (!resource) return
+    // 严格互斥：先关闭详情抽屉（避免 setDetailOpen(false) 清空刚赋值的 activeResourceId），再打开预览
+    if (detailOpen.value) setDetailOpen(false)
+    closeRowImagePreview()
+    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
+      setMcpUiDrawerState('none')
+      void runtime.system.closeWebPreview?.()?.catch(() => {})
+    }
+    activeResourceId.value = resource.id
+    previewResource(resource)
+  },
+  async openDetail(resourceId: string) {
+    const resource = await resolveLibraryResourceForMcp(resourceId)
+    if (!resource) return
+    // 严格互斥：先关闭预览抽屉、行图预览与原生 WebPreview，再赋值 activeResourceId 并打开详情
+    previewOpen.value = false
+    closeRowImagePreview()
+    if (mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void runtime.system.closeWebPreview?.()?.catch(() => {})
+    activeResourceId.value = resource.id
+    detailOpen.value = true
+    void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+      if (updated) store.upsertResource(updated)
+    })
+  },
+  closePreview() {
+    previewOpen.value = false
+    closeRowImagePreview()
+    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void runtime.system.closeWebPreview?.()?.catch(() => {})
+  },
+  closeDetail() {
+    setDetailOpen(false)
+  }
+})
 
 function requestDeleteResource(resource: ResourceView) {
   const index = visibleResources.value.findIndex(item => item.id === resource.id)

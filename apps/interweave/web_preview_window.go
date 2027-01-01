@@ -157,6 +157,16 @@ func (m *webPreviewManager) platformOS() string {
 	return runtime.GOOS
 }
 
+// IsVisible 返回原生 WebPreview 主预览窗当前是否处于可见态（仅读内存锁，不调度主线程）。
+func (m *webPreviewManager) IsVisible() bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.current != nil && !m.hidden && !m.shuttingDown
+}
+
 func (m *webPreviewManager) isReady() bool {
 	if m.createWindow != nil {
 		return true

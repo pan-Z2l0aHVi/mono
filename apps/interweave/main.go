@@ -416,6 +416,7 @@ func run() error {
 			return tryEmitToCurrentWindow(controller, libraryService.UIFilterCommandEventName, cmd)
 		},
 	)
+	mcpUIBridge.SetWebPreviewChecker(webPreviews.IsVisible)
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
 		Library:        coreLib,

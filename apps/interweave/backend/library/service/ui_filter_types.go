@@ -35,10 +35,14 @@ type UIFilterCriteriaDTO struct {
 type UIFilterCommandDTO struct {
 	WindowGeneration uint64               `json:"windowGeneration"`
 	CommandSeq       uint64               `json:"commandSeq"`
-	Action           string               `json:"action"`     // "apply" | "clear"
-	TargetView       string               `json:"targetView"` // "library" | "gallery" | "all"
+	Action           string               `json:"action"`     // "apply" | "clear" | "navigate" | "open_drawer" | "close_drawer"
+	TargetView       string               `json:"targetView"` // "library" | "gallery" | "map" | "extensions" | "settings" | "all"
 	Criteria         *UIFilterCriteriaDTO `json:"criteria,omitempty"`
 	ResetKind        bool                 `json:"resetKind,omitempty"`
+	SettingsTab      string               `json:"settingsTab,omitempty"`     // "general" | "appearance" | "library"
+	SettingsSubPage  string               `json:"settingsSubPage,omitempty"` // "root" | "sync" | "rss"
+	DrawerKind       string               `json:"drawerKind,omitempty"`      // "preview" | "detail" | "settings" | "all"
+	ResourceID       string               `json:"resourceId,omitempty"`
 	Source           string               `json:"source"` // "mcp"
 }
 
@@ -80,12 +84,27 @@ type UIGalleryFilterStateDTO struct {
 	SortOrder    string         `json:"sortOrder"`
 }
 
+// UISettingsStateDTO 描述应用设置弹窗当前的打开状态与所在分页。
+type UISettingsStateDTO struct {
+	Open           bool   `json:"open"`
+	Tab            string `json:"tab"`
+	LibrarySubPage string `json:"librarySubPage"`
+}
+
+// UIDrawerStateDTO 描述当前打开的资源抽屉或原生 WebPreview 状态。
+type UIDrawerStateDTO struct {
+	Kind       string `json:"kind"` // "none" | "preview" | "detail" | "web_preview"
+	ResourceID string `json:"resourceId,omitempty"`
+}
+
 // UIViewStateDTO 是前端向桌面后端上报的当前活跃视图与筛选态快照（纯易失态，不落盘）。
 type UIViewStateDTO struct {
 	WindowGeneration uint64                  `json:"windowGeneration"`
 	CommandSeq       uint64                  `json:"commandSeq"`
-	ActiveView       string                  `json:"activeView"` // "library" | "gallery" | "map" | "other"
+	ActiveView       string                  `json:"activeView"` // "library" | "gallery" | "map" | "extensions" | "other"
 	Library          UILibraryFilterStateDTO `json:"library"`
 	Gallery          UIGalleryFilterStateDTO `json:"gallery"`
+	Settings         *UISettingsStateDTO     `json:"settings,omitempty"`
+	Drawer           *UIDrawerStateDTO       `json:"drawer,omitempty"`
 	UpdatedAt        int64                   `json:"updatedAt"`
 }

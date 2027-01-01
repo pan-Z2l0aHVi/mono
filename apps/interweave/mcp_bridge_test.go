@@ -345,7 +345,7 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 		t.Fatalf("expected optimistic gallery update, got %+v", got)
 	}
 
-	// Stale debounced report (seq=0) within 2s TTL is ignored
+	// Stale debounced report (seq=0) within TTL is ignored
 	now = now.Add(500 * time.Millisecond)
 	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
 		WindowGeneration: 1,
@@ -357,8 +357,8 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 		t.Fatalf("stale report within TTL should be ignored, got %+v", got)
 	}
 
-	// After 2s TTL expires (e.g. dropped event), latest frontend state unlocks pending lock
-	now = now.Add(2 * time.Second)
+	// After TTL expires (e.g. dropped event), latest frontend state unlocks pending lock
+	now = now.Add(uiPendingCommandTTL)
 	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
 		WindowGeneration: 1,
 		CommandSeq:       0,
@@ -557,5 +557,66 @@ func TestMcpUIViewBridge_OriginsRoundTrip(t *testing.T) {
 	st = bridge.GetViewState()
 	if len(st.Library.Origins) != 0 || len(st.Gallery.Origins) != 0 || st.Library.Origin != "" || st.Gallery.Origin != "" {
 		t.Fatalf("expected ClearFilter to reset origins on both views, got %+v", st)
+	}
+}
+
+func TestMcpUIViewBridge_NavigateDrawerAndWebPreviewFallback(t *testing.T) {
+	var emitted []libraryService.UIFilterCommandDTO
+	webPreviewVisible := true
+	bridge := newMcpUIViewBridge(
+		func() bool { return true },
+		func(cmd libraryService.UIFilterCommandDTO) bool {
+			emitted = append(emitted, cmd)
+			return true
+		},
+	)
+	bridge.SetWebPreviewChecker(func() bool { return webPreviewVisible })
+	bridge.OnWindowCreated()
+	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+		WindowGeneration: 1,
+		CommandSeq:       0,
+		ActiveView:       "library",
+	})
+
+	// Navigate to settings -> library -> rss
+	if !bridge.Navigate("settings", "library", "rss") {
+		t.Fatal("expected Navigate(settings) to succeed")
+	}
+	st := bridge.GetViewState()
+	if !st.Settings.Open || st.Settings.Tab != "library" || st.Settings.LibrarySubPage != "rss" {
+		t.Fatalf("unexpected optimistic settings state: %+v", st.Settings)
+	}
+
+	// Navigate to extensions closes settings optimistically
+	if !bridge.Navigate("extensions", "", "") {
+		t.Fatal("expected Navigate(extensions) to succeed")
+	}
+	st = bridge.GetViewState()
+	if st.ActiveView != "extensions" || st.Settings.Open {
+		t.Fatalf("unexpected optimistic extensions state: activeView=%q settings=%+v", st.ActiveView, st.Settings)
+	}
+
+	// OpenDrawer with web_preview surface sets drawer.kind="web_preview"
+	if !bridge.OpenDrawer("preview", "res-web-1", "web_preview") {
+		t.Fatal("expected OpenDrawer(preview, web_preview) to succeed")
+	}
+	st = bridge.GetViewState()
+	if st.Drawer.Kind != "web_preview" || st.Drawer.ResourceID != "res-web-1" {
+		t.Fatalf("unexpected web_preview drawer state: %+v", st.Drawer)
+	}
+
+	// When native WebPreview window is closed externally, GetViewState normalizes to none
+	webPreviewVisible = false
+	st = bridge.GetViewState()
+	if st.Drawer.Kind != "none" || st.Drawer.ResourceID != "" {
+		t.Fatalf("expected fallback to none when webPreviewVisible=false, got %+v", st.Drawer)
+	}
+
+	// CloseDrawer("all") emits close_drawer command
+	if !bridge.CloseDrawer("all") {
+		t.Fatal("expected CloseDrawer(all) to succeed")
+	}
+	if len(emitted) != 4 || emitted[3].Action != "close_drawer" || emitted[3].DrawerKind != "all" {
+		t.Fatalf("unexpected emitted commands: %+v", emitted)
 	}
 }

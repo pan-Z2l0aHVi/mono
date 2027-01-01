@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -40,6 +41,8 @@ func registerUITools(
 				ActiveView:      "other",
 				Library:         emptyUILibraryFilterState(),
 				Gallery:         emptyUIGalleryFilterState(),
+				Settings:        defaultUISettingsState(),
+				Drawer:          defaultUIDrawerState(),
 			}, nil
 		}
 		st := normalizeUIViewState(ui.GetViewState())
@@ -275,6 +278,127 @@ func registerUITools(
 		return nil, UIClearFilterOutput{
 			ClearedViews:   cleared,
 			SyncedToWindow: true,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name: "ui_navigate",
+		Description: "Navigate the Interweave desktop UI to a main view ('library', 'gallery', 'map', 'extensions') or open the App Settings dialog directly to a tab ('general', 'appearance', 'library') and optional library subpage ('root', 'sync', 'rss'). " +
+			"Does not steal OS window focus.",
+		Annotations: makeAnnotations("Navigate UI View", false, false, true, false),
+	}, func(_ context.Context, _ *mcpSDK.CallToolRequest, in UINavigateInput) (*mcpSDK.CallToolResult, UINavigateOutput, error) {
+		view := strings.ToLower(strings.TrimSpace(in.View))
+		switch view {
+		case "library", "gallery", "map", "extensions", "settings":
+		default:
+			return toolErrorResult("invalid_argument", "view must be 'library', 'gallery', 'map', 'extensions', or 'settings'", nil), UINavigateOutput{}, nil
+		}
+
+		settingsTab := strings.ToLower(strings.TrimSpace(in.SettingsTab))
+		settingsSubPage := strings.ToLower(strings.TrimSpace(in.SettingsSubPage))
+		if view != "settings" {
+			if settingsTab != "" || settingsSubPage != "" {
+				return toolErrorResult("invalid_argument", "settingsTab and settingsSubPage are only allowed when view is 'settings'", nil), UINavigateOutput{}, nil
+			}
+		} else {
+			if settingsTab != "" && settingsTab != "general" && settingsTab != "appearance" && settingsTab != "library" {
+				return toolErrorResult("invalid_argument", "settingsTab must be 'general', 'appearance', or 'library'", nil), UINavigateOutput{}, nil
+			}
+			if settingsSubPage != "" && settingsSubPage != "root" && settingsSubPage != "sync" && settingsSubPage != "rss" {
+				return toolErrorResult("invalid_argument", "settingsSubPage must be 'root', 'sync', or 'rss'", nil), UINavigateOutput{}, nil
+			}
+			if settingsSubPage == "sync" || settingsSubPage == "rss" {
+				if settingsTab == "" {
+					settingsTab = "library"
+				} else if settingsTab != "library" {
+					return toolErrorResult("invalid_argument", "settingsSubPage 'sync' or 'rss' requires settingsTab='library'", nil), UINavigateOutput{}, nil
+				}
+			}
+			if settingsTab == "" {
+				settingsTab = "general"
+			}
+			if settingsSubPage == "" {
+				settingsSubPage = "root"
+			}
+		}
+
+		synced := false
+		if ui != nil {
+			synced = ui.Navigate(view, settingsTab, settingsSubPage)
+		}
+		return nil, UINavigateOutput{
+			View:            view,
+			SettingsTab:     settingsTab,
+			SettingsSubPage: settingsSubPage,
+			SyncedToWindow:  synced,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name: "ui_open_drawer",
+		Description: "Open the resource preview or detail drawer in the Interweave desktop UI for a specific resourceId. " +
+			"Does not steal main window focus; however, when drawer='preview' targets a web URL resource (surface='web_preview'), the desktop app opens its native WebPreview child window to match desktop behavior.",
+		Annotations: makeAnnotations("Open Resource Drawer", false, false, true, false),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in UIOpenDrawerInput) (*mcpSDK.CallToolResult, UIOpenDrawerOutput, error) {
+		drawer := strings.ToLower(strings.TrimSpace(in.Drawer))
+		if drawer != "preview" && drawer != "detail" {
+			return toolErrorResult("invalid_argument", "drawer must be 'preview' or 'detail'", nil), UIOpenDrawerOutput{}, nil
+		}
+		resourceID := strings.TrimSpace(in.ResourceID)
+		if resourceID == "" {
+			return toolErrorResult("invalid_argument", "resourceId is required", nil), UIOpenDrawerOutput{}, nil
+		}
+		callCtx, cancel := context.WithTimeout(ctx, toolCallTimeout)
+		defer cancel()
+
+		view, err := lib.GetResource(callCtx, resourceID)
+		if err != nil {
+			return mapToolError[UIOpenDrawerOutput](err, logf)
+		}
+
+		surface := "detail_drawer"
+		if drawer == "preview" {
+			if isWebPreviewResource(*view) {
+				surface = "web_preview"
+			} else {
+				surface = "preview_drawer"
+			}
+		}
+
+		synced := false
+		if ui != nil {
+			synced = ui.OpenDrawer(drawer, resourceID, surface)
+		}
+		return nil, UIOpenDrawerOutput{
+			Drawer:         drawer,
+			ResourceID:     resourceID,
+			Surface:        surface,
+			SyncedToWindow: synced,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "ui_close_drawer",
+		Description: "Close an open resource preview drawer (including native WebPreview), resource detail drawer, app settings dialog, or all overlays in the Interweave desktop UI. Does not steal OS window focus.",
+		Annotations: makeAnnotations("Close UI Drawer", false, false, true, false),
+	}, func(_ context.Context, _ *mcpSDK.CallToolRequest, in UICloseDrawerInput) (*mcpSDK.CallToolResult, UICloseDrawerOutput, error) {
+		drawer := strings.ToLower(strings.TrimSpace(in.Drawer))
+		if drawer == "" {
+			drawer = "all"
+		}
+		switch drawer {
+		case "preview", "detail", "settings", "all":
+		default:
+			return toolErrorResult("invalid_argument", "drawer must be 'preview', 'detail', 'settings', or 'all'", nil), UICloseDrawerOutput{}, nil
+		}
+
+		synced := false
+		if ui != nil {
+			synced = ui.CloseDrawer(drawer)
+		}
+		return nil, UICloseDrawerOutput{
+			Drawer:         drawer,
+			SyncedToWindow: synced,
 		}, nil
 	})
 }
@@ -569,5 +693,63 @@ func normalizeUIViewState(st UIViewState) UIViewState {
 	if st.Gallery.AIFilterView == nil {
 		st.Gallery.UseAIOrder = false
 	}
+	if st.Settings.Tab == "" {
+		st.Settings.Tab = "general"
+	}
+	if st.Settings.LibrarySubPage == "" {
+		st.Settings.LibrarySubPage = "root"
+	}
+	if st.Drawer.Kind == "" {
+		st.Drawer.Kind = "none"
+	}
+	if st.Drawer.Kind == "none" {
+		st.Drawer.ResourceID = ""
+	}
 	return st
+}
+
+func defaultUISettingsState() UISettingsState {
+	return UISettingsState{
+		Open:           false,
+		Tab:            "general",
+		LibrarySubPage: "root",
+	}
+}
+
+func defaultUIDrawerState() UIDrawerState {
+	return UIDrawerState{
+		Kind: "none",
+	}
+}
+
+// isWebPreviewResource 与前端 resolveWebPreviewTarget 保持同构：
+// 首选来源为 http/https URL 且资源类型非 image/video/audio/archive 时走原生 WebPreview 窗口。
+func isWebPreviewResource(res core.ResourceView) bool {
+	var preferred *core.Source
+	for i := range res.Sources {
+		if res.Sources[i].IsPreferred {
+			preferred = &res.Sources[i]
+			break
+		}
+	}
+	if preferred == nil && len(res.Sources) > 0 {
+		preferred = &res.Sources[0]
+	}
+	if preferred == nil || preferred.Type != storage.SourceTypeURL {
+		return false
+	}
+	loc := strings.TrimSpace(preferred.Location)
+	if loc == "" {
+		return false
+	}
+	switch res.Kind {
+	case storage.ResourceKindImage, storage.ResourceKindVideo, storage.ResourceKindAudio, storage.ResourceKindArchive:
+		return false
+	}
+	parsed, err := url.Parse(loc)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	return scheme == "http" || scheme == "https"
 }

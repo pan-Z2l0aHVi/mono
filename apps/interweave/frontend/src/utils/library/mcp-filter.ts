@@ -17,7 +17,7 @@ import type {
   UILibraryFilterStateDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 
-export type ActiveUIView = 'library' | 'gallery' | 'map' | 'other'
+export type ActiveUIView = 'library' | 'gallery' | 'map' | 'extensions' | 'other'
 
 export interface LibraryMcpFilterPatch {
   searchQuery: string
@@ -62,6 +62,7 @@ export function routePathToActiveView(path: string): ActiveUIView {
   if (path === '/library') return 'library'
   if (path === '/gallery') return 'gallery'
   if (path === '/map') return 'map'
+  if (path === '/extensions') return 'extensions'
   return 'other'
 }
 
