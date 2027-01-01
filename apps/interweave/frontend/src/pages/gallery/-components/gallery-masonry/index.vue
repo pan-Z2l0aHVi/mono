@@ -19,6 +19,7 @@ const props = defineProps<{
   cardSize: GalleryCardSize
   selectionMode: boolean
   checkedIds: string[]
+  batchAvailableCount?: number
   activeHoverVideoId: string | null
   playingAudioId: string | null
   audioPlaying: boolean
@@ -56,6 +57,8 @@ const emit = defineEmits<{
   renameChange: [resource: ResourceView, event: WebUiEvent<WebUiEditableText, 'change'>]
   cancelRename: []
   editTags: [resource: ResourceView]
+  batchAddTags: []
+  batchRemoveTags: []
   delete: [resource: ResourceView]
   deleteSelected: []
   recover: [source: ResourceSourceView]
@@ -250,6 +253,18 @@ function runSingleContextAction(action: () => void) {
   closeContextMenu()
 }
 
+function handleContextBatchAddTags() {
+  if (!isBatchContextMenu.value) return
+  emit('batchAddTags')
+  closeContextMenu()
+}
+
+function handleContextBatchRemoveTags() {
+  if (!isBatchContextMenu.value) return
+  emit('batchRemoveTags')
+  closeContextMenu()
+}
+
 function handleContextDelete(resource: ResourceView | null) {
   if (isBatchContextMenu.value) {
     emit('deleteSelected')
@@ -369,6 +384,7 @@ useEditorFocusRestore(() => props.editingNameKey ?? null, {
     <ResourceContextMenuItems
       :resource="contextResource"
       :batch-count="batchContextCount"
+      :batch-available-count="batchAvailableCount"
       :default-open-with-name="defaultOpenWithName"
       :default-open-with-icon-url="defaultOpenWithIconUrl"
       :file-manager-icon-url="fileManagerIconUrl"
@@ -386,6 +402,8 @@ useEditorFocusRestore(() => props.editingNameKey ?? null, {
       @replace-source="source => runSingleContextAction(() => emit('replaceSource', source))"
       @recover="source => runSingleContextAction(() => emit('recover', source))"
       @edit-tags="resource => runSingleContextAction(() => emit('editTags', resource))"
+      @batch-add-tags="handleContextBatchAddTags"
+      @batch-remove-tags="handleContextBatchRemoveTags"
       @delete="handleContextDelete"
     />
   </web-ui-context-menu>

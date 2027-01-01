@@ -4,6 +4,8 @@ import type {
   AddRSSFeedInputDTO,
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
+  BatchTagMutationFailureDTO,
+  BatchTagMutationResultDTO,
   BridgeResourcesDTO,
   CometDTO,
   CooccurringTagDTO,
@@ -65,8 +67,15 @@ import type { ClipboardContentDTO } from '../../../bindings/github.com/pan-Z2l0a
  */
 export type { ReplaceSourceResultDTO, SourceAvailabilityEventDTO, SourceLocationConflictDTO }
 
-/** 批量删除与批量找回的入参/结果；类型取生成绑定，前后端契约只有 Go 一份源。 */
-export type { DeleteResourcesResultDTO, RestoreSourceInputDTO, RestoreSourceResultDTO }
+/** 批量删除、批量标签与批量找回的入参/结果；类型取生成绑定，前后端契约只有 Go 一份源。 */
+export type {
+  BatchTagMutationFailureDTO,
+  BatchTagMutationResultDTO,
+  DeleteResourcesResultDTO,
+  ResourceDTO,
+  RestoreSourceInputDTO,
+  RestoreSourceResultDTO
+}
 
 /** 批量纳入的逐项结果与逐项进度；类型取生成绑定，前后端契约只有 Go 一份源。 */
 export type { CreateResourceBatchResultDTO, ResourceBatchProgressDTO }
@@ -149,6 +158,10 @@ export interface LibraryResourceCapabilities {
   removeMany(resourceIds: string[]): Promise<DeleteResourcesResultDTO>
   /** 替换式集合语义：提交的名称集合成为该 Resource 的完整标签集合，规则在后端。 */
   setTags(resourceId: string, tagNames: string[]): Promise<ResourceDTO>
+  /** 批量追加标签：仅作用于存在且可用的资源；跳过不可用资源，单事务落库。 */
+  batchAddTags?(resourceIds: string[], tagNames: string[]): Promise<BatchTagMutationResultDTO>
+  /** 批量移除标签：仅作用于存在且可用的资源；跳过不可用资源与受保护标签，单事务落库。 */
+  batchRemoveTags?(resourceIds: string[], tagNames: string[]): Promise<BatchTagMutationResultDTO>
   findLocationMatches(input: string, sourceType: SourceType): Promise<ResourceLocationMatchDTO[]>
   /**
    * 把一批文件与文件夹展开为可纳入的文件位置清单；隐藏项、符号链接由后端过滤。

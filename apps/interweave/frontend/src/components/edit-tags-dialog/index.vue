@@ -9,6 +9,7 @@ import ResourceTag from '@/components/resource-tag/index.vue'
 import { webUiClearLabel } from '@/i18n'
 import type { LibraryQueueItem } from '@/services/library'
 import type { ResourceView, TagColor, TagView } from '@/stores/library'
+import { dedupeTagsCaseInsensitive, normalizeTagName } from '@/utils/library/tags'
 
 const props = defineProps<{
   open: boolean
@@ -63,24 +64,6 @@ const form = useForm({
 
 const draft = form.useSelector(state => state.values.tags)
 const inputValue = form.useSelector(state => state.values.inputValue)
-
-function normalizeTagName(raw: string): string {
-  return raw.trim().replace(/\s+/g, ' ')
-}
-
-function dedupeTagsCaseInsensitive(tags: string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const raw of tags) {
-    const tag = normalizeTagName(raw)
-    if (!tag) continue
-    const key = tag.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(tag)
-  }
-  return result
-}
 
 watch(
   () => [props.open, props.target?.id] as const,
