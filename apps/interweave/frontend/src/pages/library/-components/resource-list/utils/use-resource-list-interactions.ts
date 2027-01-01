@@ -53,6 +53,8 @@ export interface UseResourceListInteractionsOptions {
   onSetWallpaper: (resource: ResourceView) => void
   onStartRename: (resource: ResourceView) => void
   onEditTags: (resource: ResourceView) => void
+  onBatchAddTags?: () => void
+  onBatchRemoveTags?: () => void
   onDelete: (resource: ResourceView) => void
   onDeleteSelected: () => void
   onDetail: (resource: ResourceView) => void
@@ -190,6 +192,16 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     runSingleAction(wallpaperCapableResource(resource), options.onSetWallpaper)
   const handleStartRename = (resource: ResourceView | null) => runSingleAction(resource, options.onStartRename)
   const handleTags = (resource: ResourceView | null) => runSingleAction(resource, options.onEditTags)
+  function handleBatchAddTags() {
+    if (!isBatchContextMenu.value) return
+    options.onBatchAddTags?.()
+    contextMenu.close()
+  }
+  function handleBatchRemoveTags() {
+    if (!isBatchContextMenu.value) return
+    options.onBatchRemoveTags?.()
+    contextMenu.close()
+  }
   const handleDetail = (resource: ResourceView | null) => runSingleAction(resource, options.onDetail)
   const handleRecover = (source: ResourceSourceView | null) => runSingleAction(source, options.onRecover)
   const handleReplaceSource = (source: ResourceSourceView | null) => {
@@ -228,6 +240,8 @@ export function useResourceListInteractions(options: UseResourceListInteractions
     handleSetWallpaper,
     handleStartRename,
     handleTags,
+    handleBatchAddTags,
+    handleBatchRemoveTags,
     handleDelete,
     handleDetail,
     handleRecover,

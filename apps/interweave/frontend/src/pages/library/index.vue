@@ -29,6 +29,7 @@ import {
   MENU_IMPORT_FROM_LINK_EVENT,
   onMenuAction
 } from '@/composables/menu-actions'
+import { useBatchTagsDialog } from '@/composables/use-batch-tags-dialog'
 import { useConfirmQueue } from '@/composables/use-confirm-queue'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
@@ -95,11 +96,13 @@ function scheduleRestoreLibraryScroll() {
 onBeforeRouteLeave(() => {
   if (isLibraryActive) store.scrollY = window.scrollY
   isLibraryActive = false
+  batchTagsDialog.closeOnLeave()
   exitSelectionMode()
 })
 
 onDeactivated(() => {
   isLibraryActive = false
+  batchTagsDialog.closeOnLeave()
   exitSelectionMode()
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)
@@ -131,6 +134,8 @@ const {
   updateResourceNote,
   deleteResources,
   saveTags,
+  batchAddTags,
+  batchRemoveTags,
   replaceResourceSource,
   replaceScannedFileSource,
   restoreSources,
@@ -217,6 +222,7 @@ const ConfirmDialog = defineAsyncComponent(() => import('@/components/confirm-di
 const DuplicateConfirmDialog = defineAsyncComponent(
   () => import('@/pages/library/-components/duplicate-confirm-dialog/index.vue')
 )
+const BatchTagsDialog = defineAsyncComponent(() => import('@/components/batch-tags-dialog/index.vue'))
 const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
@@ -294,6 +300,7 @@ const {
       detailOpen.value ||
       previewOpen.value ||
       tagsOpen.value ||
+      batchTagsDialog.open.value ||
       advancedFilterOpen.value ||
       confirmOpen.value ||
       addOpen.value ||
@@ -302,6 +309,15 @@ const {
       searchOpen.value
     )
 })
+const batchTagsDialog = useBatchTagsDialog({
+  selectedResources,
+  visibleResources,
+  selectionMode,
+  batchAddTags,
+  batchRemoveTags,
+  upsertResources: resources => store.upsertResources(resources)
+})
+
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
 useWebPreviewSync({
   closeTriggers: [previewOpen, detailOpen, selectionMode]
@@ -711,6 +727,7 @@ onMounted(() => {
         :resources="visibleResources"
         :active-resource-id="activeResourceId"
         :checked-ids="checkedIds"
+        :batch-available-count="batchTagsDialog.batchAvailableCount.value"
         :selection-mode="selectionMode"
         :editing-name-key="editingNameKey"
         :editor-ref="setNameEditorRef"
@@ -736,6 +753,8 @@ onMounted(() => {
         @detail="openResourceDetail"
         @start-rename="renameResourceFromMenu"
         @edit-tags="editResourceTags"
+        @batch-add-tags="batchTagsDialog.openBatchAddTags"
+        @batch-remove-tags="batchTagsDialog.openBatchRemoveTags"
         @delete="requestDeleteResource"
         @delete-selected="requestDeleteSelected"
         @replace-source="handleReplaceSource"
@@ -868,6 +887,16 @@ onMounted(() => {
     :tag-colors="store.tagColors"
     :busy="pendingResourceIds.includes(activeTagTarget?.id ?? '')"
     @save="handleSaveTags"
+  />
+
+  <BatchTagsDialog
+    v-model:open="batchTagsDialog.open.value"
+    :mode="batchTagsDialog.mode.value"
+    :selected-resources="selectedResources"
+    :hidden-selected-count="batchTagsDialog.hiddenSelectedAvailableCount.value"
+    :all-tag-names="store.allTagNames"
+    :busy="batchTagsDialog.busy.value"
+    @submit="batchTagsDialog.handleSubmit"
   />
 
   <RestoreDialog

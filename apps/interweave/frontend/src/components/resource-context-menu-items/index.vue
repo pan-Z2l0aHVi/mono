@@ -11,6 +11,7 @@ import {
 } from '@greypan/icons/lucide'
 import { octiconTrash16 } from '@greypan/icons/octicon'
 import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
+import { uixHashtagPlus } from '@greypan/icons/uix'
 import { computed } from 'vue'
 
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
@@ -35,6 +36,7 @@ const props = withDefaults(
   defineProps<{
     resource: ResourceView | null
     batchCount?: number
+    batchAvailableCount?: number
     defaultOpenWithName: string | null
     defaultOpenWithIconUrl: string | null
     fileManagerIconUrl: string | null
@@ -46,6 +48,7 @@ const props = withDefaults(
   }>(),
   {
     batchCount: 0,
+    batchAvailableCount: 0,
     copyShortcutHint: undefined,
     showRecover: true,
     tagsTestId: undefined,
@@ -67,10 +70,13 @@ const emit = defineEmits<{
   replaceSource: [source: ResourceSourceView]
   recover: [source: ResourceSourceView]
   editTags: [resource: ResourceView]
+  batchAddTags: []
+  batchRemoveTags: []
   delete: [resource: ResourceView | null]
 }>()
 
 const isBatch = computed(() => props.batchCount > 0)
+const showBatchTags = computed(() => isBatch.value && props.batchAvailableCount > 0)
 const openWithMenuLabel = computed(() => '打开方式')
 const defaultOpenWithAppLabel = computed(() => '系统默认应用')
 const copyMenuLabel = computed(() => '拷贝')
@@ -175,13 +181,20 @@ const canSetWallpaper = computed(() => Boolean(wallpaperCapableResource(props.re
       找回资源
     </web-ui-dropdown-item>
     <web-ui-dropdown-item
-      v-if="resource?.available"
-      :disabled="isBatch"
+      v-if="!isBatch && resource?.available"
       :data-testid="tagsTestId"
-      @click="!isBatch && emit('editTags', resource)"
+      @click="emit('editTags', resource)"
     >
       <web-ui-icon slot="prefix" :icon="pepiconsPopHashCircle" :size="14" />
       标签
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="showBatchTags" data-testid="ctx-batch-add-tags" @click="emit('batchAddTags')">
+      <web-ui-icon slot="prefix" :icon="uixHashtagPlus" :size="14" />
+      批量添加标签
+    </web-ui-dropdown-item>
+    <web-ui-dropdown-item v-if="showBatchTags" data-testid="ctx-batch-remove-tags" @click="emit('batchRemoveTags')">
+      <web-ui-icon slot="prefix" :icon="pepiconsPopHashCircle" :size="14" />
+      批量移除标签
     </web-ui-dropdown-item>
     <web-ui-dropdown-divider v-if="resource || isBatch" />
     <web-ui-dropdown-item

@@ -9,6 +9,54 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/core"
 )
 
+// BatchTagMutationFailureDTO 是批量标签变更中单项资源失败的原因。
+type BatchTagMutationFailureDTO struct {
+	ID    string `json:"id"`
+	Error string `json:"error"`
+}
+
+// BatchTagMutationResultDTO 是批量打标签/移除标签的结构化结果；所有切片均为非 nil 空切片。
+type BatchTagMutationResultDTO struct {
+	UpdatedResources      []ResourceDTO                `json:"updated_resources"`
+	FailedIDs             []string                     `json:"failed_ids"`
+	FailedItems           []BatchTagMutationFailureDTO `json:"failed_items"`
+	SkippedUnavailableIDs []string                     `json:"skipped_unavailable_ids"`
+	SkippedProtectedTags  []string                     `json:"skipped_protected_tags"`
+}
+
+func (s *TagService) toBatchTagMutationResultDTO(res core.BatchTagMutationResult) BatchTagMutationResultDTO {
+	updated := make([]ResourceDTO, 0, len(res.UpdatedResources))
+	for _, view := range res.UpdatedResources {
+		if dto := resourceViewToDTOWithURLs(&view, s.urls); dto != nil {
+			updated = append(updated, *dto)
+		}
+	}
+	failedIDs := make([]string, 0, len(res.FailedResources))
+	failedItems := make([]BatchTagMutationFailureDTO, 0, len(res.FailedResources))
+	for _, item := range res.FailedResources {
+		failedIDs = append(failedIDs, item.ResourceID)
+		failedItems = append(failedItems, BatchTagMutationFailureDTO{
+			ID:    item.ResourceID,
+			Error: item.Error,
+		})
+	}
+	skippedUnavailable := res.SkippedUnavailableIDs
+	if skippedUnavailable == nil {
+		skippedUnavailable = []string{}
+	}
+	skippedProtected := res.SkippedProtectedTags
+	if skippedProtected == nil {
+		skippedProtected = []string{}
+	}
+	return BatchTagMutationResultDTO{
+		UpdatedResources:      updated,
+		FailedIDs:             failedIDs,
+		FailedItems:           failedItems,
+		SkippedUnavailableIDs: skippedUnavailable,
+		SkippedProtectedTags:  skippedProtected,
+	}
+}
+
 // 作为 Wails 外观呈现标签能力，产品规则由 core 承载。
 type TagService struct {
 	core   *core.Library
@@ -58,6 +106,36 @@ func (s *TagService) SetResourceTags(ctx context.Context, resourceID string, tag
 		return nil, s.mapError(err)
 	}
 	return resourceViewToDTOWithURLs(view, s.urls), nil
+}
+
+// BatchAddTagsToResources 为多个可用资源批量追加标签，返回更新后的完整 ResourceDTO 及跳过/失败明细。
+func (s *TagService) BatchAddTagsToResources(ctx context.Context, resourceIDs []string, tagNames []string) (BatchTagMutationResultDTO, error) {
+	res, err := s.core.BatchAddTagsToResources(ctx, resourceIDs, tagNames)
+	if err != nil {
+		return BatchTagMutationResultDTO{
+			UpdatedResources:      []ResourceDTO{},
+			FailedIDs:             []string{},
+			FailedItems:           []BatchTagMutationFailureDTO{},
+			SkippedUnavailableIDs: []string{},
+			SkippedProtectedTags:  []string{},
+		}, s.mapError(err)
+	}
+	return s.toBatchTagMutationResultDTO(res), nil
+}
+
+// BatchRemoveTagsFromResources 从多个可用资源批量移除标签，自动跳过受保护标签与不可用资源。
+func (s *TagService) BatchRemoveTagsFromResources(ctx context.Context, resourceIDs []string, tagNames []string) (BatchTagMutationResultDTO, error) {
+	res, err := s.core.BatchRemoveTagsFromResources(ctx, resourceIDs, tagNames)
+	if err != nil {
+		return BatchTagMutationResultDTO{
+			UpdatedResources:      []ResourceDTO{},
+			FailedIDs:             []string{},
+			FailedItems:           []BatchTagMutationFailureDTO{},
+			SkippedUnavailableIDs: []string{},
+			SkippedProtectedTags:  []string{},
+		}, s.mapError(err)
+	}
+	return s.toBatchTagMutationResultDTO(res), nil
 }
 
 // 通过已有标签建议降低新建近义标签的概率。

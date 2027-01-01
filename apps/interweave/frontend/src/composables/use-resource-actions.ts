@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { clearResourceDownloadProgress, setResourceDownloadProgress } from '@/composables/download-progress'
 import {
   createLibraryRuntime,
+  type BatchTagMutationResultDTO,
   type LibraryRuntime,
   type ReplaceSourceResultDTO,
   type RestoreSourceInputDTO,
@@ -158,6 +159,15 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     pendingResourceIds.value = [...ids]
   }
 
+  function setPendingMany(resourceIds: string[], pending: boolean) {
+    const ids = new Set(pendingResourceIds.value)
+    for (const resourceId of resourceIds) {
+      if (pending) ids.add(resourceId)
+      else ids.delete(resourceId)
+    }
+    pendingResourceIds.value = [...ids]
+  }
+
   /** 文件管理器真实图标进程内不变：解析一次供菜单与抽屉共享。 */
   const fileManagerIconUrl = ref<string | null>(null)
   async function fileManagerIcon(): Promise<string | null> {
@@ -203,6 +213,38 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
       throw cause
     } finally {
       setPending(resourceId, false)
+    }
+  }
+
+  async function batchAddTags(resourceIds: string[], tagNames: string[]): Promise<BatchTagMutationResultDTO> {
+    setPendingMany(resourceIds, true)
+    try {
+      if (!runtime.resources.batchAddTags) {
+        const message = '当前环境不支持批量添加标签'
+        throw new Error(message)
+      }
+      return await runtime.resources.batchAddTags(resourceIds, tagNames)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      setPendingMany(resourceIds, false)
+    }
+  }
+
+  async function batchRemoveTags(resourceIds: string[], tagNames: string[]): Promise<BatchTagMutationResultDTO> {
+    setPendingMany(resourceIds, true)
+    try {
+      if (!runtime.resources.batchRemoveTags) {
+        const message = '当前环境不支持批量移除标签'
+        throw new Error(message)
+      }
+      return await runtime.resources.batchRemoveTags(resourceIds, tagNames)
+    } catch (cause) {
+      reportError(cause)
+      throw cause
+    } finally {
+      setPendingMany(resourceIds, false)
     }
   }
 
@@ -688,6 +730,8 @@ export function useResourceActions(injectedRuntime?: LibraryRuntime, options?: R
     renameResource,
     updateResourceNote,
     saveTags,
+    batchAddTags,
+    batchRemoveTags,
     deleteResources,
     refreshSource,
     replaceResourceSource,
