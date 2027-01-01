@@ -1,4 +1,4 @@
-import type { WebUiDialog } from '@greypan/web-ui'
+import type { WebUiDialog, WebUiSegmented } from '@greypan/web-ui'
 // @vitest-environment jsdom
 import { toast } from '@greypan/web-ui/components/toast'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
@@ -11,11 +11,15 @@ import { MENU_ADD_RESOURCE_EVENT, MENU_FOCUS_SEARCH_EVENT } from '@/composables/
 import { __resetUndoToastManagerForTest, scheduleUndoable } from '@/composables/use-undo-toast'
 import { pendingWindowFileDrops } from '@/composables/window-file-drop'
 import type * as I18nModule from '@/i18n'
+import type * as LibraryModule from '@/services/library'
+import type { UIFilterCommandDTO, UIViewStateDTO } from '@/services/library/types'
 import type * as menuStateModule from '@/services/menu/state'
 import { useSettingsStore } from '@/stores/settings'
 import { useUiStore } from '@/stores/ui'
 
 const fileDrop = vi.hoisted(() => ({ listener: null as ((paths: string[]) => void) | null }))
+const uiFilterCommand = vi.hoisted(() => ({ listener: null as ((cmd: UIFilterCommandDTO) => void) | null }))
+const reportViewState = vi.hoisted(() => vi.fn<(state: UIViewStateDTO) => Promise<void>>(async () => {}))
 /** 截获壳注册的菜单命令处理函数，让测试直接驱动「命令到达」这一侧。 */
 const menuHandlers = vi.hoisted(() => ({
   handlers: null as Record<string, () => void> | null
@@ -53,21 +57,37 @@ vi.mock('@/i18n', async importOriginal => {
   }
 })
 
-vi.mock('@/services/library', () => ({
-  createLibraryRuntime: () => ({
-    events: {
-      onFilesDropped: (listener: (paths: string[]) => void) => {
-        fileDrop.listener = listener
-        return () => {
-          fileDrop.listener = null
-        }
-      },
-      onURLsDropped: () => () => {},
-      onPreviewRevoked: () => () => {}
-    },
-    system: { openExternal, writeClipboardText }
-  })
-}))
+vi.mock('@/services/library', async importOriginal => {
+  const actual = await importOriginal<typeof LibraryModule>()
+  return {
+    ...actual,
+    createLibraryRuntime: () => {
+      const runtime = actual.createLibraryRuntime()
+      return {
+        ...runtime,
+        events: {
+          ...runtime.events,
+          onFilesDropped: (listener: (paths: string[]) => void) => {
+            fileDrop.listener = listener
+            return () => {
+              fileDrop.listener = null
+            }
+          },
+          onURLsDropped: () => () => {},
+          onPreviewRevoked: () => () => {},
+          onUIFilterCommand: (listener: (cmd: UIFilterCommandDTO) => void) => {
+            uiFilterCommand.listener = listener
+            return () => {
+              uiFilterCommand.listener = null
+            }
+          }
+        },
+        ui: { ...runtime.ui, reportViewState },
+        system: { ...runtime.system, openExternal, writeClipboardText }
+      }
+    }
+  }
+})
 
 vi.mock('@/services/menu', () => ({
   onMenuCommand: (handlers: Record<string, () => void>) => {
@@ -458,6 +478,7 @@ describe('AppLayout：设置 dialog 接线', () => {
     app?.unmount()
     host?.remove()
     vi.restoreAllMocks()
+    reportViewState.mockClear()
   })
 
   /** dialog 受控于宿主的 ref：等它落到期待的状态，而不是假设「一个空 tick」够用。 */
@@ -488,6 +509,120 @@ describe('AppLayout：设置 dialog 接线', () => {
     settingsDialog().dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
     await flushUntil(() => !settingsDialog().open, '关闭请求没有回落到宿主状态')
     expect(settingsDialog().open).toBe(false)
+  })
+
+  it('单一真源受控导航：MCP 直达与热切换子页生效，用户切 Tab 重置子页，手动重开回到常规', async () => {
+    await mountLayout()
+    expect(uiFilterCommand.listener).not.toBeNull()
+
+    // 1) 关闭态下 MCP 直达 library/sync
+    uiFilterCommand.listener!({
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'settings',
+      settingsTab: 'library',
+      settingsSubPage: 'sync',
+      windowGeneration: 1,
+      commandSeq: 1
+    })
+    await flushUntil(
+      () => settingsDialog().open && host.querySelector('[data-settings-library-subpage]') !== null,
+      'MCP 直达 library/sync 未生效'
+    )
+    expect(host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('自动同步文件夹')
+    await flushUntil(
+      () =>
+        reportViewState.mock.calls.at(-1)?.[0].settings?.open === true &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.tab === 'library' &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage === 'sync',
+      'reportViewState 未同步 library/sync'
+    )
+
+    // 2) 已打开态下 MCP 热切换到 library/rss
+    uiFilterCommand.listener!({
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'settings',
+      settingsTab: 'library',
+      settingsSubPage: 'rss',
+      windowGeneration: 1,
+      commandSeq: 2
+    })
+    await flushUntil(
+      () => host.querySelector('[data-rss-subscriptions-settings]') !== null,
+      'MCP 热切换 library/rss 未生效'
+    )
+    expect(host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('RSS 订阅')
+    await flushUntil(
+      () =>
+        reportViewState.mock.calls.at(-1)?.[0].settings?.tab === 'library' &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage === 'rss',
+      'reportViewState 未同步 library/rss'
+    )
+
+    // 2.5) 弹窗已打开时再次点击侧边栏设置按钮：no-op，不重置当前子页
+    const sidebarSettingsBtn = host.querySelector<HTMLElement>('button[aria-label="设置"]')!
+    sidebarSettingsBtn.click()
+    await nextTick()
+    expect(host.querySelector('[data-rss-subscriptions-settings]')).not.toBeNull()
+    expect(reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage).toBe('rss')
+
+    // 2.6) 在子页内再次点击已激活的「资源库」Tab：退回 library/root 并同步 reportViewState
+    const libraryTabItem = Array.from(
+      host.querySelectorAll<HTMLElement & { value?: string }>('web-ui-segmented-trigger')
+    ).find(el => el.value === 'library')!
+    libraryTabItem.click()
+    await flushUntil(
+      () =>
+        host.querySelector('[data-settings-library-subpage]') === null &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.tab === 'library' &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage === 'root',
+      '再次点击激活的 library Tab 未退回 library/root'
+    )
+
+    // 2.7) 重新进入 library/sync 子页以验证跨 Tab 切换重置子页
+    uiFilterCommand.listener!({
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'settings',
+      settingsTab: 'library',
+      settingsSubPage: 'sync',
+      windowGeneration: 1,
+      commandSeq: 3
+    })
+    await flushUntil(
+      () => host.querySelector('[data-settings-library-subpage]') !== null,
+      '重新进入 library/sync 未生效'
+    )
+
+    // 3) 用户在弹窗内手动切到「外观」Tab：同步重置 librarySubPage 为 root
+    const segmented = host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="设置分区"]')!
+    segmented.value = 'appearance'
+    segmented.dispatchEvent(new Event('change', { bubbles: true, composed: true }))
+    await nextTick()
+    expect(segmented.value).toBe('appearance')
+    await flushUntil(
+      () =>
+        reportViewState.mock.calls.at(-1)?.[0].settings?.tab === 'appearance' &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage === 'root',
+      'reportViewState 未同步 appearance/root'
+    )
+
+    // 4) 关闭弹窗后通过侧边栏手动重开：回到 general/root
+    settingsDialog().dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
+    await flushUntil(() => !settingsDialog().open, '关闭设置弹窗未生效')
+    const trigger = host.querySelector<HTMLElement>('button[aria-label="设置"]')!
+    trigger.click()
+    await flushUntil(() => settingsDialog().open, '手动重开设置弹窗未生效')
+    expect(host.querySelector<WebUiSegmented>('web-ui-segmented[aria-label="设置分区"]')?.value).toBe('general')
+    expect(host.querySelector('[data-settings-library-subpage]')).toBeNull()
+    await flushUntil(
+      () =>
+        reportViewState.mock.calls.at(-1)?.[0].settings?.open === true &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.tab === 'general' &&
+        reportViewState.mock.calls.at(-1)?.[0].settings?.librarySubPage === 'root',
+      'reportViewState 未同步 general/root'
+    )
   })
 })
 

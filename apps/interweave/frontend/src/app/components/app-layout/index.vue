@@ -79,30 +79,17 @@ const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
 const settingsOpen = ref(false)
 const settingsTab = ref<McpSettingsTab>('general')
 const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
-const settingsNavigation = ref<{
-  seq: number
-  tab: McpSettingsTab
-  librarySubPage: McpSettingsLibrarySubPage
-} | null>(null)
-let settingsNavSeq = 0
 
 function openSettingsManually() {
   if (settingsOpen.value) return
-  settingsNavigation.value = null
   settingsTab.value = 'general'
   settingsLibrarySubPage.value = 'root'
   settingsOpen.value = true
 }
 
 function navigateSettings(tab: McpSettingsTab, librarySubPage: McpSettingsLibrarySubPage) {
-  settingsNavSeq += 1
   settingsTab.value = tab
   settingsLibrarySubPage.value = tab === 'library' ? librarySubPage : 'root'
-  settingsNavigation.value = {
-    seq: settingsNavSeq,
-    tab,
-    librarySubPage: settingsLibrarySubPage.value
-  }
   settingsOpen.value = true
 }
 
@@ -460,11 +447,9 @@ watch(
     提升进 top layer 后不被侧边栏的 overflow 与任何祖先 transform 困住。
   -->
   <SettingsDialog
-    :open="settingsOpen"
-    :navigation="settingsNavigation"
-    @update:open="settingsOpen = $event"
-    @update:tab="settingsTab = $event"
-    @update:library-sub-page="settingsLibrarySubPage = $event"
+    v-model:open="settingsOpen"
+    v-model:tab="settingsTab"
+    v-model:library-sub-page="settingsLibrarySubPage"
   />
   <ReplaceResourceDialog
     :open="replaceHost.open.value"

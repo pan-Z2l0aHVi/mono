@@ -19,6 +19,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 
+import type {
+  McpSettingsLibrarySubPage as LibrarySubPage,
+  McpSettingsTab as SettingsTab
+} from '@/composables/use-mcp-ui-filter-sync'
 import { applyLocale } from '@/i18n'
 import type * as LibraryModule from '@/services/library'
 import { useSettingsStore } from '@/stores/settings'
@@ -44,12 +48,28 @@ vi.mock('@/services/library', async importOriginal => {
 function mountDialog(onUpdateOpen: (value: boolean) => void) {
   const host = document.createElement('div')
   document.body.append(host)
+  const tab = ref<SettingsTab>('general')
+  const librarySubPage = ref<LibrarySubPage>('root')
   const app = createApp({
-    render: () => h(SettingsDialog, { open: true, 'onUpdate:open': onUpdateOpen })
+    render: () =>
+      h(SettingsDialog, {
+        open: true,
+        tab: tab.value,
+        librarySubPage: librarySubPage.value,
+        'onUpdate:open': onUpdateOpen,
+        'onUpdate:tab': (next: SettingsTab) => {
+          tab.value = next
+        },
+        'onUpdate:librarySubPage': (next: LibrarySubPage) => {
+          librarySubPage.value = next
+        }
+      })
   })
   app.mount(host)
   return {
     host,
+    tab,
+    librarySubPage,
     close: () => {
       app.unmount()
       host.remove()
@@ -129,22 +149,53 @@ describe('SettingsDialog', () => {
     await applyLocale('zh-CN')
   })
 
-  it('重新打开设置时回到常规分区', async () => {
+  it('纯受控模式下由宿主驱动 tab 与 librarySubPage，用户切 Tab 时同步派发 update:tab 与重置子页', async () => {
     const open = ref(true)
+    const tab = ref<SettingsTab>('library')
+    const librarySubPage = ref<LibrarySubPage>('sync')
+    const onUpdateTab = vi.fn<(next: SettingsTab) => void>(next => {
+      tab.value = next
+    })
+    const onUpdateSubPage = vi.fn<(next: LibrarySubPage) => void>(next => {
+      librarySubPage.value = next
+    })
     const host = document.createElement('div')
     document.body.append(host)
-    const app = createApp({ render: () => h(SettingsDialog, { open: open.value }) })
+    const app = createApp({
+      render: () =>
+        h(SettingsDialog, {
+          open: open.value,
+          tab: tab.value,
+          librarySubPage: librarySubPage.value,
+          'onUpdate:tab': onUpdateTab,
+          'onUpdate:librarySubPage': onUpdateSubPage
+        })
+    })
     app.mount(host)
     try {
       await nextTick()
-      selectTrigger(segmentedByLabel(host, '设置分区'), 'appearance')
-      await nextTick()
-      expect(segmentedByLabel(host, '设置分区').value).toBe('appearance')
+      expect(segmentedByLabel(host, '设置分区').value).toBe('library')
+      expect(host.querySelector('[data-settings-library-subpage]')).not.toBeNull()
+      expect(onUpdateTab).not.toHaveBeenCalled()
+      expect(onUpdateSubPage).not.toHaveBeenCalled()
+
+      // 关闭并重新打开不篡改宿主传入的 tab/librarySubPage（重置职责归宿主）
       open.value = false
       await nextTick()
       open.value = true
       await nextTick()
-      expect(segmentedByLabel(host, '设置分区').value).toBe('general')
+      expect(segmentedByLabel(host, '设置分区').value).toBe('library')
+      expect(host.querySelector('[data-settings-library-subpage]')).not.toBeNull()
+      expect(onUpdateTab).not.toHaveBeenCalled()
+      expect(onUpdateSubPage).not.toHaveBeenCalled()
+
+      // 用户手动切换 Tab 时同时派发 update:tab 与 update:librarySubPage('root')
+      selectTrigger(segmentedByLabel(host, '设置分区'), 'appearance')
+      await nextTick()
+      expect(onUpdateTab).toHaveBeenCalledWith('appearance')
+      expect(onUpdateSubPage).toHaveBeenCalledWith('root')
+      expect(segmentedByLabel(host, '设置分区').value).toBe('appearance')
+      expect(librarySubPage.value).toBe('root')
     } finally {
       app.unmount()
       host.remove()

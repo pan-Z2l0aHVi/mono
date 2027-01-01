@@ -36,18 +36,20 @@ import {
   type ThemeAppearance
 } from '@/stores/settings'
 
-export type SettingsTab = 'general' | 'appearance' | 'library'
-export type LibrarySubPage = 'root' | 'sync' | 'rss'
-export interface SettingsNavigationTarget {
-  seq: number
-  tab: SettingsTab
-  librarySubPage: LibrarySubPage
-}
+type SettingsTab = 'general' | 'appearance' | 'library'
+type LibrarySubPage = 'root' | 'sync' | 'rss'
 
-const props = defineProps<{
-  open: boolean
-  navigation?: SettingsNavigationTarget | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    tab?: SettingsTab
+    librarySubPage?: LibrarySubPage
+  }>(),
+  {
+    tab: 'general',
+    librarySubPage: 'root'
+  }
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -85,26 +87,11 @@ const settingsRowClass = `relative box-border flex min-h-10 items-center justify
 const settingsResetButtonClass =
   'mb-3 self-start [--wui-button-px:14px] [--wui-button-color:var(--wui-color-text-secondary)] last:mb-0'
 
-/** panel 选择在会话内保持，不入存储：重开设置回到「常规」才是预期的落点。 */
-const activeTab = ref<SettingsTab>('general')
-const librarySubPage = ref<LibrarySubPage>('root')
-let lastConsumedNavSeq = 0
-let openedByNavigationSeq = 0
-let skipNextTabReset = false
-
-function applyNavigation(nav: SettingsNavigationTarget) {
-  lastConsumedNavSeq = nav.seq
-  openedByNavigationSeq = nav.seq
-  const nextSubPage: LibrarySubPage = nav.tab === 'library' ? nav.librarySubPage : 'root'
-  if (activeTab.value !== nav.tab) {
-    skipNextTabReset = true
-    activeTab.value = nav.tab
-  }
-  librarySubPage.value = nextSubPage
-  emit('update:tab', activeTab.value)
-  emit('update:librarySubPage', librarySubPage.value)
-}
-const isLibrarySubpage = computed(() => activeTab.value === 'library' && librarySubPage.value !== 'root')
+const activeTab = computed<SettingsTab>(() => props.tab)
+const currentLibrarySubPage = computed<LibrarySubPage>(() =>
+  activeTab.value === 'library' ? props.librarySubPage : 'root'
+)
+const isLibrarySubpage = computed(() => activeTab.value === 'library' && currentLibrarySubPage.value !== 'root')
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
 const mcpPortDraft = ref<number>(mcpPort.value)
@@ -157,50 +144,17 @@ watch(mcpPort, port => {
   mcpPortDraft.value = port
 })
 
-watch(activeTab, tab => {
-  if (skipNextTabReset) {
-    skipNextTabReset = false
-  } else {
-    librarySubPage.value = 'root'
-  }
-  emit('update:tab', tab)
-})
-
-watch(librarySubPage, sub => {
-  emit('update:librarySubPage', sub)
-})
-
-watch(
-  () => props.navigation,
-  nav => {
-    if (nav && nav.seq > lastConsumedNavSeq) {
-      applyNavigation(nav)
-    }
-  },
-  { flush: 'sync', immediate: true }
-)
-
 watch(
   () => props.open,
   open => {
     if (open) {
-      if (props.navigation && props.navigation.seq > lastConsumedNavSeq) {
-        applyNavigation(props.navigation)
-      } else if (!props.navigation || props.navigation.seq !== openedByNavigationSeq) {
-        activeTab.value = 'general'
-        librarySubPage.value = 'root'
-        emit('update:tab', 'general')
-        emit('update:librarySubPage', 'root')
-      }
       mcpPortDraft.value = mcpPort.value
       void settings.loadMCPStatus()
     } else {
-      openedByNavigationSeq = 0
       clearCopyTimer()
       clearPortCommitTimer()
     }
-  },
-  { flush: 'sync' }
+  }
 )
 
 const LOCALE_OPTIONS = computed((): readonly { value: LocalePreference; label: string }[] => [
@@ -267,7 +221,9 @@ function handleOpenChange(event: WebUiEvent<WebUiDialog, 'open-change'>) {
  */
 function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
   const next = event.currentTarget.value
-  if (isSettingsTab(next)) activeTab.value = next
+  if (!isSettingsTab(next) || next === activeTab.value) return
+  emit('update:tab', next)
+  emit('update:librarySubPage', 'root')
 }
 
 /**
@@ -275,8 +231,8 @@ function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
  * 在 trigger 自身上监听 click 与 Enter/Space，补上「再点一次资源库 Tab 回到资源库列表」。
  */
 function handleTabTriggerActivate(tab: SettingsTab) {
-  if (tab === 'library' && activeTab.value === 'library' && librarySubPage.value !== 'root') {
-    librarySubPage.value = 'root'
+  if (tab === 'library' && activeTab.value === 'library' && currentLibrarySubPage.value !== 'root') {
+    emit('update:librarySubPage', 'root')
   }
 }
 
@@ -450,7 +406,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
         size="28"
         data-settings-library-back
         aria-label="返回上级"
-        @click="librarySubPage = 'root'"
+        @click="emit('update:librarySubPage', 'root')"
       >
         <web-ui-icon slot="prefix" :icon="lucideArrowLeft" :size="16" />
         返回上级
@@ -817,7 +773,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
           </div>
 
           <div v-else data-settings-library-panel class="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div v-if="librarySubPage === 'root'" data-settings-library-root class="min-w-0">
+            <div v-if="currentLibrarySubPage === 'root'" data-settings-library-root class="min-w-0">
               <p :class="settingsCaptionClass">自动入库</p>
               <div :class="settingsGroupClass">
                 <button
@@ -827,7 +783,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                     settingsRowClass,
                     'min-h-14 w-full min-w-0 rounded-t-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
-                  @click="librarySubPage = 'sync'"
+                  @click="emit('update:librarySubPage', 'sync')"
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     <span
@@ -857,7 +813,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                     settingsRowClass,
                     'min-h-14 w-full min-w-0 rounded-b-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
-                  @click="librarySubPage = 'rss'"
+                  @click="emit('update:librarySubPage', 'rss')"
                 >
                   <div class="flex min-w-0 items-center gap-3">
                     <span
@@ -883,7 +839,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
             </div>
 
             <div v-else data-settings-library-subpage class="flex min-h-0 min-w-0 flex-1 flex-col">
-              <template v-if="librarySubPage === 'sync'">
+              <template v-if="currentLibrarySubPage === 'sync'">
                 <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
                   <HelpTooltip
                     content="单向监听本地目录变化，不会修改本地文件；目录不可用时会自动暂停，原路径恢复后自动继续同步。"
@@ -894,7 +850,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                 </div>
                 <SyncFoldersSettings />
               </template>
-              <template v-else-if="librarySubPage === 'rss'">
+              <template v-else-if="currentLibrarySubPage === 'rss'">
                 <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
                   <HelpTooltip
                     content="定时拉取 RSS / Atom / JSON Feed 中的文章与媒体，自动打上受保护标签并入库。"

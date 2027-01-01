@@ -5,10 +5,14 @@ import type { WebUiButton, WebUiDialog, WebUiRadio, WebUiSegmented } from '@grey
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { page, userEvent } from 'vite-plus/test/browser'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 
 import { query } from '@/__tests__/test-utils'
 import SettingsDialog from '@/app/components/app-layout/components/settings-dialog/index.vue'
+import type {
+  McpSettingsLibrarySubPage as LibrarySubPage,
+  McpSettingsTab as SettingsTab
+} from '@/composables/use-mcp-ui-filter-sync'
 
 import HelpTooltip from '../index.vue'
 
@@ -165,8 +169,21 @@ describe('HelpTooltip 脱离文档流定位与不撑大外层容器（真实浏�
     document.body.append(host)
     hosts.push(host)
 
+    const tab = ref<SettingsTab>('general')
+    const librarySubPage = ref<LibrarySubPage>('root')
     const app = createApp({
-      render: () => h(SettingsDialog, { open: true })
+      render: () =>
+        h(SettingsDialog, {
+          open: true,
+          tab: tab.value,
+          librarySubPage: librarySubPage.value,
+          'onUpdate:tab': (next: SettingsTab) => {
+            tab.value = next
+          },
+          'onUpdate:librarySubPage': (next: LibrarySubPage) => {
+            librarySubPage.value = next
+          }
+        })
     })
     apps.push(app)
     app.mount(host)
