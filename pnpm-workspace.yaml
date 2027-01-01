@@ -195,12 +195,6 @@ overrides:
   # 上游依赖（@voidzero-dev/vite-plus-core 等）锁到 >=5.51.3 后可移除本条。
   'terser@>=5.0.0 <5.51.3': ^5.51.3
 
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: '*'
-
 allowBuilds:
   msw: false
   vue-demi: false
@@ -209,3 +203,8 @@ minimumReleaseAgeExclude:
   - parse5-parser-stream@8.1.1
   - parse5@8.1.1
   - '@iconify-json/vadivam@1.2.10'
+
+# 本仓 .agents/skills/ 由 skills-lock.json 与 scripts/maintenance/update-skills.mjs 独占管理，
+# 关闭 pnpm 依赖 Agent Skills 链接，避免写入 node_modules 软链破坏布局校验或反复弹出待审批提示。
+skills:
+  dirs: []
