@@ -97,7 +97,7 @@ function emptyUniverse(): RenderUniverse {
     gravityLinks: [],
     systemsEnvelopeRadius: 0,
     maxSpiralT: 4.2,
-    galacticAngularSpeed: -0.025,
+    galacticAngularSpeed: -0.0125,
     totalResourceCount: 0,
     bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     topologyHash: ''

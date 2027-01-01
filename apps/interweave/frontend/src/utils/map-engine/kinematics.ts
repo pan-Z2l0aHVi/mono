@@ -399,14 +399,14 @@ const STAR_WOBBLE_MIN_AMP = 36
 const STAR_WOBBLE_MAX_AMP = 68
 export const STAR_N_BODY_MAX_OFFSET = 88
 // 层级路径叶恒星切向/径向微扰：沿轨道切向双谐波 + 径向单谐波，逐星按稳定 node id 哈希；
-// 各分量幅度之和严格 ≤ 19px < STAR_HIERARCHY_WOBBLE_MAX_OFFSET，且 t=0 各 sin 项为 0。
-const HIERARCHY_WOBBLE_ALONG_MIN = 7
-const HIERARCHY_WOBBLE_ALONG_MAX = 14
-const HIERARCHY_WOBBLE_RADIAL_MIN = 2
-const HIERARCHY_WOBBLE_RADIAL_MAX = 5
-const HIERARCHY_WOBBLE_ALONG_FREQ_MIN = 0.24
-const HIERARCHY_WOBBLE_RADIAL_FREQ_MIN = 0.2
-const HIERARCHY_WOBBLE_FREQ_SPAN = 0.28
+// 切向（≤ 18px）与径向（≤ 7px）严格正交，欧氏合成上界 hypot(18, 7) ≈ 19.31px < STAR_HIERARCHY_WOBBLE_MAX_OFFSET (20)，且 t=0 各 sin 项为 0。
+const HIERARCHY_WOBBLE_ALONG_MIN = 11
+const HIERARCHY_WOBBLE_ALONG_MAX = 18
+const HIERARCHY_WOBBLE_RADIAL_MIN = 3
+const HIERARCHY_WOBBLE_RADIAL_MAX = 7
+const HIERARCHY_WOBBLE_ALONG_FREQ_MIN = 0.42
+const HIERARCHY_WOBBLE_RADIAL_FREQ_MIN = 0.34
+const HIERARCHY_WOBBLE_FREQ_SPAN = 0.48
 export const STAR_HIERARCHY_WOBBLE_MAX_OFFSET = 20
 
 // 层级路径正弦查找表（2048 段，周期性闭包）：
@@ -770,10 +770,12 @@ export function evaluateUniversePositions(
             coreTime = masterTime - (clocks.nodePauseOffsets!.get(pre.nodePauseKey[parentIdx]!) ?? 0)
           }
           if (coreTime !== 0) {
+            // 拓扑变向迁移相位时 coreTime 可能变号，取绝对值避免奇函数 fastSin 瞬时反相翻转。
+            const wobbleTime = coreTime < 0 ? -coreTime : coreTime
             const along =
-              pre.nodeWobbleAlong1[i]! * fastSin(pre.nodeWobbleAlongFreq1[i]! * coreTime) +
-              pre.nodeWobbleAlong2[i]! * fastSin(pre.nodeWobbleAlongFreq2[i]! * coreTime)
-            const radial = pre.nodeWobbleRadialAmp[i]! * fastSin(pre.nodeWobbleRadialFreq[i]! * coreTime)
+              pre.nodeWobbleAlong1[i]! * fastSin(pre.nodeWobbleAlongFreq1[i]! * wobbleTime) +
+              pre.nodeWobbleAlong2[i]! * fastSin(pre.nodeWobbleAlongFreq2[i]! * wobbleTime)
+            const radial = pre.nodeWobbleRadialAmp[i]! * fastSin(pre.nodeWobbleRadialFreq[i]! * wobbleTime)
             const ox = lx * invR
             const oy = ly * invR
             lx += radial * ox - along * oy
