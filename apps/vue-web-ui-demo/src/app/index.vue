@@ -226,10 +226,14 @@ function syncCurrentSeoMeta() {
   syncDocumentSeoMeta({
     title: resolvedFullTitle.value,
     description,
-    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
+    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(
+      currentLocale.value,
+      route.path,
+      isKnownRoute.value
+    )
   })
 }
-watch([() => route.path, currentLocale, resolvedFullTitle], () => {
+watch([() => route.path, currentLocale, resolvedFullTitle, isKnownRoute], () => {
   syncCurrentSeoMeta()
 })
 watch(

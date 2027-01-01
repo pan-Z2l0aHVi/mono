@@ -105,6 +105,13 @@ describe('createInitialStaticDescriptionGuard', () => {
     expect(navGuard.shouldPreserve('zh-CN', '/components/button')).toBe(false)
     expect(navGuard.shouldPreserve('zh-CN', '/home')).toBe(false)
   })
+
+  it('permanently locks out when landing on an unknown route even if route state later resolves on the same path', () => {
+    const unknownGuard = createInitialStaticDescriptionGuard('zh-CN')
+    expect(unknownGuard.shouldPreserve('zh-CN', '/does-not-exist', false)).toBe(false)
+    expect(unknownGuard.shouldPreserve('zh-CN', '/does-not-exist', true)).toBe(false)
+    expect(unknownGuard.shouldPreserve('zh-CN', '/home', true)).toBe(false)
+  })
 })
 
 describe('resolveWebUiRouteSeoDescription', () => {

@@ -194,10 +194,14 @@ function syncCurrentSeoMeta(titleOverride?: string) {
   syncDocumentSeoMeta({
     title: titleOverride || seo.title,
     description: seo.description,
-    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
+    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(
+      currentLocale.value,
+      route.path,
+      !isNotFoundRoute.value
+    )
   })
 }
-watch([() => route.path, currentLocale, resolvedSeoMeta], () => {
+watch([() => route.path, currentLocale, resolvedSeoMeta, isNotFoundRoute], () => {
   syncCurrentSeoMeta()
 })
 let lastObservedTitle = ''
