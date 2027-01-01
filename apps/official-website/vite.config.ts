@@ -151,7 +151,7 @@ export default defineConfig(({ command, mode }) => {
               ...webUiCodeSplittingGroups(),
               ...vendorCodeSplittingGroups({
                 framework: 'react',
-                thirdParty: ['@tanstack/react-router', 'overlayscrollbars', 'overlayscrollbars-react']
+                thirdParty: ['@tanstack/react-router', 'overlayscrollbars']
               })
             ]
           }
@@ -164,7 +164,6 @@ export default defineConfig(({ command, mode }) => {
         'react-dom/client',
         '@tanstack/react-router',
         'overlayscrollbars',
-        'overlayscrollbars-react',
         'wuchale',
         ...withoutIconOptimizeDeps(webUiOptimizeDeps),
         '@greypan/web-ui > @greypan/browser-kit > copy-to-clipboard',

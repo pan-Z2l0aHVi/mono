@@ -20,6 +20,8 @@ export {
     AddRSSFeedInputDTO,
     AddSyncExclusionPathsResultDTO,
     AddSyncFolderInputDTO,
+    BatchTagMutationFailureDTO,
+    BatchTagMutationResultDTO,
     BridgeResourcesDTO,
     CometDTO,
     CooccurringTagDTO,

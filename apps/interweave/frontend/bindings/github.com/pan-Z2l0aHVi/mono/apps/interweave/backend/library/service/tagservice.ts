@@ -24,6 +24,24 @@ export function AddTagToResource(resourceID: string, inputTagName: string): $Can
 }
 
 /**
+ * BatchAddTagsToResources 为多个可用资源批量追加标签，返回更新后的完整 ResourceDTO 及跳过/失败明细。
+ */
+export function BatchAddTagsToResources(resourceIDs: string[], tagNames: string[]): $CancellablePromise<$models.BatchTagMutationResultDTO> {
+    return $Call.ByID(866332934, resourceIDs, tagNames).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * BatchRemoveTagsFromResources 从多个可用资源批量移除标签，自动跳过受保护标签与不可用资源。
+ */
+export function BatchRemoveTagsFromResources(resourceIDs: string[], tagNames: string[]): $CancellablePromise<$models.BatchTagMutationResultDTO> {
+    return $Call.ByID(2726430072, resourceIDs, tagNames).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * 解除单个 Resource 的归属，不暗中改变其他资源。
  */
 export function RemoveTagFromResource(resourceID: string, tagID: string): $CancellablePromise<void> {
@@ -35,7 +53,7 @@ export function RemoveTagFromResource(resourceID: string, tagID: string): $Cance
  */
 export function SetResourceTags(resourceID: string, tagNames: string[]): $CancellablePromise<$models.ResourceDTO | null> {
     return $Call.ByID(230069075, resourceID, tagNames).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -44,13 +62,14 @@ export function SetResourceTags(resourceID: string, tagNames: string[]): $Cancel
  */
 export function SuggestTags(query: string, limit: number): $CancellablePromise<$models.TagDTO[]> {
     return $Call.ByID(2618867969, query, limit).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.TagDTO.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = $models.ResourceDTO.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = $Create.Array($$createType0);
+const $$createType2 = $models.BatchTagMutationResultDTO.createFrom;
+const $$createType3 = $models.ResourceDTO.createFrom;
+const $$createType4 = $Create.Nullable($$createType3);
+const $$createType5 = $Create.Array($$createType0);

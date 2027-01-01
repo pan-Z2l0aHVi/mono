@@ -4,6 +4,8 @@ import {
   type AddSyncExclusionPathsResultDTO,
   type AddRSSFeedInputDTO,
   type AddSyncFolderInputDTO,
+  type BatchTagMutationFailureDTO,
+  type BatchTagMutationResultDTO,
   type BridgeResourcesDTO,
   type CometDTO,
   type CooccurringTagDTO,
@@ -115,6 +117,8 @@ export type {
   AddRSSFeedInputDTO,
   AddSyncExclusionPathsResultDTO,
   AddSyncFolderInputDTO,
+  BatchTagMutationFailureDTO,
+  BatchTagMutationResultDTO,
   BridgeResourcesDTO,
   ClipboardContentDTO,
   CometDTO,
@@ -765,6 +769,97 @@ const demoLibraryRuntime: LibraryRuntime = {
       })
       emitLibraryChanged('tags', [resourceId])
       return cloneResource(resources[idx])
+    },
+
+    async batchAddTags(resourceIds, tagNames): Promise<BatchTagMutationResultDTO> {
+      const tagsToAdd = resolveTags(tagNames)
+      const seen = new Set<string>()
+      const updatedResources: ResourceDTO[] = []
+      const skippedUnavailableIds: string[] = []
+      const changedIds: string[] = []
+      const now = Math.floor(Date.now() / 1000)
+
+      for (const resourceId of resourceIds) {
+        if (seen.has(resourceId)) continue
+        seen.add(resourceId)
+        const idx = findResourceIndex(resourceId)
+        if (idx === -1) continue
+        const current = resources[idx]
+        const available = current.sources.some(source => source.available)
+        if (!available) {
+          skippedUnavailableIds.push(resourceId)
+          continue
+        }
+        const existingKeys = new Set(current.tags.map(tag => tag.name.toLowerCase()))
+        const mergedTags = [...current.tags]
+        let added = false
+        for (const tag of tagsToAdd) {
+          const key = tag.name.toLowerCase()
+          if (existingKeys.has(key)) continue
+          existingKeys.add(key)
+          mergedTags.push(copy(tag))
+          added = true
+        }
+        if (added) {
+          resources[idx] = copy(current, { tags: mergedTags, updated_at: now })
+          changedIds.push(resourceId)
+        }
+        updatedResources.push(cloneResource(resources[idx]))
+      }
+
+      if (changedIds.length > 0) emitLibraryChanged('tags', changedIds)
+      return {
+        updated_resources: updatedResources,
+        failed_ids: [],
+        failed_items: [],
+        skipped_unavailable_ids: skippedUnavailableIds,
+        skipped_protected_tags: []
+      }
+    },
+
+    async batchRemoveTags(resourceIds, tagNames): Promise<BatchTagMutationResultDTO> {
+      const removeKeys = new Set(tagNames.map(name => name.trim().toLowerCase()).filter(Boolean))
+      const seen = new Set<string>()
+      const updatedResources: ResourceDTO[] = []
+      const skippedUnavailableIds: string[] = []
+      const skippedProtectedSet = new Set<string>()
+      const changedIds: string[] = []
+      const now = Math.floor(Date.now() / 1000)
+
+      for (const resourceId of resourceIds) {
+        if (seen.has(resourceId)) continue
+        seen.add(resourceId)
+        const idx = findResourceIndex(resourceId)
+        if (idx === -1) continue
+        const current = resources[idx]
+        const available = current.sources.some(source => source.available)
+        if (!available) {
+          skippedUnavailableIds.push(resourceId)
+          continue
+        }
+        const nextTags = current.tags.filter(tag => {
+          if (!removeKeys.has(tag.name.toLowerCase())) return true
+          if (tag.protected) {
+            skippedProtectedSet.add(tag.name)
+            return true
+          }
+          return false
+        })
+        if (nextTags.length !== current.tags.length) {
+          resources[idx] = copy(current, { tags: nextTags, updated_at: now })
+          changedIds.push(resourceId)
+        }
+        updatedResources.push(cloneResource(resources[idx]))
+      }
+
+      if (changedIds.length > 0) emitLibraryChanged('tags', changedIds)
+      return {
+        updated_resources: updatedResources,
+        failed_ids: [],
+        failed_items: [],
+        skipped_unavailable_ids: skippedUnavailableIds,
+        skipped_protected_tags: Array.from(skippedProtectedSet)
+      }
     },
 
     async findLocationMatches(input, sourceType) {

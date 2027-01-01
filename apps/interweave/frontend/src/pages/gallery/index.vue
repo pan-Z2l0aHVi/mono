@@ -21,6 +21,7 @@ import DetailDrawer from '@/components/detail-drawer/index.vue'
 import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
+import { useBatchTagsDialog } from '@/composables/use-batch-tags-dialog'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
@@ -53,6 +54,7 @@ const props = defineProps<{
   runtime?: LibraryRuntime
 }>()
 
+const BatchTagsDialog = defineAsyncComponent(() => import('@/components/batch-tags-dialog/index.vue'))
 const EditTagsDialog = defineAsyncComponent(() => import('@/components/edit-tags-dialog/index.vue'))
 const RestoreDialog = defineAsyncComponent(() => import('@/components/restore-dialog/index.vue'))
 
@@ -83,6 +85,8 @@ const {
   renameResource,
   updateResourceNote,
   saveTags,
+  batchAddTags,
+  batchRemoveTags,
   deleteResources,
   replaceResourceSource,
   replaceScannedFileSource,
@@ -159,10 +163,20 @@ const {
       detailOpen.value ||
       previewOpen.value ||
       tagsOpen.value ||
+      batchTagsDialog.open.value ||
       advancedFilterOpen.value ||
       restoreSession.open.value ||
       searchOpen.value
     )
+})
+
+const batchTagsDialog = useBatchTagsDialog({
+  selectedResources,
+  visibleResources,
+  selectionMode,
+  batchAddTags,
+  batchRemoveTags,
+  upsertResources: resources => libraryStore.upsertResources(resources)
 })
 
 const selectedResource = computed(
@@ -291,6 +305,7 @@ function resetOnPageLeave() {
   audioController.stop()
   stopResourceRename()
   advancedFilterOpen.value = false
+  batchTagsDialog.closeOnLeave()
   exitSelectionMode()
 }
 
@@ -603,6 +618,7 @@ function goForward() {
         :card-size="galleryStore.cardSize"
         :selection-mode="selectionMode"
         :checked-ids="checkedIds"
+        :batch-available-count="batchTagsDialog.batchAvailableCount.value"
         :active-hover-video-id="activeHoverVideoId"
         :playing-audio-id="audioController.playingAudioId.value"
         :audio-playing="audioController.isPlaying.value"
@@ -639,6 +655,8 @@ function goForward() {
         @rename-change="(resource, event) => handleResourceNameChange(resource, event, 'card')"
         @cancel-rename="stopResourceRename"
         @edit-tags="editResourceTags"
+        @batch-add-tags="batchTagsDialog.openBatchAddTags"
+        @batch-remove-tags="batchTagsDialog.openBatchRemoveTags"
         @delete="requestDeleteResource"
         @delete-selected="requestDeleteSelected"
         @replace-source="handleReplaceSource"
@@ -730,6 +748,16 @@ function goForward() {
       :tag-colors="libraryStore.tagColors"
       :busy="pendingResourceIds.includes(activeTagTarget?.id ?? '')"
       @save="handleSaveTags"
+    />
+
+    <BatchTagsDialog
+      v-model:open="batchTagsDialog.open.value"
+      :mode="batchTagsDialog.mode.value"
+      :selected-resources="selectedResources"
+      :hidden-selected-count="batchTagsDialog.hiddenSelectedAvailableCount.value"
+      :all-tag-names="libraryStore.allTagNames"
+      :busy="batchTagsDialog.busy.value"
+      @submit="batchTagsDialog.handleSubmit"
     />
 
     <RestoreDialog
