@@ -468,7 +468,7 @@ func registerLibraryWriteTools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "library_batch_restore_sources",
-		Description: "Batch-restore up to 100 unavailable or moved sources sequentially without forceTakeover. Supports scan snapshot recovery for file sources; per-item conflicts and errors are reported individually without aborting the batch.",
+		Description: "Batch-restore up to 100 unavailable or moved sources sequentially without forceTakeover. Supports scan snapshot recovery for file sources. Structural input validation errors (e.g. empty sourceId/location, invalid targetType, or snapshot on a url item) reject the whole batch with invalid_argument; per-item domain errors and location conflicts are reported individually without aborting the batch.",
 		Annotations: makeAnnotations("Batch Restore Resource Sources", false, true, false, true),
 	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in BatchRestoreSourcesInput) (*mcpSDK.CallToolResult, BatchRestoreSourcesOutput, error) {
 		if len(in.Items) == 0 {

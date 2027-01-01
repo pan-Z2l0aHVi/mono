@@ -410,6 +410,14 @@ registerMcpUiDrawerController('map', {
   }
 })
 
+onBeforeRouteLeave(() => {
+  previewOpen.value = false
+  detailOpen.value = false
+  if (mcpUiDrawerState.kind !== 'none') {
+    setMcpUiDrawerState('none')
+  }
+})
+
 function handleMediaPlaybackError(resource: ResourceView) {
   void actions.probeURLSourceOnPlaybackError(resource.preferred).then(updated => {
     if (updated) syncUpdatedResourceToStore(updated)

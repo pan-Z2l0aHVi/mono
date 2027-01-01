@@ -5,6 +5,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import {
+  mcpUiDrawerState,
   registerMcpUiDrawerController,
   resetMcpUiDrawerBridgeForTests,
   setMcpUiDrawerState,
@@ -585,6 +586,59 @@ describe('useMcpUiFilterSync', () => {
     expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
       kind: 'detail',
       resourceId: 'good-id'
+    })
+
+    scope.stop()
+  })
+
+  it('resets stale drawer state to none when leaving a route manually or via navigate command', async () => {
+    const router = createTestRouter('/map')
+    await router.isReady()
+    const { runtime, reportViewState, emitCommand } = createRuntimeStub()
+    const settingsOpen = ref(false)
+
+    const scope = effectScope()
+    scope.run(() => {
+      useMcpUiFilterSync({ router, runtime, settingsOpen })
+    })
+
+    setMcpUiDrawerState('detail', 'map-res-1')
+    await nextTick()
+    expect(reportViewState.mock.calls.at(-1)![0].drawer).toEqual({
+      kind: 'detail',
+      resourceId: 'map-res-1'
+    })
+
+    // Manual route transition from /map -> /library clears stale drawer state
+    await router.push('/library')
+    await nextTick()
+    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'library',
+      drawer: { kind: 'none' }
+    })
+
+    // Programmatic navigate command from /library -> /extensions also clears stale drawer state
+    setMcpUiDrawerState('preview', 'lib-res-2')
+    await nextTick()
+    emitCommand({
+      windowGeneration: 10,
+      commandSeq: 81,
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'extensions',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(81)
+    })
+
+    expect(mcpUiDrawerState).toEqual({ kind: 'none', resourceId: '' })
+    expect(reportViewState.mock.calls.at(-1)![0]).toMatchObject({
+      activeView: 'extensions',
+      drawer: { kind: 'none' }
     })
 
     scope.stop()

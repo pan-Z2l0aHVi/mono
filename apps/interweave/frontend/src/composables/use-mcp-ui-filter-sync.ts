@@ -289,7 +289,10 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
   // 执行 MCP 命令期间由 router.push 触发的中间态不提前 ACK，待命令完成后统一上报。
   const stopRouteWatch = watch(
     () => router.currentRoute.value.path,
-    () => {
+    (newPath, oldPath) => {
+      if (oldPath !== undefined && newPath !== oldPath && mcpUiDrawerState.kind !== 'none') {
+        setMcpUiDrawerState('none')
+      }
       if (!executingCommand) reportNow()
     },
     { immediate: true }

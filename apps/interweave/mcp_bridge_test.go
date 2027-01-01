@@ -345,7 +345,7 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 		t.Fatalf("expected optimistic gallery update, got %+v", got)
 	}
 
-	// Stale debounced report (seq=0) within 2s TTL is ignored
+	// Stale debounced report (seq=0) within TTL is ignored
 	now = now.Add(500 * time.Millisecond)
 	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
 		WindowGeneration: 1,
@@ -357,8 +357,8 @@ func TestMcpUIViewBridge_WindowGenerationAndPendingSeqTTL(t *testing.T) {
 		t.Fatalf("stale report within TTL should be ignored, got %+v", got)
 	}
 
-	// After 2s TTL expires (e.g. dropped event), latest frontend state unlocks pending lock
-	now = now.Add(2 * time.Second)
+	// After TTL expires (e.g. dropped event), latest frontend state unlocks pending lock
+	now = now.Add(uiPendingCommandTTL)
 	bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
 		WindowGeneration: 1,
 		CommandSeq:       0,
