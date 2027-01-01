@@ -6,6 +6,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions"
 	libraryService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service"
 	menucontract "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/menu"
+	nativeService "github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/native/service"
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
 )
 
@@ -22,8 +23,10 @@ func init() {
 	application.RegisterEvent[libraryService.RSSFeedEventDTO](libraryService.RSSFeedChangedEventName)
 	application.RegisterEvent[libraryService.LibraryChangedEventDTO](libraryService.LibraryChangedEventName)
 	application.RegisterEvent[libraryService.UIFilterCommandDTO](libraryService.UIFilterCommandEventName)
+	application.RegisterEvent[nativeService.DownloadProgressEvent](nativeService.DownloadProgressEventName)
 	application.RegisterEvent[menucontract.MenuCommand](menucontract.CommandEventName)
 	application.RegisterEvent[[]menucontract.MenuItem](menucontract.TreeChangedEventName)
 	application.RegisterEvent[settings.Snapshot](settings.SettingsChangedEventName)
+	application.RegisterEvent[settings.MCPStatus](settings.MCPStatusChangedEventName)
 	application.RegisterEvent[extensions.ExtensionEvent](extensions.EventName)
 }

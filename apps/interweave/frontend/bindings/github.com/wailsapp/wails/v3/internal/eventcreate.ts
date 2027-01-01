@@ -17,40 +17,47 @@ import * as service$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backen
 import * as menu$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/menu/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as service$1 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/native/service/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/settings/models.js";
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
         "extensions:event": $$createType0,
         "library:changed": $$createType1,
-        "library:files-dropped": $$createType2,
-        "library:previews-revoked": $$createType2,
-        "library:resource-batch-progress": $$createType3,
-        "library:rss-feed-changed": $$createType4,
-        "library:source-availability-changed": $$createType5,
-        "library:sync-batch-applied": $$createType6,
-        "library:sync-folder-changed": $$createType7,
-        "library:ui-filter-command": $$createType8,
-        "library:urls-dropped": $$createType2,
-        "menu:command": $$createType9,
-        "menu:tree-changed": $$createType11,
-        "settings:changed": $$createType12,
+        "library:download-progress": $$createType2,
+        "library:files-dropped": $$createType3,
+        "library:previews-revoked": $$createType3,
+        "library:resource-batch-progress": $$createType4,
+        "library:rss-feed-changed": $$createType5,
+        "library:source-availability-changed": $$createType6,
+        "library:sync-batch-applied": $$createType7,
+        "library:sync-folder-changed": $$createType8,
+        "library:ui-filter-command": $$createType9,
+        "library:urls-dropped": $$createType3,
+        "mcp:status-changed": $$createType10,
+        "menu:command": $$createType11,
+        "menu:tree-changed": $$createType13,
+        "settings:changed": $$createType14,
     }));
 }
 
 // Private type creation functions
 const $$createType0 = extensions$0.ExtensionEvent.createFrom;
 const $$createType1 = service$0.LibraryChangedEventDTO.createFrom;
-const $$createType2 = $Create.Array($Create.Any);
-const $$createType3 = service$0.ResourceBatchProgressDTO.createFrom;
-const $$createType4 = service$0.RSSFeedEventDTO.createFrom;
-const $$createType5 = service$0.SourceAvailabilityEventDTO.createFrom;
-const $$createType6 = service$0.SyncBatchEventDTO.createFrom;
-const $$createType7 = service$0.SyncFolderEventDTO.createFrom;
-const $$createType8 = service$0.UIFilterCommandDTO.createFrom;
-const $$createType9 = menu$0.MenuCommand.createFrom;
-const $$createType10 = menu$0.MenuItem.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = settings$0.Snapshot.createFrom;
+const $$createType2 = service$1.DownloadProgressEvent.createFrom;
+const $$createType3 = $Create.Array($Create.Any);
+const $$createType4 = service$0.ResourceBatchProgressDTO.createFrom;
+const $$createType5 = service$0.RSSFeedEventDTO.createFrom;
+const $$createType6 = service$0.SourceAvailabilityEventDTO.createFrom;
+const $$createType7 = service$0.SyncBatchEventDTO.createFrom;
+const $$createType8 = service$0.SyncFolderEventDTO.createFrom;
+const $$createType9 = service$0.UIFilterCommandDTO.createFrom;
+const $$createType10 = settings$0.MCPStatus.createFrom;
+const $$createType11 = menu$0.MenuCommand.createFrom;
+const $$createType12 = menu$0.MenuItem.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = settings$0.Snapshot.createFrom;
 
 configure();

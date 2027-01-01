@@ -31,3 +31,43 @@ export class ClipboardContentDTO {
         return new ClipboardContentDTO($$parsedSource as Partial<ClipboardContentDTO>);
     }
 }
+
+/**
+ * DownloadProgressEvent 描述单个网络链接资源的实时下载进度载荷。
+ */
+export class DownloadProgressEvent {
+    "resource_id": string;
+    "bytes_written": number;
+    "total_bytes": number;
+    "percent": number;
+    "status": string;
+
+    /** Creates a new DownloadProgressEvent instance. */
+    constructor($$source: Partial<DownloadProgressEvent> = {}) {
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("bytes_written" in $$source)) {
+            this["bytes_written"] = 0;
+        }
+        if (!("total_bytes" in $$source)) {
+            this["total_bytes"] = 0;
+        }
+        if (!("percent" in $$source)) {
+            this["percent"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DownloadProgressEvent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DownloadProgressEvent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DownloadProgressEvent($$parsedSource as Partial<DownloadProgressEvent>);
+    }
+}
