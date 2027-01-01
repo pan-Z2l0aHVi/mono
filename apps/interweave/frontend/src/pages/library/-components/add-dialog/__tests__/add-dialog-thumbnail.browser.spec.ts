@@ -98,6 +98,18 @@ async function waitFor(condition: () => boolean, label: string, maxFrames = 300)
   throw new Error(`条件在 ${maxFrames} 帧内未成立：${label}`)
 }
 
+async function waitForDialogEnterSettled(host: HTMLElement): Promise<void> {
+  const dialog = host.querySelector<HTMLElement>('web-ui-dialog')
+  if (!dialog) throw new Error('未找到 web-ui-dialog')
+  await waitFor(() => Boolean(dialog.shadowRoot?.querySelector('.wui-dialog-body')), '对话框面板已渲染')
+  const body = dialog.shadowRoot?.querySelector<HTMLElement>('.wui-dialog-body')
+  if (!body) throw new Error('未找到对话框面板')
+  await waitFor(() => {
+    const transform = getComputedStyle(body).transform
+    return transform === 'none' || transform === 'matrix(1, 0, 0, 1, 0, 0)'
+  }, '对话框入场缩放结束')
+}
+
 function expectFocusRingFits(element: HTMLElement) {
   const rect = element.getBoundingClientRect()
   const margins: number[] = []
@@ -298,6 +310,8 @@ describe('AddDialog 队列缩略图（真实浏览器）', () => {
       const location = `/tmp/${'long-path-'.repeat(20)}file.png`
       const host = mountDialog([queueItem({ title, location })])
       await nextTick()
+      // 对话框 320ms 入场缩放会影响 getBoundingClientRect 高度（跨平台帧时序差异可达 2px），先等缩放结束。
+      await waitForDialogEnterSettled(host)
       // 字体换装会改变长文本的换行行数：先等字体就绪，before/after 才是同一套度量。
       await document.fonts.ready
       const name = [...host.querySelectorAll('span')].find(element => element.textContent?.trim() === title)!

@@ -4,7 +4,7 @@
 @source '../../../extensions/*/src';
 
 /*
- * 仅覆盖数字与数值标点/符号的 JetBrains Mono 可变字体子集（OFL 1.1，见 public/licenses/JetBrainsMono-OFL.txt）。
+ * 仅覆盖数字与数值标点/符号的 Geist Mono 可变字体子集（OFL 1.1，见 public/licenses/GeistMono-OFL.txt）。
  * 字体放在 public/fonts 以稳定作为独立文件分发（避免 Vite 将小字体内联进 CSS），生成脚本见 src/assets/fonts/build.py。
  * 通过 unicode-range 让 DOM / Shadow DOM / Canvas 中的数字自动命中统一等宽字形，不再拆分文本节点；
  * 其余字符继续回退到系统 UI 字体。子集已按实际字形边界收紧字体垂直指标（ascent 900 / descent -200），
@@ -12,7 +12,7 @@
  */
 @font-face {
   font-family: 'Interweave Digits';
-  font-weight: 100 800;
+  font-weight: 100 900;
   font-style: normal;
 
   font-display: fallback;

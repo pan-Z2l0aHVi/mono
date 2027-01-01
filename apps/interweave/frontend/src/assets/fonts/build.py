@@ -2,7 +2,7 @@
 
 Usage (from this directory):
     uv run --with fonttools==4.69.1 --with brotli==1.2.1 python -I build.py \
-        /path/to/JetBrainsMono-wght.ttf ../../../public/fonts/interweave-digits.woff2
+        /path/to/GeistMono-wght.ttf ../../../public/fonts/interweave-digits.woff2
 """
 import sys
 from fontTools import subset
@@ -19,13 +19,13 @@ options = subset.Options()
 # Drop all layout features/tables so contextual ligatures such as `calt`
 # (`//`, `--`, `...`, `::`, `++`) never shape numeric punctuation in prose/URLs.
 options.layout_features = []
-options.drop_tables += ['GSUB', 'GPOS', 'GDEF']
+options.drop_tables += ['GSUB', 'GPOS', 'GDEF', 'meta']
 options.name_IDs = ['*']
 subsetter = subset.Subsetter(options=options)
 subsetter.populate(unicodes=unicodes)
 subsetter.subset(font)
 
-# Tighten vertical metrics to the subset's actual glyph bounds (yMin=-160, yMax=830)
+# Tighten vertical metrics to the subset's actual glyph bounds (yMin=-162, yMax=750)
 # so fallback digit runs never expand line boxes relative to the UI font, without
 # relying on CSS metric overrides (unsupported in Safari 16.4).
 font['hhea'].ascent = 900
