@@ -8,6 +8,7 @@ import {
   reactive,
   readonly,
   ref,
+  shallowReactive,
   toValue,
   watch,
   type ComputedRef,
@@ -31,9 +32,12 @@ export interface ResourceDrawerSnapshot {
   readonly resourceId: string
 }
 
+export type ResourceDrawerCloseTarget = 'preview' | 'detail' | 'all'
+
 export interface ResourceDrawerHooks {
   beforeOpen?: (kind: ResourceDrawerOpenKind, resource: ResourceView) => void
   afterOpen?: (kind: ResourceDrawerOpenKind, resource: ResourceView) => void
+  beforeClose?: (target: ResourceDrawerCloseTarget) => void
   afterClose?: (closedKind: ResourceDrawerOpenKind) => void
 }
 
@@ -104,7 +108,7 @@ const internalDrawerState = reactive<{
  */
 export const resourceDrawerState: ResourceDrawerSnapshot = readonly(internalDrawerState)
 
-const controllers = reactive<Partial<Record<ResourceDrawerRoute, InternalDrawerController>>>({})
+const controllers = shallowReactive<Partial<Record<ResourceDrawerRoute, InternalDrawerController>>>({})
 let activeHostRoute: ResourceDrawerRoute | null = null
 
 function setGlobalDrawerState(route: ResourceDrawerRoute | null, kind: ResourceDrawerKind, resourceId = '') {
@@ -330,6 +334,7 @@ export function useResourceDrawerHost(options: UseResourceDrawerHostOptions): Re
   }
 
   function closePreviewInternal(forceCloseWebPreview = false): Promise<void> {
+    options.hooks?.beforeClose?.('preview')
     const prevKind = kind.value
     if (prevKind === 'preview' || prevKind === 'web_preview') {
       openSeq++
@@ -352,6 +357,7 @@ export function useResourceDrawerHost(options: UseResourceDrawerHostOptions): Re
   }
 
   function closeDetail(): void {
+    options.hooks?.beforeClose?.('detail')
     if (kind.value !== 'detail') return
     openSeq++
     kind.value = 'none'
@@ -361,6 +367,7 @@ export function useResourceDrawerHost(options: UseResourceDrawerHostOptions): Re
   }
 
   function closeAllInternal(): Promise<void> {
+    options.hooks?.beforeClose?.('all')
     openSeq++
     const prevKind = kind.value
     kind.value = 'none'

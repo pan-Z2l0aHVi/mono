@@ -421,7 +421,7 @@ describe('useResourceDrawerHost', () => {
   })
 
   it('dispatches MCP commands with /library fallback and no-controller closeWebPreview fallback', async () => {
-    const { runtime, closeWebPreview } = createRuntimeStub()
+    const { runtime } = createRuntimeStub()
     const doc = makeResource({ id: 'doc-42', kind: ResourceKind.ResourceKindDocument })
     const router = createRouter({
       history: createMemoryHistory(),
@@ -474,14 +474,85 @@ describe('useResourceDrawerHost', () => {
       expect(libraryHost.detailOpen.value).toBe(true)
       expect(resourceDrawerState).toEqual({ kind: 'detail', resourceId: 'doc-42' })
 
-      // Navigate to a route with no host controller and dispatch close all -> falls back to closeWebPreview
+      // Dispose mounted hosts so neither current route nor activeHostRoute has a controller;
+      // use an isolated fallback runtime spy to guarantee the no-controller else branch executes.
+      scope.stop()
+      expect(resourceDrawerState).toEqual({ kind: 'none', resourceId: '' })
+
+      const { runtime: fallbackRuntime, closeWebPreview: fallbackCloseWebPreview } = createRuntimeStub()
       await router.push('/extensions')
-      const callsBeforeFallback = closeWebPreview.mock.calls.length
-      await dispatchResourceDrawerCommand({ action: 'close', kind: 'all' }, { router, runtime })
-      expect(closeWebPreview.mock.calls.length).toBe(callsBeforeFallback + 1)
+      await dispatchResourceDrawerCommand({ action: 'close', kind: 'all' }, { router, runtime: fallbackRuntime })
+      expect(fallbackCloseWebPreview).toHaveBeenCalledTimes(1)
       expect(resourceDrawerState).toEqual({ kind: 'none', resourceId: '' })
     } finally {
       scope.stop()
+    }
+  })
+
+  it('removes disposed controller on scope stop so MCP dispatch falls back to /library, and triggers beforeClose even when kind is none', async () => {
+    const { runtime } = createRuntimeStub()
+    const img = makeResource({ id: 'img-99', kind: ResourceKind.ResourceKindImage })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/library', component: { template: '<div />' } },
+        { path: '/gallery', component: { template: '<div />' } }
+      ]
+    })
+    await router.push('/gallery')
+    await router.isReady()
+
+    const beforeCloseTargets: string[] = []
+    const galleryScope = effectScope()
+    const libraryScope = effectScope()
+    let libraryHost!: ResourceDrawerHostHandle
+
+    try {
+      galleryScope.run(() => {
+        useResourceDrawerHost({
+          route: 'gallery',
+          runtime,
+          resolveResource: () => img
+        })
+      })
+      // Dispose gallery host; shallowReactive ensures identity match deletes controllers.gallery
+      galleryScope.stop()
+
+      const openPromise = dispatchResourceDrawerCommand(
+        { action: 'open', kind: 'preview', resourceId: 'img-99' },
+        { router, runtime }
+      )
+
+      await vi.waitFor(() => {
+        expect(router.currentRoute.value.path).toBe('/library')
+      })
+
+      libraryScope.run(() => {
+        libraryHost = useResourceDrawerHost({
+          route: 'library',
+          runtime,
+          resolveResource: id => (id === 'img-99' ? img : null),
+          hooks: {
+            beforeClose(target) {
+              beforeCloseTargets.push(target)
+            }
+          }
+        })
+      })
+
+      await openPromise
+      expect(libraryHost.previewOpen.value).toBe(true)
+      expect(resourceDrawerState).toEqual({ kind: 'preview', resourceId: 'img-99' })
+
+      // Close preview, then dispatch close preview again while kind is already 'none' -> beforeClose still fires
+      await dispatchResourceDrawerCommand({ action: 'close', kind: 'preview' }, { router, runtime })
+      expect(libraryHost.kind.value).toBe('none')
+      await dispatchResourceDrawerCommand({ action: 'close', kind: 'preview' }, { router, runtime })
+      await dispatchResourceDrawerCommand({ action: 'close', kind: 'all' }, { router, runtime })
+      expect(beforeCloseTargets).toEqual(['preview', 'preview', 'all'])
+    } finally {
+      galleryScope.stop()
+      libraryScope.stop()
     }
   })
 

@@ -336,6 +336,11 @@ const drawerHost = useResourceDrawerHost({
         })
       }
     },
+    beforeClose(target) {
+      if (target === 'preview' || target === 'all') {
+        closeRowImagePreview()
+      }
+    },
     afterClose(closedKind) {
       if (closedKind === 'detail') {
         if (editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
