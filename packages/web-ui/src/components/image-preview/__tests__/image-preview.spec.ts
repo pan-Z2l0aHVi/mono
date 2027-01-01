@@ -633,5 +633,48 @@ describe('imagePreview 命令式 API', () => {
       expect(settled).toBe(true)
       expect(isMounted()).toBe(false)
     })
+
+    it('placeholder 原图加载完成前展示 variant="box" 全局 spinner，load/error 后移除，支持 ariaLabels.loading', async () => {
+      const handle = await openPreview({
+        images: [
+          { src: 'https://example.test/pending-full.png', alt: '原图', placeholder: 'https://example.test/thumb.png' }
+        ],
+        ariaLabels: { loading: '加载原图中' }
+      })
+      const host = hostElement()
+      const spinner = query<HTMLElement>(
+        host.shadowRoot,
+        '.wui-image-preview-controls > web-ui-spinner.wui-image-preview-spinner'
+      )
+      expect(spinner.getAttribute('variant')).toBe('box')
+      expect(spinner.getAttribute('aria-label')).toBe('加载原图中')
+
+      currentImage(host).dispatchEvent(new Event('load'))
+      await host.updateComplete
+      expect(host.shadowRoot?.querySelector('web-ui-spinner.wui-image-preview-spinner')).toBeNull()
+
+      handle.close()
+      await handle.closed
+
+      // error 态同样视为已结算，移除 spinner 避免卡死
+      const errHandle = await openPreview({
+        images: [{ src: 'https://example.test/broken-full.png', placeholder: 'https://example.test/thumb.png' }]
+      })
+      const errHost = hostElement()
+      const errSpinner = query<HTMLElement>(errHost.shadowRoot, 'web-ui-spinner.wui-image-preview-spinner')
+      expect(errSpinner.getAttribute('variant')).toBe('box')
+      expect(errSpinner.getAttribute('aria-label')).toBe('Loading')
+      currentImage(errHost).dispatchEvent(new Event('error'))
+      await errHost.updateComplete
+      expect(errHost.shadowRoot?.querySelector('web-ui-spinner.wui-image-preview-spinner')).toBeNull()
+      errHandle.close()
+      await errHandle.closed
+
+      // 无 placeholder 时不渲染 spinner
+      const plain = await openPreview()
+      expect(hostElement().shadowRoot?.querySelector('web-ui-spinner.wui-image-preview-spinner')).toBeNull()
+      plain.close()
+      await plain.closed
+    })
   })
 })

@@ -807,7 +807,6 @@ msgstr "复制 {0}"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/edit-tags-dialog/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
 #: src/components/resource-context-menu-items/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
@@ -2432,8 +2431,7 @@ msgstr "已按 AI 筛选条件更新资源库视图"
 msgid "AI 筛选：{0}"
 msgstr "AI 筛选：{0}"
 
-#: src/components/resource-filter-panel/index.vue
-#: src/components/resource-filter-panel/index.vue
+#: src/components/ai-filter-chip/index.vue
 #: src/components/resource-filter-panel/index.vue
 msgid "AI 筛选"
 msgstr "AI 筛选"
@@ -3415,12 +3413,6 @@ msgid "格式筛选"
 msgstr "格式筛选"
 
 #: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-#: src/components/resource-advanced-filter-drawer/index.vue
-msgid "只看无标签"
-msgstr "只看无标签"
-
-#: src/components/resource-advanced-filter-drawer/index.vue
 msgid "标签匹配"
 msgstr "标签匹配"
 
@@ -3726,10 +3718,12 @@ msgid "恢复默认"
 msgstr "恢复默认"
 
 #: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/resource-batch-queue.ts
 msgid "删除资源失败"
 msgstr "删除资源失败"
 
 #: src/utils/library/resource-batch-queue.ts
+#: src/utils/library/restore.ts
 #: src/utils/library/restore.ts
 msgid "批量找回未返回结果"
 msgstr "批量找回未返回结果"
@@ -3737,3 +3731,13 @@ msgstr "批量找回未返回结果"
 #: src/utils/library/restore.ts
 msgid "请选择新文件"
 msgstr "请选择新文件"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "仅筛选无标签"
+msgstr "仅筛选无标签"
+
+#: src/components/resource-advanced-filter-drawer/index.vue
+msgid "标签筛选"
+msgstr "标签筛选"

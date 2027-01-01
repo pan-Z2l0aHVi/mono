@@ -3,8 +3,10 @@ export {
   clampTokenCursor,
   focusOverflowRemoveButton,
   handleOverflowListKeydown,
+  hasSelectedTokenLabelText,
   isEventInsideOverflowPopover,
   isSecondaryControlKeydown,
+  isTokenLabelEvent,
   moveTokenCursorLeft,
   moveTokenCursorRight,
   scheduleOverflowPopoverBlurHide

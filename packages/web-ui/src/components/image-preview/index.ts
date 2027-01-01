@@ -1,5 +1,6 @@
 import '@/components/button'
 import '@/components/icon'
+import '@/components/spinner'
 
 import { lucideChevronLeft, lucideChevronRight, lucideMinus, lucidePlus } from '@greypan/icons/lucide'
 import { oouiClose } from '@greypan/icons/ooui'
@@ -49,6 +50,7 @@ export interface ImagePreviewAriaLabels {
   zoomIn?: string
   zoomOut?: string
   resetZoom?: string
+  loading?: string
 }
 
 export interface ImagePreviewOptions {
@@ -506,6 +508,15 @@ class WebUiImagePreview extends LitElement {
             </div>
           </div>
           <div class="wui-image-preview-controls">
+            ${
+              this.images[index]?.placeholder && !this._loadedSources.has(this.images[index].src)
+                ? html`<web-ui-spinner
+                    class="wui-image-preview-spinner"
+                    variant="box"
+                    aria-label=${resolveBuiltinLabelSet(this.ariaLabels, 'loading')}
+                  ></web-ui-spinner>`
+                : nothing
+            }
             ${
               this.indicator
                 ? html`<span class="wui-image-preview-counter wui-glass" aria-live="polite"

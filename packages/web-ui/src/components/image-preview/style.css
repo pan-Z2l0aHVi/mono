@@ -89,7 +89,8 @@ dialog {
 .wui-image-preview-counter,
 .wui-image-preview-toolbar,
 .wui-image-preview-close::part(button),
-.wui-image-preview-nav::part(button) {
+.wui-image-preview-nav::part(button),
+.wui-image-preview-spinner::part(content) {
   opacity: 0;
   transition: opacity var(--wui-duration-dialog-enter, 320ms) var(--wui-ease-dialog, cubic-bezier(0.2, 0, 0, 1));
 }
@@ -259,6 +260,15 @@ dialog::backdrop {
   pointer-events: auto;
 }
 
+.wui-image-preview-controls > .wui-image-preview-spinner {
+  pointer-events: none;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
 .wui-image-preview-counter {
   /* 与右上关闭按钮等高居中对齐（跟随 --wui-control-size），光影取短边一半 */
   --wui-glass-corner-radius: calc(var(--wui-control-size, 36px) / 2);
@@ -375,7 +385,8 @@ dialog[open].is-visible {
   }
 
   .wui-image-preview-close::part(button),
-  .wui-image-preview-nav::part(button) {
+  .wui-image-preview-nav::part(button),
+  .wui-image-preview-spinner::part(content) {
     opacity: 1;
   }
 }
@@ -392,7 +403,8 @@ dialog[open].is-closing {
   }
 
   .wui-image-preview-close::part(button),
-  .wui-image-preview-nav::part(button) {
+  .wui-image-preview-nav::part(button),
+  .wui-image-preview-spinner::part(content) {
     transition-duration: var(--wui-duration-dialog-exit, 260ms);
   }
 }
@@ -415,7 +427,8 @@ dialog[open].is-closing {
     }
 
     .wui-image-preview-close::part(button),
-    .wui-image-preview-nav::part(button) {
+    .wui-image-preview-nav::part(button),
+    .wui-image-preview-spinner::part(content) {
       transition-duration: var(--wui-duration-feedback, 100ms);
     }
   }

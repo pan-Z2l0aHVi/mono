@@ -83,6 +83,8 @@
 }
 
 .token-label {
+  user-select: text;
+
   overflow: hidden;
   flex: 1 1 auto;
 
@@ -90,6 +92,8 @@
 
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  -webkit-touch-callout: default;
 }
 
 .token-remove {

@@ -126,3 +126,85 @@ export function handleOverflowListKeydown(list: HTMLElement | undefined, e: Keyb
   e.stopPropagation()
   buttons[nextIndex]?.focus()
 }
+
+/**
+ * 判断事件是否源自多选胶囊的文案节点 `.token-label`。
+ */
+export function isTokenLabelEvent(e: Event): boolean {
+  return e.composedPath().some(node => node instanceof Element && node.classList.contains('token-label'))
+}
+
+function isNodeInsideTokenLabel(node: Node | null | undefined, allowedRoots: Set<Node>): boolean {
+  if (!node) return false
+  if (allowedRoots.size > 0 && !allowedRoots.has(node.getRootNode())) return false
+  const el = node instanceof Element ? node : node.parentElement
+  return Boolean(el?.closest('.token-label'))
+}
+
+type ShadowSelectionHost = ShadowRoot & { getSelection?: () => Selection | null }
+type ComposedRangeSelection = Selection & {
+  getComposedRanges?: (options?: { shadowRoots?: ShadowRoot[] }) => Array<{
+    startContainer: Node
+    startOffset: number
+    endContainer: Node
+    endOffset: number
+    collapsed?: boolean
+  }>
+}
+
+/**
+ * 检查给定 ShadowRoot（支持同时传入宿主与 Portal 独立 ShadowRoot）内的 `.token-label` 是否存在非空文本选区。
+ */
+export function hasSelectedTokenLabelText(...roots: Array<Node | null | undefined>): boolean {
+  const allowedRoots = new Set<Node>()
+  const shadowRoots: ShadowRoot[] = []
+  for (const root of roots) {
+    if (!root) continue
+    const resolved = root.getRootNode()
+    allowedRoots.add(resolved)
+    if (resolved instanceof ShadowRoot && !shadowRoots.includes(resolved)) {
+      shadowRoots.push(resolved)
+    }
+  }
+
+  for (const shadowRoot of shadowRoots) {
+    const shadowSelection = (shadowRoot as ShadowSelectionHost).getSelection?.()
+    if (shadowSelection && !shadowSelection.isCollapsed && shadowSelection.toString().length > 0) {
+      if (
+        isNodeInsideTokenLabel(shadowSelection.anchorNode, allowedRoots) ||
+        isNodeInsideTokenLabel(shadowSelection.focusNode, allowedRoots)
+      ) {
+        return true
+      }
+    }
+  }
+
+  const docSelection = (document.getSelection?.() ?? window.getSelection?.()) as ComposedRangeSelection | null
+  if (!docSelection) return false
+
+  if (typeof docSelection.getComposedRanges === 'function' && shadowRoots.length > 0) {
+    const ranges = docSelection.getComposedRanges({ shadowRoots })
+    for (const range of ranges) {
+      const collapsed =
+        typeof range.collapsed === 'boolean'
+          ? range.collapsed
+          : range.startContainer === range.endContainer && range.startOffset === range.endOffset
+      if (collapsed) continue
+      if (
+        isNodeInsideTokenLabel(range.startContainer, allowedRoots) ||
+        isNodeInsideTokenLabel(range.endContainer, allowedRoots)
+      ) {
+        return true
+      }
+    }
+  }
+
+  if (!docSelection.isCollapsed && docSelection.toString().length > 0) {
+    return (
+      isNodeInsideTokenLabel(docSelection.anchorNode, allowedRoots) ||
+      isNodeInsideTokenLabel(docSelection.focusNode, allowedRoots)
+    )
+  }
+
+  return false
+}

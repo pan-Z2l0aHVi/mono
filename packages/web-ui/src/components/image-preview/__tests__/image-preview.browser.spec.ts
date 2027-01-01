@@ -1218,4 +1218,47 @@ describe('imagePreview 键盘焦点陷阱与 dialog aria-label 国际化', () =>
     }
     expect(parseLuminance(light.bg)).toBeGreaterThan(parseLuminance(dark.bg))
   })
+
+  it('placeholder 原图加载完成前居中展示 variant="box" spinner 且 pointer-events: none，原图加载完成后消失', async () => {
+    const thumbSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#fb0"/></svg>'
+    const thumbSrc = `data:image/svg+xml,${encodeURIComponent(thumbSvg)}`
+    const fullSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#09f"/></svg>'
+    const fullSrc = `data:image/svg+xml,${encodeURIComponent(fullSvg)}`
+
+    const handle = imagePreview({
+      images: [{ src: fullSrc, alt: '待加载原图', placeholder: thumbSrc }]
+    })
+    const host = hostElement()
+    await host.updateComplete
+
+    const image = currentImage(host)
+    const spinnerBeforeLoad = query<HTMLElement>(
+      host.shadowRoot,
+      '.wui-image-preview-controls > web-ui-spinner.wui-image-preview-spinner'
+    )
+    expect(spinnerBeforeLoad.getAttribute('variant')).toBe('box')
+    expect(getComputedStyle(spinnerBeforeLoad).pointerEvents).toBe('none')
+    const dialogRect = query<HTMLDialogElement>(host.shadowRoot, 'dialog').getBoundingClientRect()
+    const spinnerRect = spinnerBeforeLoad.getBoundingClientRect()
+    expect(spinnerRect.width).toBeGreaterThan(0)
+    expect(spinnerRect.height).toBeGreaterThan(0)
+    expect(
+      Math.abs((spinnerRect.left + spinnerRect.right) / 2 - (dialogRect.left + dialogRect.right) / 2)
+    ).toBeLessThanOrEqual(2)
+    expect(
+      Math.abs((spinnerRect.top + spinnerRect.bottom) / 2 - (dialogRect.top + dialogRect.bottom) / 2)
+    ).toBeLessThanOrEqual(2)
+
+    await pollUntil(() => image.complete && image.naturalWidth > 0, 'image did not load')
+    await host.updateComplete
+    await pollUntil(
+      () => host.shadowRoot?.querySelector('web-ui-spinner.wui-image-preview-spinner') === null,
+      '原图加载完成后 spinner 应移除'
+    )
+
+    handle.close()
+    await handle.closed
+  })
 })
