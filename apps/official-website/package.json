@@ -18,7 +18,6 @@
     "@tanstack/react-router": "catalog:",
     "lit": "catalog:",
     "overlayscrollbars": "catalog:",
-    "overlayscrollbars-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "wuchale": "catalog:"
