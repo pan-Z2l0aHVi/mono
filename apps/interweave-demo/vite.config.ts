@@ -23,6 +23,8 @@ import { wuchale } from 'wuchale/vite'
 
 import { interweaveExtensionsRuntimePlugin } from '../interweave/frontend/extensions-vite-plugin'
 
+import { demoSeoMetaPlugin } from './src/seo-meta'
+
 const demoDir = path.dirname(fileURLToPath(import.meta.url))
 const upstreamFrontendDir = path.resolve(demoDir, '../interweave/frontend')
 const upstreamSrcDir = path.resolve(upstreamFrontendDir, 'src')
@@ -172,6 +174,7 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     iconsDevPlugin(),
     demoVirtualInterceptPlugin(),
+    demoSeoMetaPlugin(),
     wuchale({ configPath: path.resolve(demoDir, 'wuchale.config.js') }),
     mdToMetaTheme({ darkSelector: "web-ui-theme[resolved-appearance='dark']" }),
     vueRouter({

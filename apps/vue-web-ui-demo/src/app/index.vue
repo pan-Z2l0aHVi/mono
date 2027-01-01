@@ -3,6 +3,7 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   createDocSectionHashController,
+  createInitialStaticDescriptionGuard,
   createVueRouterSectionHashReplace,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
@@ -14,7 +15,9 @@ import {
   openGithubRepo,
   webUiBackTopAriaLabel,
   webUiLayoutAriaLabels,
-  scrollActiveSidebarLink
+  resolveWebUiRouteSeoDescription,
+  scrollActiveSidebarLink,
+  syncDocumentSeoMeta
 } from '@greypan/doc-demo-kit'
 import {
   COMPONENT_SUBDOC_CATALOG,
@@ -174,23 +177,29 @@ const routeSeoInfo = computed(() => {
   }
 })
 
+const resolvedPageTitle = computed(() => {
+  if (route.meta.title === 'Home') return currentLocale.value === 'en' ? 'Home' : '首页'
+  if (route.meta.title === 'Components') return currentLocale.value === 'en' ? 'Components' : '组件总览'
+  if (route.meta.title) return route.meta.title
+  const slug =
+    'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
+  const subdoc = 'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+  if (slug && subdoc) {
+    const entry = findComponentSubdoc(slug, subdoc)
+    if (entry) return entry.title
+  } else if (slug) {
+    const entry = findComponentRoute(slug)
+    if (entry) return entry.title
+  }
+  return currentLocale.value === 'en' ? 'Page Not Found' : '页面未找到'
+})
+const resolvedFullTitle = computed(() =>
+  resolvedPageTitle.value ? `${resolvedPageTitle.value} · Web UI (Vue)` : 'Web UI (Vue)'
+)
+const initialDescriptionGuard = createInitialStaticDescriptionGuard('zh-CN')
+
 useHead({
-  title: () => {
-    if (route.meta.title === 'Home') return currentLocale.value === 'en' ? 'Home' : '首页'
-    if (route.meta.title === 'Components') return currentLocale.value === 'en' ? 'Components' : '组件总览'
-    if (route.meta.title) return route.meta.title
-    const slug =
-      'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
-    const subdoc = 'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
-    if (slug && subdoc) {
-      const entry = findComponentSubdoc(slug, subdoc)
-      if (entry) return entry.title
-    } else if (slug) {
-      const entry = findComponentRoute(slug)
-      if (entry) return entry.title
-    }
-    return currentLocale.value === 'en' ? 'Page Not Found' : '页面未找到'
-  },
+  title: () => resolvedPageTitle.value,
   titleTemplate: title => (title ? `${title} · Web UI (Vue)` : 'Web UI (Vue)'),
   link: () => (isKnownRoute.value ? [{ rel: 'canonical', href: routeSeoInfo.value.canonicalUrl }] : []),
   meta: [
@@ -200,6 +209,28 @@ useHead({
       content: () => (isKnownRoute.value && !routeSeoInfo.value.isAlias ? DEFAULT_ROBOTS : 'noindex,follow')
     }
   ]
+})
+function syncCurrentSeoMeta() {
+  if (route.matched.length === 0) return
+  const componentSlug =
+    'component' in route.params && typeof route.params.component === 'string' ? route.params.component : undefined
+  const subdocSlug =
+    'subdoc' in route.params && typeof route.params.subdoc === 'string' ? route.params.subdoc : undefined
+  const description = resolveWebUiRouteSeoDescription({
+    framework: 'Vue 3',
+    locale: currentLocale.value,
+    pathname: route.path,
+    componentSlug,
+    subdocSlug
+  })
+  syncDocumentSeoMeta({
+    title: resolvedFullTitle.value,
+    description,
+    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
+  })
+}
+watch([() => route.path, currentLocale, resolvedFullTitle], () => {
+  syncCurrentSeoMeta()
 })
 watch(
   isKnownRoute,
@@ -280,6 +311,7 @@ onMounted(async () => {
   initPageScrollbars(document.body)
   await router.isReady()
   if (disposed) return
+  syncCurrentSeoMeta()
   scheduleSidebarScroll('center')
   sectionHash.start()
 })

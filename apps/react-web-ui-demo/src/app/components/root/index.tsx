@@ -2,6 +2,7 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   createDocSectionHashController,
+  createInitialStaticDescriptionGuard,
   createTanStackRouterSectionHashReplace,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
@@ -13,8 +14,11 @@ import {
   openGithubRepo,
   webUiBackTopAriaLabel,
   webUiLayoutAriaLabels,
+  resolveWebUiRouteSeoDescription,
   scrollActiveSidebarLink,
+  syncDocumentSeoMeta,
   type DocSectionHashController,
+  type InitialStaticDescriptionGuard,
   type NavItem
 } from '@greypan/doc-demo-kit'
 import {
@@ -320,6 +324,7 @@ export function Root() {
   }, [initPageScrollbars])
 
   const isFirstSidebarScrollRef = useRef(true)
+  const initialDescriptionGuardRef = useRef<InitialStaticDescriptionGuard | null>(null)
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -383,7 +388,15 @@ export function Root() {
   const updateSidebarWidth = (event: CustomEvent<{ width: string }>) => applyLayoutEvent(event)
 
   const baseTitle =
-    routeTitle === 'Home' ? '首页' : routeTitle === 'Components' ? '组件总览' : (routeTitle ?? '页面未找到')
+    routeTitle === 'Home'
+      ? locale === 'en'
+        ? 'Home'
+        : '首页'
+      : routeTitle === 'Components'
+        ? locale === 'en'
+          ? 'Components'
+          : '组件总览'
+        : (routeTitle ?? (locale === 'en' ? 'Page Not Found' : '页面未找到'))
   const resolvedTitle = `${baseTitle} · Web UI (React)`
   const brandLogoWebpSrc = `${import.meta.env.BASE_URL}bo-transparent.webp`
   const brandLogoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
@@ -471,6 +484,24 @@ export function Root() {
         : 'noindex,follow'
     )
   }, [canonicalUrl, isAliasRoute, routeTitle])
+
+  useEffect(() => {
+    const slug = pathname.replace(/^\/+/, '').replace(/\/+$/, '')
+    const compMatch = slug.match(/^components\/([^/]+)(?:\/([^/]+))?$/)
+    const description = resolveWebUiRouteSeoDescription({
+      framework: 'React 19',
+      locale,
+      pathname,
+      componentSlug: compMatch?.[1],
+      subdocSlug: compMatch?.[2]
+    })
+    const guard = (initialDescriptionGuardRef.current ??= createInitialStaticDescriptionGuard('zh-CN'))
+    syncDocumentSeoMeta({
+      title: resolvedTitle,
+      description,
+      preserveExistingDescription: guard.shouldPreserve(locale, pathname)
+    })
+  }, [locale, pathname, resolvedTitle])
 
   return (
     <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>
