@@ -273,7 +273,7 @@ describe('SettingsDialog', () => {
       expect(button.hasAttribute('full')).toBe(false)
       expect(button.textContent?.trim()).toBe('恢复默认')
       expect(button).toBe(panel.lastElementChild)
-      expect(button.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
+      expect(button.querySelector('web-ui-icon[slot="suffix"]')).not.toBeNull()
       expect(button.className).toContain('--wui-button-color:var(--wui-color-text-secondary)')
       expect(button.className).toContain('self-start')
 
@@ -334,7 +334,7 @@ describe('SettingsDialog', () => {
       expect(button.hasAttribute('full')).toBe(false)
       expect(button.textContent?.trim()).toBe('恢复默认')
       expect(button).toBe(panel.lastElementChild)
-      expect(button.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
+      expect(button.querySelector('web-ui-icon[slot="suffix"]')).not.toBeNull()
       expect(button.className).toContain('--wui-button-color:var(--wui-color-text-secondary)')
       expect(button.className).toContain('self-start')
 
@@ -344,8 +344,8 @@ describe('SettingsDialog', () => {
         node => node.textContent?.trim() === '资源'
       )
       const resourceGroup = resourceCaption?.nextElementSibling
-      expect(resourceGroup?.textContent).toContain('文本字体大小')
-      expect(resourceGroup?.textContent).toContain('代码字体大小')
+      expect(resourceGroup?.textContent).toContain('文字大小')
+      expect(resourceGroup?.textContent).toContain('代码大小')
       expect(resourceGroup?.textContent).toContain('视频缩略图随机截帧')
 
       const reducedMotionSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="减少动画"]')

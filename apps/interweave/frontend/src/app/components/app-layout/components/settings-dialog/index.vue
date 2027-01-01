@@ -599,8 +599,8 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               :class="settingsResetButtonClass"
               @click="handleResetSection('general')"
             >
-              <web-ui-icon slot="prefix" :icon="fluentArrowReset20Filled" :size="15" />
               恢复默认
+              <web-ui-icon slot="suffix" :icon="fluentArrowReset20Filled" :size="15" />
             </web-ui-button>
           </div>
 
@@ -703,28 +703,30 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
             <p :class="settingsCaptionClass">资源</p>
             <div :class="settingsGroupClass">
               <div data-settings-card-row :class="settingsRowClass">
-                <span class="text-sm text-(--wui-color-text)">文本字体大小</span>
+                <span class="text-sm text-(--wui-color-text)">文字大小</span>
                 <web-ui-input-number
                   variant="ghost"
+                  class="[--wui-input-number-width:120px]"
                   :value="uiFontSize"
                   :min="12"
                   :max="18"
                   :step="1"
-                  aria-label="文本字体大小"
+                  aria-label="文字大小"
                   @input="handleUIFontSizeInput"
                   @change="handleUIFontSizeChange"
                 />
               </div>
 
               <div data-settings-card-row :class="settingsRowClass">
-                <span class="text-sm text-(--wui-color-text)">代码字体大小</span>
+                <span class="text-sm text-(--wui-color-text)">代码大小</span>
                 <web-ui-input-number
                   variant="ghost"
+                  class="[--wui-input-number-width:120px]"
                   :value="codeFontSize"
                   :min="12"
                   :max="18"
                   :step="1"
-                  aria-label="代码字体大小"
+                  aria-label="代码大小"
                   @input="handleCodeFontSizeInput"
                   @change="handleCodeFontSizeChange"
                 />
@@ -759,8 +761,8 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               :class="settingsResetButtonClass"
               @click="handleResetSection('appearance')"
             >
-              <web-ui-icon slot="prefix" :icon="fluentArrowReset20Filled" :size="15" />
               恢复默认
+              <web-ui-icon slot="suffix" :icon="fluentArrowReset20Filled" :size="15" />
             </web-ui-button>
           </div>
 
