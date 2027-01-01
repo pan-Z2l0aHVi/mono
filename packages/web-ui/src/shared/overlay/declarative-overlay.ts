@@ -1,6 +1,7 @@
 import { definePlugin } from '@greypan/js-kit'
 import type { LitElement } from 'lit'
 
+import { type FocusModality, getCurrentFocusModality } from '@/shared/focus/pointer-focus'
 import { dispatchOpenChangeEvent } from '@/shared/open-state'
 
 import { defineAnchoredPanel } from './anchored-panel'
@@ -8,7 +9,7 @@ import { defineOpenOverlay } from './open-overlay'
 import type { OverlayOptions } from './overlay'
 import type { OverlayDelayHost } from './overlay-props'
 import type { OverlayPortal } from './portal'
-import { defineTriggerController } from './trigger-controller'
+import { defineTriggerController, resolveTriggerFocusModality } from './trigger-controller'
 
 export interface DeclarativeOverlayOptions {
   host: LitElement & OverlayDelayHost
@@ -31,7 +32,7 @@ export interface DeclarativeOverlayOptions {
   /** 同步或帧内完成 _panel.open() 之后触发（如转发 CSS 变量、启动限高观测）。 */
   onAfterOverlayOpen?: (portal?: OverlayPortal) => void
   /** updated(open=true) 安排打开或完成同步打开后触发（如聚焦 autofocus、同步 aria-description）。 */
-  onOpenEffect?: () => void
+  onOpenEffect?: (openModality: FocusModality) => void
   /** updated(open=false) 关闭前触发（如归还焦点、清理 aria-description）。 */
   onCloseEffect?: () => void
   /** _closeOverlay() 真正关闭前触发（如停止限高观测）。 */
@@ -91,15 +92,17 @@ export function defineDeclarativeOverlay() {
     let openValue = false
     let shouldOpenInstantly = true
     let pendingNotify: boolean | undefined
+    let pendingOpenModality: FocusModality | undefined
     /** 本次打开会话是否见过内容；程序式空开不得被后续渲染立即关掉。 */
     let openedWithContent = false
 
-    const applyOpen = (instant: boolean, notify: boolean, automatic: boolean) => {
+    const applyOpen = (instant: boolean, notify: boolean, automatic: boolean, openModality: FocusModality) => {
       if (openValue) return
       const hasContent = hasOverlayContent(panel.getPortal())
       if (automatic && !hasContent) return
       openedWithContent = hasContent
       shouldOpenInstantly = instant
+      pendingOpenModality = openModality
       openValue = true
       pendingNotify = notify
       requestUpdate('open', false)
@@ -119,7 +122,7 @@ export function defineDeclarativeOverlay() {
       getOpen: () => openValue,
       hoverOpensInstantly,
       getPanelHandle: () => panel.getHandle(),
-      requestOpen: meta => applyOpen(meta.instant, meta.notify, meta.automatic),
+      requestOpen: meta => applyOpen(meta.instant, meta.notify, meta.automatic, resolveTriggerFocusModality(meta)),
       requestClose: meta => applyClose(meta.notify)
     })
 
@@ -192,12 +195,14 @@ export function defineDeclarativeOverlay() {
         panel.bindLocalKeepAlive()
         if (!openValue) return
         const isInstant = shouldOpenInstantly
+        const openModality = pendingOpenModality ?? getCurrentFocusModality()
         shouldOpenInstantly = true
+        pendingOpenModality = undefined
         if (deferOpenToFrame) {
           overlay.scheduleFrame(() => openOverlay(isInstant))
         } else {
           openOverlay(isInstant)
-          onOpenEffect?.()
+          onOpenEffect?.(openModality)
         }
       },
       updated: changed => {
@@ -218,15 +223,18 @@ export function defineDeclarativeOverlay() {
           onOpenStateUpdated?.(openValue)
           if (openValue) {
             const isInstant = shouldOpenInstantly
+            const openModality = pendingOpenModality ?? getCurrentFocusModality()
             shouldOpenInstantly = true
+            pendingOpenModality = undefined
             if (deferOpenToFrame) {
               overlay.scheduleFrame(() => openOverlay(isInstant))
             } else {
               triggerController.cancelPending()
               openOverlay(isInstant)
             }
-            onOpenEffect?.()
+            onOpenEffect?.(openModality)
           } else {
+            pendingOpenModality = undefined
             overlay.invalidate()
             onCloseEffect?.()
             void closeOverlay()
@@ -238,6 +246,7 @@ export function defineDeclarativeOverlay() {
       },
       syncOpenWithContent,
       disconnect: () => {
+        pendingOpenModality = undefined
         triggerController.disconnect()
         // 停止帧调度；撤销登记与 keep-alive 清理由 panel.dispose() 统一完成。
         overlay.suspend()

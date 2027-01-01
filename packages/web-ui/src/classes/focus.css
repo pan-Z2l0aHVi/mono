@@ -1,0 +1,11 @@
+/*
+ * 指针输入期间的 Light DOM 焦点环抑制。
+ * 与 Shadow DOM 组件内的 `[data-wui-pointer-focus]:focus-visible` 契约一致：
+ * 未包 `:where()` 以压过同层通用 `:focus-visible` 规则，且限定在非强制高对比度模式下，
+ * 避免覆盖 `@media (forced-colors: active)` 的系统焦点轮廓。
+ */
+@media not (forced-colors: active) {
+  [data-wui-pointer-focus]:focus-visible {
+    outline: none;
+  }
+}

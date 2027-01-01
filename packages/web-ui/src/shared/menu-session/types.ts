@@ -1,3 +1,4 @@
+import type { FocusModality } from '@/shared/focus/pointer-focus'
 import type { OverlayArbitration } from '@/shared/overlay/open-overlay'
 
 export interface MenuSurface {
@@ -23,6 +24,8 @@ export interface MenuOpenOptions {
   focusRetryAttempts?: number
   /** 是否在刷新后再延后一帧聚焦首项（如 showModal 后避开 UA dialog focusing steps）；默认 false。 */
   deferFocusFrame?: boolean
+  /** 打开会话时的交互模态；未传时回退至实时焦点模态。 */
+  openModality?: FocusModality
 }
 
 export interface MenuCloseOptions {

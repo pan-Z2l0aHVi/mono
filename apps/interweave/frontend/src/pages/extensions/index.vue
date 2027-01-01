@@ -412,23 +412,7 @@ watch(activeExtension, next => {
   }
 })
 
-const suppressCardFocusRingId = ref<string | null>(null)
-
-function handleGlobalKeydown(event: KeyboardEvent) {
-  if (
-    suppressCardFocusRingId.value &&
-    (event.key === 'Tab' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'ArrowDown' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight')
-  ) {
-    suppressCardFocusRingId.value = null
-  }
-}
-
-function openDetail(item: ExtensionState, fromKeyboard = false) {
-  suppressCardFocusRingId.value = fromKeyboard ? null : item.manifest.id
+function openDetail(item: ExtensionState) {
   activeExtensionId.value = item.manifest.id
   detailOpen.value = true
 }
@@ -578,15 +562,10 @@ async function handleUninstallExtension(item: ExtensionState) {
 }
 
 onMounted(async () => {
-  window.addEventListener('keydown', handleGlobalKeydown, true)
   await extensionsStore.ensureLoaded()
   if (isAvailable.value && items.value.some(item => item.source === 'builtin' && item.installed)) {
     void extensionsStore.checkUpdates().catch(() => {})
   }
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleGlobalKeydown, true)
 })
 
 function logoUrl(item: ExtensionState): string | null {
@@ -975,13 +954,10 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               tabindex="0"
               data-extension-card
               :data-extension-id="item.manifest.id"
-              :class="[
-                compactCardClass,
-                suppressCardFocusRingId === item.manifest.id ? 'focus-visible:outline-none!' : ''
-              ]"
-              @click="openDetail(item, false)"
-              @keydown.enter.self.prevent="openDetail(item, true)"
-              @keydown.space.self.prevent="openDetail(item, true)"
+              :class="compactCardClass"
+              @click="openDetail(item)"
+              @keydown.enter.self.prevent="openDetail(item)"
+              @keydown.space.self.prevent="openDetail(item)"
               @contextmenu="handleCardContextMenu(item, $event)"
             >
               <div
@@ -1103,13 +1079,10 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
               tabindex="0"
               data-extension-available-card
               :data-extension-id="item.manifest.id"
-              :class="[
-                compactCardClass,
-                suppressCardFocusRingId === item.manifest.id ? 'focus-visible:outline-none!' : ''
-              ]"
-              @click="openDetail(item, false)"
-              @keydown.enter.self.prevent="openDetail(item, true)"
-              @keydown.space.self.prevent="openDetail(item, true)"
+              :class="compactCardClass"
+              @click="openDetail(item)"
+              @keydown.enter.self.prevent="openDetail(item)"
+              @keydown.space.self.prevent="openDetail(item)"
             >
               <div
                 class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[22.37%] bg-(--wui-color-surface-control)"

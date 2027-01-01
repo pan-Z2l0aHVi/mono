@@ -1,6 +1,12 @@
 import { definePlugin } from '@greypan/js-kit'
 
-import { installPointerFocusSuppression, syncPointerFocusForActiveElement } from '@/shared/focus/pointer-focus'
+import {
+  type FocusModality,
+  getCurrentFocusModality,
+  installPointerFocusSuppression,
+  runWithRestoredFocusModality,
+  syncPointerFocusForActiveElement
+} from '@/shared/focus/pointer-focus'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
 import { commitLayout } from '@/shared/transition/commit-layout'
 
@@ -91,6 +97,7 @@ export const defineModalDialog = () =>
     // handleNativeClose 消费；消费方 open 为 false 提前返回时也必须消费标志，
     // 避免泄漏到下一次真实关闭。
     let selfClosePending = false
+    let openModality: FocusModality | undefined
 
     const clearCloseFallback = () => {
       if (closeFallbackTimer === undefined) return
@@ -104,27 +111,36 @@ export const defineModalDialog = () =>
       openFrame = undefined
     }
 
+    const closeDialogWithModality = (dialog: HTMLDialogElement, modality: FocusModality | undefined) => {
+      selfClosePending = true
+      runWithRestoredFocusModality(modality, () => dialog.close?.())
+    }
+
     const finishClosing = () => {
       const dialog = ctx.getDialog()
       if (!dialog || !isClosing || ctx.isOpen()) return
       clearCloseFallback()
       isClosing = false
+      const modality = openModality
+      openModality = undefined
       dialog.classList.remove('is-closing', 'is-visible')
       if (dialog.open) {
-        selfClosePending = true
-        dialog.close?.()
+        closeDialogWithModality(dialog, modality)
       }
       unregisterModalLayer(dialog)
       ctx.onClosed?.()
     }
 
-    const startOpening = () => {
+    const startOpening = (options?: { preserveModality?: boolean }) => {
       const dialog = ctx.getDialog()
       if (!dialog) return
       isClosing = false
       clearCloseFallback()
       dialog.classList.remove('is-closing')
       if (!dialog.open) {
+        const nextModality = options?.preserveModality
+          ? (openModality ?? getCurrentFocusModality())
+          : getCurrentFocusModality()
         try {
           // 并发多个 modal dialog（nested drawer 场景）在规范中合法；
           // 此 try/catch 为防御性兜底（如对已在 top layer 的 dialog 重复 showModal
@@ -133,7 +149,12 @@ export const defineModalDialog = () =>
         } catch {
           // 保留未打开状态
         }
-        if (dialog.open) syncPointerFocusForActiveElement()
+        if (dialog.open) {
+          openModality = nextModality
+          syncPointerFocusForActiveElement()
+        } else {
+          openModality = undefined
+        }
       }
       if (dialog.open && ctx.isConnected()) registerModalLayer(dialog)
       // 强制计算初始 top-layer 布局，确保 Safari 等浏览器在下一帧切换 class 时
@@ -228,21 +249,22 @@ export const defineModalDialog = () =>
         cancelOpenFrame()
         clearCloseFallback()
         isClosing = false
+        const modality = openModality
+        openModality = undefined
         if (dialog.open) {
-          selfClosePending = true
-          dialog.close()
+          closeDialogWithModality(dialog, modality)
         }
         unregisterModalLayer(dialog)
         dialog.classList.remove('is-closing', 'is-visible')
         return
       }
 
-      // 打开态重挂载：open 属性残留但已脱离 top layer 时，必须先真关闭再重开。
+      // 打开态重挂载：open 属性残留但已脱离 top layer 时，必须先真关闭再重开，并保留原会话模态。
       if (dialog.open && !isInTopLayer(dialog)) {
         selfClosePending = true
         dialog.close()
       }
-      startOpening()
+      startOpening({ preserveModality: true })
     }
 
     const consumeNativeClose = (): boolean => {
@@ -262,6 +284,12 @@ export const defineModalDialog = () =>
         unregisterModalLayer(dialog)
         dialog.classList.remove('is-closing', 'is-visible')
       }
+      const modality = openModality
+      if (!ctx.isOpen()) {
+        openModality = undefined
+      }
+      // 原生关闭时浏览器已归还焦点，借空回调按会话模态与当前指针态同步抑制标记
+      runWithRestoredFocusModality(modality, () => {})
       return false
     }
 
@@ -270,6 +298,9 @@ export const defineModalDialog = () =>
       clearCloseFallback()
       isClosing = false
       selfClosePending = false
+      if (!ctx.isOpen()) {
+        openModality = undefined
+      }
       const dialog = ctx.getDialog()
       if (dialog) unregisterModalLayer(dialog)
     }
@@ -321,6 +352,9 @@ export const defineModalDialog = () =>
           window.getSelection()?.removeAllRanges()
           claimHandle()
         } else {
+          if (!ctx.getDialog()?.open) {
+            openModality = undefined
+          }
           releaseHandle()
         }
       },

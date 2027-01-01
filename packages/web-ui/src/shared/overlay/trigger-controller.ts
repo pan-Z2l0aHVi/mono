@@ -18,6 +18,7 @@
  * `requestOpen` / `requestClose` 把来源、是否 instant 与是否派发 `open-change` 交给宿主。
  * 声明式写入（直接赋值 `open`）走 `applyDeclarativeOpen`：静默、不派发事件。
  */
+import { type FocusModality, getCurrentFocusModality } from '@/shared/focus/pointer-focus'
 import { hasTriggerGesture, isTriggerNone, type OverlayTriggerGesture } from '@/shared/overlay/overlay-props'
 
 import type { OpenOverlayHandle, OverlayArbitration } from './open-overlay'
@@ -50,6 +51,22 @@ export interface TriggerCloseMeta {
 /** 自动来源指用户手势与键盘；`show()`、`toggle()` 与声明式写入不受内容门控。 */
 export function isAutomaticOpenSource(source: TriggerOpenSource): boolean {
   return source !== 'imperative' && source !== 'declarative'
+}
+
+/** 将 trigger 打开元数据映射为会话焦点模态（hover/非 instant click → pointer；focus/instant click → keyboard；其余取实时模态）。 */
+export function resolveTriggerFocusModality(meta: Pick<TriggerOpenMeta, 'source' | 'instant'>): FocusModality {
+  switch (meta.source) {
+    case 'hover':
+      return 'pointer'
+    case 'focus':
+      return 'keyboard'
+    case 'click':
+      return meta.instant ? 'keyboard' : 'pointer'
+    case 'imperative':
+    case 'declarative':
+    default:
+      return getCurrentFocusModality()
+  }
 }
 
 export interface TriggerControllerPolicy {

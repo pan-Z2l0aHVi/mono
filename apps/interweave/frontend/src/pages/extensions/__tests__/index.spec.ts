@@ -1121,7 +1121,7 @@ describe('ExtensionsPage (/extensions)', () => {
     }
   })
 
-  it('shows extension size on card and detail drawer, suppresses focus ring on pointer click close, and imports multiple zips', async () => {
+  it('shows extension size on card and detail drawer, does not inject local focus-ring override class, and imports multiple zips', async () => {
     const extA: ExtensionState = {
       manifest: {
         schemaVersion: 1,
@@ -1183,23 +1183,20 @@ describe('ExtensionsPage (/extensions)', () => {
     expect(sizeEl.className).toContain('text-[12px]')
     expect(sizeEl.textContent?.trim()).toBe('405 KB')
 
-    // 鼠标点击打开抽屉并关闭：卡片携带抑制焦点框类；按 Tab 后自动解除抑制
+    // 鼠标点击打开抽屉并关闭：焦点环抑制交由 @greypan/web-ui 全局 pointer-focus 统一处理，页面不注入私有覆盖类
     card.click()
     await flush()
-    expect(card.className).toContain('focus-visible:outline-none!')
+    expect(card.className).not.toContain('focus-visible:outline-none!')
     const drawer = container.querySelector('[data-extension-detail-drawer]')!
     expect(drawer.querySelector('[data-extension-detail-row="size"]')?.textContent).toContain('405 KB')
     drawer.dispatchEvent(new CustomEvent('open-change', { detail: { open: false } }))
     await flush()
-    expect(card.className).toContain('focus-visible:outline-none!')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    await flush()
-    expect(card.className).not.toContain('focus-visible:outline-none!')
+    expect(drawer.getAttribute('open')).toBeNull()
 
-    // 键盘 Enter 打开抽屉：不抑制焦点框
+    // 键盘 Enter 仍可正常打开抽屉
     card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flush()
-    expect(card.className).not.toContain('focus-visible:outline-none!')
+    expect(drawer.querySelector('[data-extension-detail-row="size"]')?.textContent).toContain('405 KB')
 
     // 多选导入两个 zip
     const successSpy = vi.spyOn(toast, 'success')
