@@ -25,7 +25,15 @@ Importing the package also loads its stylesheet. Pass the default export whereve
 <OverlayScrollbarsComponent options={appScrollbarsOptions}>{children}</OverlayScrollbarsComponent>
 ```
 
-To take over the document scrollbar, initialize `document.body`. The package also registers the click-scroll plugin, so clicking the track scrolls to the clicked position.
+To take over the document scrollbar, initialize `document.body` **before mounting the framework root** (for example, before `createRoot(...).render(...)` or `createApp(...).mount(...)`). The package also registers the click-scroll plugin, so clicking the track scrolls to the clicked position.
+
+```ts
+import appScrollbarsOptions, { OverlayScrollbars } from '@greypan/app-scrollbars'
+
+OverlayScrollbars(document.body, appScrollbarsOptions)
+```
+
+Avoid deferring `document.body` initialization to a root component's `useEffect` or `onMounted`. Initializing OverlayScrollbars on `document.body` moves existing `<body>` children (such as `#root` or `#app`) into its viewport wrapper. If the mounted subtree already contains an `<iframe>`, moving it in the DOM aborts its in-flight load (`net::ERR_ABORTED`) and reloads it, and causes custom elements in the subtree to run an extra `disconnectedCallback` -> `connectedCallback` cycle. Calling `OverlayScrollbars(document.body, appScrollbarsOptions)` before mounting avoids this race and is idempotent under HMR because OverlayScrollbars caches instances per target element.
 
 ## Tokens
 

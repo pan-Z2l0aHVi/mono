@@ -25,7 +25,15 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-react' // 或 over
 <OverlayScrollbarsComponent options={appScrollbarsOptions}>{children}</OverlayScrollbarsComponent>
 ```
 
-要接管文档滚动条，初始化 `document.body`。本包还会注册 click-scroll 插件，点击轨道会滚动到点击位置。
+要接管文档滚动条，请在**框架根节点挂载之前**（如 `createRoot(...).render(...)` 或 `createApp(...).mount(...)` 之前）初始化 `document.body`。本包还会注册 click-scroll 插件，点击轨道会滚动到点击位置。
+
+```ts
+import appScrollbarsOptions, { OverlayScrollbars } from '@greypan/app-scrollbars'
+
+OverlayScrollbars(document.body, appScrollbarsOptions)
+```
+
+避免把 `document.body` 的初始化延后到根组件的 `useEffect` 或 `onMounted`。对 `document.body` 初始化 OverlayScrollbars 会把 `<body>` 下的现有子节点（如 `#root` 或 `#app`）移动到内部 viewport 容器中；如果已挂载子树内存在 `<iframe>`，节点移动会中断正在进行的加载（触发 `net::ERR_ABORTED`）并导致重新加载，同时让子树内的自定义元素额外经历一次 `disconnectedCallback` -> `connectedCallback`。在挂载前调用 `OverlayScrollbars(document.body, appScrollbarsOptions)` 可避开这一竞态，且 OverlayScrollbars 内部按目标元素缓存实例，HMR 下重复调用幂等。
 
 ## Token
 
