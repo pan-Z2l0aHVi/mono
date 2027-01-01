@@ -14,17 +14,12 @@ import { hasEditableFocus } from '@/composables/plain-text-clipboard'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import {
-  mcpUiDrawerState,
-  registerMcpUiDrawerController,
-  setMcpUiDrawerState
-} from '@/composables/use-mcp-ui-drawer-bridge'
-import {
   openReplaceResource,
   openConvertToLocalConflict,
   useReplaceResourceHost
 } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
-import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
+import { useResourceDrawerHost } from '@/composables/use-resource-drawer-host'
 import MapCanvas from '@/pages/map/-components/map-canvas/index.vue'
 import MapHeader from '@/pages/map/-components/map-header/index.vue'
 import MapResourceDrawer from '@/pages/map/-components/map-resource-drawer/index.vue'
@@ -42,7 +37,6 @@ import {
 } from '@/stores/library'
 import { SIDEBAR_COLLAPSED_WIDTH, useUiStore } from '@/stores/ui'
 import { wallpaperCapableResource } from '@/utils/library/presentation'
-import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import { createOptimisticRename, DRAWER_TITLE_EDITOR_KEY, normalizeRenameTitle } from '@/utils/library/rename'
 import type { UniverseFocusTarget } from '@/utils/map-engine'
 import { MAP_PALETTES } from '@/utils/map-engine/palette'
@@ -67,7 +61,6 @@ const {
   convertingResourceIds,
   fileManagerIconUrl,
   openExternal,
-  openWebPreview,
   openResource: handleOpenDefault,
   showInFileManager: handleShowInFileManager,
   copyResource: handleCopyResource,
@@ -99,25 +92,46 @@ const replaceHost = useReplaceResourceHost()
 const combinedReplacingSourceIds = computed(() => [
   ...new Set([...actions.replacingSourceIds.value, ...replaceHost.replacingSourceIds.value])
 ])
-const previewResource = ref<ResourceView | null>(null)
-const previewOpen = ref(false)
-const detailResource = ref<ResourceView | null>(null)
+const drawerHost = useResourceDrawerHost({
+  route: 'map',
+  runtime: rt,
+  resolveResource: resolveResourceView,
+  hooks: {
+    beforeOpen(kind, resource) {
+      if (kind === 'preview' || kind === 'web_preview') {
+        selectedResourceId.value = resource.id
+      }
+      if (kind === 'web_preview') {
+        // 切换至独立网页预览窗时会关闭抽屉预览，提前清空返回目标，避免抵消刚聚焦的新资源。
+        previewReturnFocusTarget.value = null
+      }
+      if (kind === 'detail') {
+        detailEditingKey.value = null
+      }
+    },
+    afterOpen(kind, resource) {
+      if (kind === 'detail') {
+        void actions.probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+          if (updated) syncUpdatedResourceToStore(updated)
+        })
+      }
+    },
+    afterClose(closedKind) {
+      if ((closedKind === 'preview' || closedKind === 'detail') && drawerHost.kind.value === 'none') {
+        restorePreviewReturnFocus()
+      }
+    }
+  }
+})
+const { resource: drawerResource, resourceId: drawerResourceId, previewOpen, detailOpen } = drawerHost
 
 watch(
-  () => ({
-    preview: previewResource.value
-      ? (store.activeResources.find(item => item.id === previewResource.value?.id) ?? null)
-      : null,
-    detail: detailResource.value
-      ? (store.activeResources.find(item => item.id === detailResource.value?.id) ?? null)
-      : null
-  }),
-  ({ preview, detail }) => {
-    if (preview && preview !== previewResource.value) previewResource.value = preview
-    if (detail && detail !== detailResource.value) detailResource.value = detail
+  () =>
+    drawerResource.value ? (store.activeResources.find(item => item.id === drawerResource.value?.id) ?? null) : null,
+  live => {
+    if (live) drawerHost.syncResource(live)
   }
 )
-const detailOpen = ref(false)
 const detailEditingKey = ref<string | null>(null)
 const editTagsTarget = ref<ResourceView | null>(null)
 const editTagsOpen = ref(false)
@@ -146,15 +160,14 @@ const session = useMapSession(rt, {
   },
   onSnapshotFetched: snapshot => {
     // 正在预览或查看详情的资源被外部删除时自动关闭对应抽屉并轻提示
-    if (previewOpen.value && previewResource.value && !snapshotContainsResource(snapshot, previewResource.value.id)) {
-      previewOpen.value = false
-      previewResource.value = null
-      toast.info('当前预览的资源已被移除')
-    }
-    if (detailOpen.value && detailResource.value && !snapshotContainsResource(snapshot, detailResource.value.id)) {
-      detailOpen.value = false
-      detailResource.value = null
-      toast.info('当前查看的资源已被移除')
+    if (
+      (previewOpen.value || detailOpen.value) &&
+      drawerResource.value &&
+      !snapshotContainsResource(snapshot, drawerResource.value.id)
+    ) {
+      const wasPreview = previewOpen.value
+      drawerHost.closeAll()
+      toast.info(wasPreview ? '当前预览的资源已被移除' : '当前查看的资源已被移除')
     }
   }
 })
@@ -231,12 +244,6 @@ watch(drawerOpen, open => {
   }
 })
 
-watch([previewOpen, detailOpen], ([pOpen, dOpen], [prevPOpen, prevDOpen]) => {
-  if (!pOpen && !dOpen && (prevPOpen || prevDOpen)) {
-    restorePreviewReturnFocus()
-  }
-})
-
 /**
  * 解析完整 ResourceView：优先命中前端 libraryStore，未命中再调用 ResourceService.GetResource 懒加载。
  */
@@ -281,13 +288,8 @@ function handleOpenInLibrary(tagName: string) {
 }
 
 // ==================== 资源操作（复用资源库叠层抽屉与弹窗） ====================
-useWebPreviewSync({
-  closeTriggers: [previewOpen, detailOpen]
-})
-
 function openPreviewFromDrawer(resource: ResourceView) {
-  const webTarget = resolveWebPreviewTarget(resource)
-  if (!webTarget && !previewReturnFocusTarget.value) {
+  if (!previewReturnFocusTarget.value) {
     const current = focusedTarget.value
     if (current && (current.kind === 'star' || current.kind === 'gravityLink')) {
       previewReturnFocusTarget.value = current
@@ -298,23 +300,7 @@ function openPreviewFromDrawer(resource: ResourceView) {
 }
 
 function openPreview(resource: ResourceView) {
-  selectedResourceId.value = resource.id
-  const webTarget = resolveWebPreviewTarget(resource)
-  if (webTarget) {
-    // 切换至独立网页预览窗时会关闭抽屉预览，提前清空返回目标，避免 watcher 抵消刚聚焦的新资源。
-    previewReturnFocusTarget.value = null
-    previewOpen.value = false
-    detailOpen.value = false
-    setMcpUiDrawerState('web_preview', resource.id)
-    void openWebPreview(webTarget.url, webTarget.title)
-    return
-  }
-  previewResource.value = resource
-  if (previewOpen.value && detailOpen.value) {
-    detailOpen.value = false
-    return
-  }
-  previewOpen.value = true
+  void drawerHost.openPreview(resource)
 }
 
 async function handlePreviewResourceById(resourceId: string) {
@@ -350,73 +336,8 @@ async function handleConvertToLocalFile(resource: ResourceView) {
 }
 
 function openDetail(resource: ResourceView) {
-  detailResource.value = resource
-  detailEditingKey.value = null
-  void actions.probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
-    if (updated) syncUpdatedResourceToStore(updated)
-  })
-  if (detailOpen.value && previewOpen.value) {
-    previewOpen.value = false
-    return
-  }
-  detailOpen.value = true
+  void drawerHost.openDetail(resource)
 }
-
-watch(
-  [previewOpen, detailOpen, () => previewResource.value?.id ?? '', () => detailResource.value?.id ?? ''],
-  ([preview, detail, previewId, detailId]) => {
-    const currentPath = router?.currentRoute?.value?.path
-    if (currentPath && currentPath !== '/map') return
-    if (detail && detailId) {
-      setMcpUiDrawerState('detail', detailId)
-    } else if (preview && previewId) {
-      setMcpUiDrawerState('preview', previewId)
-    } else if (mcpUiDrawerState.kind !== 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-  }
-)
-
-registerMcpUiDrawerController('map', {
-  async openPreview(resourceId: string) {
-    const resource = await resolveResourceView(resourceId)
-    if (!resource) return
-    detailOpen.value = false
-    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
-      setMcpUiDrawerState('none')
-      void rt.system.closeWebPreview?.()?.catch(() => {})
-    }
-    openPreview(resource)
-  },
-  async openDetail(resourceId: string) {
-    const resource = await resolveResourceView(resourceId)
-    if (!resource) return
-    previewOpen.value = false
-    if (mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void rt.system.closeWebPreview?.()?.catch(() => {})
-    openDetail(resource)
-  },
-  closePreview() {
-    previewOpen.value = false
-    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void rt.system.closeWebPreview?.()?.catch(() => {})
-  },
-  closeDetail() {
-    detailOpen.value = false
-  }
-})
-
-onBeforeRouteLeave(() => {
-  previewOpen.value = false
-  detailOpen.value = false
-  if (mcpUiDrawerState.kind !== 'none') {
-    setMcpUiDrawerState('none')
-  }
-})
 
 function handleMediaPlaybackError(resource: ResourceView) {
   void actions.probeURLSourceOnPlaybackError(resource.preferred).then(updated => {
@@ -433,14 +354,8 @@ function requestDeleteResource(resource: ResourceView) {
   scheduleDeleteResources({
     resources: [resource],
     onAfterHide: acceptedIds => {
-      const accepted = new Set(acceptedIds)
-      if (previewResource.value && accepted.has(previewResource.value.id)) {
-        previewOpen.value = false
-        previewResource.value = null
-      }
-      if (detailResource.value && accepted.has(detailResource.value.id)) {
-        detailOpen.value = false
-        detailResource.value = null
+      if (drawerResource.value && acceptedIds.includes(drawerResource.value.id)) {
+        drawerHost.closeAll()
       }
     }
   })
@@ -461,15 +376,10 @@ function handleSetWallpaperFromContext(resource: ResourceView) {
   closeContextMenu()
 }
 
-function startRenameFromContext(resource: ResourceView) {
-  detailResource.value = resource
-  detailEditingKey.value = DRAWER_TITLE_EDITOR_KEY
-  if (detailOpen.value && previewOpen.value) {
-    previewOpen.value = false
-  } else {
-    detailOpen.value = true
-  }
+async function startRenameFromContext(resource: ResourceView) {
   closeContextMenu()
+  await drawerHost.openDetail(resource)
+  detailEditingKey.value = DRAWER_TITLE_EDITOR_KEY
 }
 
 async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
@@ -499,8 +409,7 @@ async function handleRowContextMenu(resource: ResourceView, event: MouseEvent) {
 
 function syncUpdatedResourceLocally(updated: ResourceView) {
   session.patchDrawerResource(updated)
-  if (previewResource.value?.id === updated.id) previewResource.value = updated
-  if (detailResource.value?.id === updated.id) detailResource.value = updated
+  drawerHost.syncResource(updated)
   if (editTagsTarget.value?.id === updated.id) editTagsTarget.value = updated
 }
 
@@ -530,8 +439,8 @@ async function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebU
     nextTitle,
     applyTitle: value => {
       if (store.hasLoaded) store.patchResourceTitle(resource.id, value)
-      if (detailResource.value?.id === resource.id) {
-        detailResource.value = { ...detailResource.value, title: value }
+      if (drawerResource.value?.id === resource.id) {
+        drawerHost.syncResource({ ...drawerResource.value, title: value })
       }
     },
     persist: () => actions.renameResource(resource.id, nextTitle),
@@ -548,7 +457,7 @@ async function handleNoteChange(resource: ResourceView, note: string, editor: We
     const saved = await actions.updateResourceNote(resource.id, note)
     syncUpdatedResourceToStore(saved)
   } catch {
-    const current = detailResource.value
+    const current = drawerResource.value
     if (editor && current?.id === resource.id && editor.value !== current.note) {
       editor.value = current.note
     }
@@ -742,13 +651,7 @@ const noopEditorRef = () => {}
       :total="drawerTotal"
       :cooccurring-tags="drawerCooccurring"
       :active-resource-id="
-        previewOpen
-          ? (previewResource?.id ?? null)
-          : detailOpen
-            ? (detailResource?.id ?? null)
-            : editTagsOpen
-              ? (editTagsTarget?.id ?? null)
-              : selectedResourceId
+        previewOpen || detailOpen ? drawerResourceId : editTagsOpen ? (editTagsTarget?.id ?? null) : selectedResourceId
       "
       @select-resource="openPreviewFromDrawer"
       @contextmenu-resource="handleRowContextMenu"
@@ -760,7 +663,7 @@ const noopEditorRef = () => {}
     <!-- 叠层预览抽屉 -->
     <PreviewDrawer
       v-model:open="previewOpen"
-      :resource="previewResource"
+      :resource="drawerResource"
       :mobile="mobile"
       :open-external="openExternal"
       :save-thumbnail="handleSaveThumbnail"
@@ -768,7 +671,7 @@ const noopEditorRef = () => {}
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
       :show-recover="false"
-      @replace-source="source => previewResource && openReplaceResource(previewResource, source)"
+      @replace-source="source => drawerResource && openReplaceResource(drawerResource, source)"
       @detail="openDetail"
       @show-in-file-manager="handleShowInFileManager"
       @copy="handleCopyResource"
@@ -786,7 +689,7 @@ const noopEditorRef = () => {}
     <!-- 叠层详情抽屉 -->
     <DetailDrawer
       v-model:open="detailOpen"
-      :resource="detailResource"
+      :resource="drawerResource"
       :mobile="mobile"
       :editing-name-key="detailEditingKey"
       :editor-ref="noopEditorRef"
@@ -796,7 +699,7 @@ const noopEditorRef = () => {}
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
       :show-recover="false"
-      @replace-source="source => detailResource && openReplaceResource(detailResource, source)"
+      @replace-source="source => drawerResource && openReplaceResource(drawerResource, source)"
       @start-rename="detailEditingKey = DRAWER_TITLE_EDITOR_KEY"
       @rename-change="handleRenameChange"
       @cancel-rename="detailEditingKey = null"

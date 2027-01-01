@@ -278,8 +278,11 @@ func (b *mcpUIViewBridge) GetViewState() interweaveMCP.UIViewState {
 	return st
 }
 
-// ApplyFilter 向当前已就绪窗口派发筛选应用指令，并在发射成功时乐观更新内存快照。
-func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.UIFilterCriteria) bool {
+// dispatch 封装 UI 控制指令的窗口/同步检查、序列号分配、锁外发射及代际/序守卫下的乐观态写入。
+func (b *mcpUIViewBridge) dispatch(
+	cmd libraryService.UIFilterCommandDTO,
+	applyOptimistic func(state *interweaveMCP.UIViewState),
+) bool {
 	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
 		return false
 	}
@@ -294,14 +297,9 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 	gen := b.windowGeneration
 	b.mu.Unlock()
 
-	cmd := libraryService.UIFilterCommandDTO{
-		WindowGeneration: gen,
-		CommandSeq:       seq,
-		Action:           "apply",
-		TargetView:       targetView,
-		Criteria:         toServiceUIFilterCriteriaDTO(criteria),
-		Source:           "mcp",
-	}
+	cmd.WindowGeneration = gen
+	cmd.CommandSeq = seq
+	cmd.Source = "mcp"
 	if !b.emitCommand(cmd) {
 		return false
 	}
@@ -311,272 +309,193 @@ func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.
 	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
 		b.pendingCommandSeq = seq
 		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
-		b.state.ActiveView = targetView
-		normOrigin, normOrigins := interweaveMCP.NormalizeOriginsPair(criteria.Origin, criteria.Origins)
-		switch targetView {
-		case "library":
-			normKind, normKinds := interweaveMCP.NormalizeKindsPair(criteria.Kind, criteria.Kinds)
-			b.state.Library = interweaveMCP.UILibraryFilterState{
-				Query:        criteria.Query,
-				Tags:         cloneStrings(criteria.Tags),
-				TagMatchMode: criteria.TagMatchMode,
-				ExcludeTags:  cloneStrings(criteria.ExcludeTags),
-				UntaggedOnly: criteria.UntaggedOnly,
-				Kind:         normKind,
-				Kinds:        normKinds,
-				Formats:      cloneStrings(criteria.Formats),
-				SourceType:   criteria.SourceType,
-				Origin:       normOrigin,
-				Origins:      normOrigins,
-				Available:    cloneBoolPtr(criteria.Available),
-				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
-				UseAIOrder:   criteria.UseAIOrder,
-				SortBy:       criteria.SortBy,
-				SortOrder:    criteria.SortOrder,
-			}
-		case "gallery":
-			b.state.Gallery = interweaveMCP.UIGalleryFilterState{
-				Query:        criteria.Query,
-				Tags:         cloneStrings(criteria.Tags),
-				TagMatchMode: criteria.TagMatchMode,
-				ExcludeTags:  cloneStrings(criteria.ExcludeTags),
-				UntaggedOnly: criteria.UntaggedOnly,
-				Kind:         criteria.Kind,
-				Formats:      cloneStrings(criteria.Formats),
-				SourceType:   criteria.SourceType,
-				Origin:       normOrigin,
-				Origins:      normOrigins,
-				AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
-				UseAIOrder:   criteria.UseAIOrder,
-				SortBy:       criteria.SortBy,
-				SortOrder:    criteria.SortOrder,
-			}
+		if applyOptimistic != nil {
+			applyOptimistic(&b.state)
 		}
 	}
 	return true
+}
+
+// ApplyFilter 向当前已就绪窗口派发筛选应用指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) ApplyFilter(targetView string, criteria interweaveMCP.UIFilterCriteria) bool {
+	return b.dispatch(
+		libraryService.UIFilterCommandDTO{
+			Action:     "apply",
+			TargetView: targetView,
+			Criteria:   toServiceUIFilterCriteriaDTO(criteria),
+		},
+		func(state *interweaveMCP.UIViewState) {
+			state.ActiveView = targetView
+			normOrigin, normOrigins := interweaveMCP.NormalizeOriginsPair(criteria.Origin, criteria.Origins)
+			switch targetView {
+			case "library":
+				normKind, normKinds := interweaveMCP.NormalizeKindsPair(criteria.Kind, criteria.Kinds)
+				state.Library = interweaveMCP.UILibraryFilterState{
+					Query:        criteria.Query,
+					Tags:         cloneStrings(criteria.Tags),
+					TagMatchMode: criteria.TagMatchMode,
+					ExcludeTags:  cloneStrings(criteria.ExcludeTags),
+					UntaggedOnly: criteria.UntaggedOnly,
+					Kind:         normKind,
+					Kinds:        normKinds,
+					Formats:      cloneStrings(criteria.Formats),
+					SourceType:   criteria.SourceType,
+					Origin:       normOrigin,
+					Origins:      normOrigins,
+					Available:    cloneBoolPtr(criteria.Available),
+					AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
+					UseAIOrder:   criteria.UseAIOrder,
+					SortBy:       criteria.SortBy,
+					SortOrder:    criteria.SortOrder,
+				}
+			case "gallery":
+				state.Gallery = interweaveMCP.UIGalleryFilterState{
+					Query:        criteria.Query,
+					Tags:         cloneStrings(criteria.Tags),
+					TagMatchMode: criteria.TagMatchMode,
+					ExcludeTags:  cloneStrings(criteria.ExcludeTags),
+					UntaggedOnly: criteria.UntaggedOnly,
+					Kind:         criteria.Kind,
+					Formats:      cloneStrings(criteria.Formats),
+					SourceType:   criteria.SourceType,
+					Origin:       normOrigin,
+					Origins:      normOrigins,
+					AIFilter:     cloneMcpAIFilter(criteria.AIFilter),
+					UseAIOrder:   criteria.UseAIOrder,
+					SortBy:       criteria.SortBy,
+					SortOrder:    criteria.SortOrder,
+				}
+			}
+		},
+	)
 }
 
 // ClearFilter 向当前已就绪窗口派发筛选清空指令，并在发射成功时乐观更新内存快照。
 func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
-	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
-		return false
-	}
-
-	b.mu.Lock()
-	if !b.stateSynced {
-		b.mu.Unlock()
-		return false
-	}
-	b.nextCommandSeq++
-	seq := b.nextCommandSeq
-	gen := b.windowGeneration
-	b.mu.Unlock()
-
-	cmd := libraryService.UIFilterCommandDTO{
-		WindowGeneration: gen,
-		CommandSeq:       seq,
-		Action:           "clear",
-		TargetView:       targetView,
-		ResetKind:        resetKind,
-		Source:           "mcp",
-	}
-	if !b.emitCommand(cmd) {
-		return false
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
-		b.pendingCommandSeq = seq
-		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
-		if targetView == "library" || targetView == "all" {
-			b.state.Library = interweaveMCP.UILibraryFilterState{
-				Query:        "",
-				Tags:         []string{},
-				TagMatchMode: "and",
-				ExcludeTags:  []string{},
-				UntaggedOnly: false,
-				Kind:         "",
-				Kinds:        []string{},
-				Formats:      []string{},
-				SourceType:   "",
-				Origin:       "",
-				Origins:      []string{},
-				Available:    nil,
-				AIFilter:     nil,
-				UseAIOrder:   false,
-				SortBy:       b.state.Library.SortBy,
-				SortOrder:    b.state.Library.SortOrder,
+	return b.dispatch(
+		libraryService.UIFilterCommandDTO{
+			Action:     "clear",
+			TargetView: targetView,
+			ResetKind:  resetKind,
+		},
+		func(state *interweaveMCP.UIViewState) {
+			if targetView == "library" || targetView == "all" {
+				state.Library = interweaveMCP.UILibraryFilterState{
+					Query:        "",
+					Tags:         []string{},
+					TagMatchMode: "and",
+					ExcludeTags:  []string{},
+					UntaggedOnly: false,
+					Kind:         "",
+					Kinds:        []string{},
+					Formats:      []string{},
+					SourceType:   "",
+					Origin:       "",
+					Origins:      []string{},
+					Available:    nil,
+					AIFilter:     nil,
+					UseAIOrder:   false,
+					SortBy:       state.Library.SortBy,
+					SortOrder:    state.Library.SortOrder,
+				}
 			}
-		}
-		if targetView == "gallery" || targetView == "all" {
-			kind := b.state.Gallery.Kind
-			if resetKind {
-				kind = ""
+			if targetView == "gallery" || targetView == "all" {
+				kind := state.Gallery.Kind
+				if resetKind {
+					kind = ""
+				}
+				state.Gallery = interweaveMCP.UIGalleryFilterState{
+					Query:        "",
+					Tags:         []string{},
+					TagMatchMode: "and",
+					ExcludeTags:  []string{},
+					UntaggedOnly: false,
+					Kind:         kind,
+					Formats:      []string{},
+					SourceType:   "",
+					Origin:       "",
+					Origins:      []string{},
+					AIFilter:     nil,
+					UseAIOrder:   false,
+					SortBy:       state.Gallery.SortBy,
+					SortOrder:    state.Gallery.SortOrder,
+				}
 			}
-			b.state.Gallery = interweaveMCP.UIGalleryFilterState{
-				Query:        "",
-				Tags:         []string{},
-				TagMatchMode: "and",
-				ExcludeTags:  []string{},
-				UntaggedOnly: false,
-				Kind:         kind,
-				Formats:      []string{},
-				SourceType:   "",
-				Origin:       "",
-				Origins:      []string{},
-				AIFilter:     nil,
-				UseAIOrder:   false,
-				SortBy:       b.state.Gallery.SortBy,
-				SortOrder:    b.state.Gallery.SortOrder,
-			}
-		}
-	}
-	return true
+		},
+	)
 }
 
 // Navigate 向当前已就绪窗口派发页面切换或应用设置直达指令，并在发射成功时乐观更新内存快照。
 func (b *mcpUIViewBridge) Navigate(view string, settingsTab string, settingsSubPage string) bool {
-	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
-		return false
-	}
-
-	b.mu.Lock()
-	if !b.stateSynced {
-		b.mu.Unlock()
-		return false
-	}
-	b.nextCommandSeq++
-	seq := b.nextCommandSeq
-	gen := b.windowGeneration
-	b.mu.Unlock()
-
-	cmd := libraryService.UIFilterCommandDTO{
-		WindowGeneration: gen,
-		CommandSeq:       seq,
-		Action:           "navigate",
-		TargetView:       view,
-		SettingsTab:      settingsTab,
-		SettingsSubPage:  settingsSubPage,
-		Source:           "mcp",
-	}
-	if !b.emitCommand(cmd) {
-		return false
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
-		b.pendingCommandSeq = seq
-		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
-		if view == "settings" {
-			b.state.Settings = interweaveMCP.UISettingsState{
-				Open:           true,
-				Tab:            defaultString(settingsTab, "general"),
-				LibrarySubPage: defaultString(settingsSubPage, "root"),
+	return b.dispatch(
+		libraryService.UIFilterCommandDTO{
+			Action:          "navigate",
+			TargetView:      view,
+			SettingsTab:     settingsTab,
+			SettingsSubPage: settingsSubPage,
+		},
+		func(state *interweaveMCP.UIViewState) {
+			if view == "settings" {
+				state.Settings = interweaveMCP.UISettingsState{
+					Open:           true,
+					Tab:            defaultString(settingsTab, "general"),
+					LibrarySubPage: defaultString(settingsSubPage, "root"),
+				}
+			} else {
+				state.ActiveView = view
+				state.Settings.Open = false
 			}
-		} else {
-			b.state.ActiveView = view
-			b.state.Settings.Open = false
-		}
-	}
-	return true
+		},
+	)
 }
 
 // OpenDrawer 向当前已就绪窗口派发打开资源预览或详情抽屉指令，并在发射成功时乐观更新内存快照。
 func (b *mcpUIViewBridge) OpenDrawer(drawer string, resourceID string, surface string) bool {
-	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
-		return false
-	}
-
-	b.mu.Lock()
-	if !b.stateSynced {
-		b.mu.Unlock()
-		return false
-	}
-	b.nextCommandSeq++
-	seq := b.nextCommandSeq
-	gen := b.windowGeneration
-	b.mu.Unlock()
-
-	cmd := libraryService.UIFilterCommandDTO{
-		WindowGeneration: gen,
-		CommandSeq:       seq,
-		Action:           "open_drawer",
-		DrawerKind:       drawer,
-		ResourceID:       resourceID,
-		Source:           "mcp",
-	}
-	if !b.emitCommand(cmd) {
-		return false
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
-		b.pendingCommandSeq = seq
-		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
-		kind := drawer
-		if surface == "web_preview" {
-			kind = "web_preview"
-		}
-		b.state.Drawer = interweaveMCP.UIDrawerState{
-			Kind:       kind,
+	return b.dispatch(
+		libraryService.UIFilterCommandDTO{
+			Action:     "open_drawer",
+			DrawerKind: drawer,
 			ResourceID: resourceID,
-		}
-	}
-	return true
+		},
+		func(state *interweaveMCP.UIViewState) {
+			kind := drawer
+			if surface == "web_preview" {
+				kind = "web_preview"
+			}
+			state.Settings.Open = false
+			state.Drawer = interweaveMCP.UIDrawerState{
+				Kind:       kind,
+				ResourceID: resourceID,
+			}
+		},
+	)
 }
 
 // CloseDrawer 向当前已就绪窗口派发关闭抽屉或设置弹窗指令，并在发射成功时乐观更新内存快照。
 func (b *mcpUIViewBridge) CloseDrawer(drawer string) bool {
-	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
-		return false
-	}
-
-	b.mu.Lock()
-	if !b.stateSynced {
-		b.mu.Unlock()
-		return false
-	}
-	b.nextCommandSeq++
-	seq := b.nextCommandSeq
-	gen := b.windowGeneration
-	b.mu.Unlock()
-
-	cmd := libraryService.UIFilterCommandDTO{
-		WindowGeneration: gen,
-		CommandSeq:       seq,
-		Action:           "close_drawer",
-		DrawerKind:       drawer,
-		Source:           "mcp",
-	}
-	if !b.emitCommand(cmd) {
-		return false
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
-		b.pendingCommandSeq = seq
-		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
-		switch drawer {
-		case "preview":
-			if b.state.Drawer.Kind == "preview" || b.state.Drawer.Kind == "web_preview" {
-				b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+	return b.dispatch(
+		libraryService.UIFilterCommandDTO{
+			Action:     "close_drawer",
+			DrawerKind: drawer,
+		},
+		func(state *interweaveMCP.UIViewState) {
+			switch drawer {
+			case "preview":
+				if state.Drawer.Kind == "preview" || state.Drawer.Kind == "web_preview" {
+					state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+				}
+			case "detail":
+				if state.Drawer.Kind == "detail" {
+					state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+				}
+			case "settings":
+				state.Settings.Open = false
+			case "all":
+				state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+				state.Settings.Open = false
 			}
-		case "detail":
-			if b.state.Drawer.Kind == "detail" {
-				b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
-			}
-		case "settings":
-			b.state.Settings.Open = false
-		case "all":
-			b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
-			b.state.Settings.Open = false
-		}
-	}
-	return true
+		},
+	)
 }
 
 func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryService.UIFilterCriteriaDTO {
