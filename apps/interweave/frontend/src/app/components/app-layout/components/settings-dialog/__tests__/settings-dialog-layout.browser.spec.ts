@@ -342,9 +342,9 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
       }
       await userEvent.click(findTabTrigger(segmented, 'appearance'))
       await vi.waitFor(() => {
-        expect(host.textContent).toContain('Text Font Size')
+        expect(host.textContent).toContain('Text Size')
       })
-      expect(host.textContent).toContain('Code Font Size')
+      expect(host.textContent).toContain('Code Size')
       expect(host.textContent).toContain('Random Video Thumbnail Frame')
     } finally {
       await applyLocale('zh-CN')

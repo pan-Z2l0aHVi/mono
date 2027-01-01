@@ -3420,16 +3420,6 @@ msgstr "Show all"
 msgid "返回上级"
 msgstr "Back"
 
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "文本字体大小"
-msgstr "Text Font Size"
-
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-#: src/app/components/app-layout/components/settings-dialog/index.vue
-msgid "代码字体大小"
-msgstr "Code Font Size"
-
 #: src/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/components/rss-add-dialog/index.vue
 msgid "支持 RSS / Atom / JSON Feed"
 msgstr "Supports RSS / Atom / JSON Feed"
@@ -3840,3 +3830,13 @@ msgstr "Import resources help"
 #: src/pages/library/-components/add-dialog/index.vue
 msgid "选择、粘贴或拖入后将列在这里"
 msgstr "Items selected, pasted, or dropped will appear here"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "文字大小"
+msgstr "Text Size"
+
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+#: src/app/components/app-layout/components/settings-dialog/index.vue
+msgid "代码大小"
+msgstr "Code Size"
