@@ -1,59 +1,29 @@
 import type {
-  AccentPreset as AccentPresetDTO,
-  MCPStatus as MCPStatusDTO,
-  Snapshot as SnapshotDTO,
-  ZoomPreset as ZoomPresetDTO
-} from '../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings'
+  AccentPreset,
+  Appearance,
+  LocalePreference,
+  MCPState,
+  MCPStatus,
+  ResolvedLocale,
+  SettingsPatchInput,
+  SettingsResetSection,
+  SettingsRuntime,
+  Snapshot,
+  ZoomPreset
+} from '../../../interweave/frontend/src/services/settings/types'
 
-export type Appearance = 'light' | 'dark' | 'system'
-export type LocalePreference = 'system' | 'zh-CN' | 'en'
-export type ResolvedLocale = 'zh-CN' | 'en'
-export type AccentPreset = AccentPresetDTO
-export type ZoomPreset = ZoomPresetDTO
-export type MCPState = 'stopped' | 'running' | 'error'
-
-export interface MCPStatus extends Omit<MCPStatusDTO, 'state'> {
-  state: MCPState
-}
-
-export interface Snapshot extends Omit<
-  SnapshotDTO,
-  'locale' | 'resolvedLocale' | 'locales' | 'appearance' | 'appearances'
-> {
-  locale: LocalePreference
-  resolvedLocale: ResolvedLocale
-  locales: LocalePreference[]
-  appearance: Appearance
-  appearances: Appearance[]
-}
-
-export interface SettingsPatchInput {
-  locale?: LocalePreference
-  appearance?: Appearance
-  accent?: string
-  reducedMotion?: boolean
-  videoThumbnailRandomFrame?: boolean
-  minimizeToTrayOnClose?: boolean
-  autoLaunch?: boolean
-  autoCheckUpdates?: boolean
-  zoom?: number
-  uiFontSize?: number
-  codeFontSize?: number
-  mcpEnabled?: boolean
-  mcpPort?: number
-}
-
-export type SettingsResetSection = 'general' | 'appearance'
-
-export interface SettingsRuntime {
-  readonly isAvailable: boolean
-  get(): Promise<Snapshot>
-  update(patch: SettingsPatchInput): Promise<Snapshot>
-  resetSettings(sections?: SettingsResetSection[]): Promise<Snapshot>
-  onChanged(listener: (snapshot: Snapshot) => void): () => void
-  getMCPStatus(): Promise<MCPStatus>
-  retryMCP(): Promise<void>
-  onMCPStatusChanged(listener: (status: MCPStatus) => void): () => void
+export type {
+  AccentPreset,
+  Appearance,
+  LocalePreference,
+  MCPState,
+  MCPStatus,
+  ResolvedLocale,
+  SettingsPatchInput,
+  SettingsResetSection,
+  SettingsRuntime,
+  Snapshot,
+  ZoomPreset
 }
 
 function parseAppearance(raw: unknown): Appearance | undefined {

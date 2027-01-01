@@ -1,6 +1,7 @@
 import { Dialogs, Events } from '@wailsio/runtime'
 
 import {
+  LibraryDownloadProgress,
   LibraryFilesDropped,
   LibraryPreviewsRevoked,
   LibraryResourceBatchProgress,
@@ -277,7 +278,7 @@ class WailsLibraryRuntime implements LibraryRuntime {
     },
     onDownloadProgress: (listener: (event: DownloadProgressEventDTO) => void) => {
       if (!this.isAvailable) return () => {}
-      return Events.On('library:download-progress', event => {
+      return Events.On(LibraryDownloadProgress, event => {
         if (isDownloadProgressEvent(event.data)) listener(event.data)
       })
     },

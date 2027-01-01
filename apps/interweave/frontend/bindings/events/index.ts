@@ -19,6 +19,11 @@ export const ExtensionsEvent = "extensions:event";
 export const LibraryChanged = "library:changed";
 
 /**
+ * Name of the custom event "library:download-progress".
+ */
+export const LibraryDownloadProgress = "library:download-progress";
+
+/**
  * Name of the custom event "library:files-dropped".
  */
 export const LibraryFilesDropped = "library:files-dropped";
@@ -62,6 +67,11 @@ export const LibraryUiFilterCommand = "library:ui-filter-command";
  * Name of the custom event "library:urls-dropped".
  */
 export const LibraryUrlsDropped = "library:urls-dropped";
+
+/**
+ * Name of the custom event "mcp:status-changed".
+ */
+export const McpStatusChanged = "mcp:status-changed";
 
 /**
  * Name of the custom event "menu:command".

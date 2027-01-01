@@ -16,6 +16,9 @@ import type * as service$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/b
 import type * as menu$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/menu/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as service$1 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/native/service/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/backend/settings/models.js";
 
 declare module "@wailsio/runtime" {
@@ -23,6 +26,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "extensions:event": extensions$0.ExtensionEvent;
             "library:changed": service$0.LibraryChangedEventDTO;
+            "library:download-progress": service$1.DownloadProgressEvent;
             "library:files-dropped": string[];
             "library:previews-revoked": string[];
             "library:resource-batch-progress": service$0.ResourceBatchProgressDTO;
@@ -32,6 +36,7 @@ declare module "@wailsio/runtime" {
             "library:sync-folder-changed": service$0.SyncFolderEventDTO;
             "library:ui-filter-command": service$0.UIFilterCommandDTO;
             "library:urls-dropped": string[];
+            "mcp:status-changed": settings$0.MCPStatus;
             "menu:command": menu$0.MenuCommand;
             "menu:tree-changed": menu$0.MenuItem[];
             "settings:changed": settings$0.Snapshot;

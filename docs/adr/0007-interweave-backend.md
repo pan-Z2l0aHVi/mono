@@ -18,7 +18,7 @@ Interweave 桌面端采用 Wails（Go 后端 + Web 前端），需要清晰划�
   - `assets` 负责缩略图生成、封面转码与缓存策略；
   - `watch` / `syncwatch` 监听文件系统与同步目录，防抖后交回 `core` 写入口；`rss` 子域及协调器负责订阅拉取并复用 `core` 与 `storage`；
   - `formatprobe` 作为纯 Go 格式解析工具，独立于业务包之外。
-- **领域模型经 DTO 契约暴露**：领域实体与装配视图通过 `service` 层 DTO 暴露为 Wails JSON 契约，变更公开契约须同步重新生成 bindings。
+- **领域模型与事件经生成绑定单一契约暴露**：领域实体、装配视图通过 `service` 层 DTO 暴露为 Wails JSON 契约，所有后端推送事件须在 `apps/interweave/events.go` 登记以生成 `frontend/bindings/events` 常量与载荷类型；前端服务层统一消费生成常量，禁止手写事件名字符串字面量，变更公开契约须同步重新生成 bindings。
 - **私有 SQLite 与 WAL 并发模型**：`library/` 独占单个本地 SQLite 数据库文件（WAL 模式），禁止其他模块或前端直连。运行时连接参数（外键约束、忙等待超时、同步策略等）随 DSN 下发至连接池的每个连接，并配合写锁/串行化写入协调并发写入；WAL 模式下备份须采用 SQLite 一致性备份机制，不能仅复制主库文件。
 
 ## 后果
