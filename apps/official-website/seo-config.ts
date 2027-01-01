@@ -138,7 +138,7 @@ export function createOfficialWebsiteSeoOptions(siteOrigin?: string, basePath = 
               operatingSystem: 'macOS 12.0+, Windows 10+, Linux (Ubuntu 24.04+ / Debian 13+)',
               description: INTERWEAVE_SEO_DESCRIPTION,
               url: interweaveUrl,
-              downloadUrl: 'https://cdn.greypan.com',
+              downloadUrl: 'https://github.com/pan-Z2l0aHVi/mono/releases',
               screenshot: ogImageUrl,
               image: ogImageUrl,
               isAccessibleForFree: true,
@@ -177,7 +177,7 @@ export function createOfficialWebsiteSeoOptions(siteOrigin?: string, basePath = 
             }
           ]
         },
-        noscriptHtml: `<main><h1>Interweave · 文件留在原地，灵感织成星图</h1><p>${escapeHtmlText(INTERWEAVE_SEO_DESCRIPTION)}</p><section><h2>核心特性</h2><ul><li>原件留在原地：只保存指向本地文件与网页的连结，不移动不复制原文件。</li><li>扁平标签、画廊与星图：按主题自然汇聚跨目录文件与网页灵感。</li><li>离线隐私优先：无需注册，不采集个人数据，支持 macOS、Windows 与 Linux。</li><li>本机 MCP 服务：接入 ChatGPT、Claude Desktop、Cursor 等 AI 助手自然语言整理资料库。</li></ul></section><section><h2>常见问题</h2><dl>${faqNoscriptList}</dl></section><nav aria-label="相关链接"><a href="https://github.com/pan-Z2l0aHVi/mono">GitHub 开源仓库</a> · <a href="${siblingUrl('interweave-demo')}">在线交互演示</a> · <a href="${siblingUrl('dev-kit-demo')}">Dev Kit 文档</a> · <a href="${siblingUrl('vue-web-ui-demo')}">Web UI (Vue)</a> · <a href="${siblingUrl('react-web-ui-demo')}">Web UI (React)</a></nav></main>`
+        noscriptHtml: `<main><h1>Interweave · 文件留在原地，灵感织成星图</h1><p>${escapeHtmlText(INTERWEAVE_SEO_DESCRIPTION)}</p><section><h2>核心特性</h2><ul><li>原件留在原地：只保存指向本地文件与网页的连结，不移动不复制原文件。</li><li>扁平标签、画廊与星图：按主题自然汇聚跨目录文件与网页灵感。</li><li>离线隐私优先：无需注册，不采集个人数据，支持 macOS、Windows 与 Linux。</li><li>本机 MCP 服务：接入 ChatGPT、Claude Desktop、Cursor 等 AI 助手自然语言整理资料库。</li></ul></section><section><h2>常见问题</h2><dl>${faqNoscriptList}</dl></section><nav aria-label="相关链接"><a href="${origin}/">GreyPan</a> · <a href="https://github.com/pan-Z2l0aHVi/mono">GitHub 开源仓库</a> · <a href="${siblingUrl('interweave-demo')}">在线交互演示</a> · <a href="${siblingUrl('dev-kit-demo')}">Dev Kit 文档</a> · <a href="${siblingUrl('vue-web-ui-demo')}">Web UI (Vue)</a> · <a href="${siblingUrl('react-web-ui-demo')}">Web UI (React)</a></nav></main>`
       }
     ]
   }

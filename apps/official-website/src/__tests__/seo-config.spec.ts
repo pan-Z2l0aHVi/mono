@@ -23,6 +23,12 @@ describe('official-website SEO config & redirect guard', () => {
 
     const faqNode = graph.find(node => node['@type'] === 'FAQPage')
     expect(faqNode?.mainEntity).toHaveLength(10)
+
+    const softwareNode = graph.find(node => node['@type'] === 'SoftwareApplication') as
+      | { downloadUrl?: string }
+      | undefined
+    expect(softwareNode?.downloadUrl).toBe('https://github.com/pan-Z2l0aHVi/mono/releases')
+    expect(softwareNode?.downloadUrl).not.toBe('https://cdn.greypan.com')
   })
 
   it('rejects protocol-relative, backslash, and control-char redirect payloads', () => {
@@ -75,6 +81,8 @@ describe('official-website basePath and runtime canonical consistency', () => {
     expect(subGraph).toContain('https://greypan.com/mono/official-website/interweave/')
     expect(subOpts.llmsHighlights?.join('\n')).toContain('https://greypan.com/mono/interweave-demo/')
     expect(subOpts.routes[0]?.noscriptHtml).toContain('https://greypan.com/mono/dev-kit-demo/')
+    expect(rootOpts.routes[0]?.noscriptHtml).toContain('<a href="https://greypan.com/">GreyPan</a>')
+    expect(subOpts.routes[0]?.noscriptHtml).toContain('<a href="https://greypan.com/">GreyPan</a>')
   })
 
   it('handles base without trailing slash without duplicating prefix', () => {

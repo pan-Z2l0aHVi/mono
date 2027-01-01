@@ -3,6 +3,7 @@ import appScrollbarsOptions from '@greypan/app-scrollbars'
 import {
   contentEndGutter,
   createDocSectionHashController,
+  createInitialStaticDescriptionGuard,
   createVueRouterSectionHashReplace,
   DEFAULT_THEME_ACCENT,
   DOC_CONTENT_CLASS,
@@ -13,7 +14,8 @@ import {
   openGithubRepo,
   webUiBackTopAriaLabel,
   webUiLayoutAriaLabels,
-  scrollActiveSidebarLink
+  scrollActiveSidebarLink,
+  syncDocumentSeoMeta
 } from '@greypan/doc-demo-kit'
 import { lucideLanguages, lucideMoon, lucideSun, lucideSunMoon, lucideX } from '@greypan/icons/lucide'
 import { octiconMarkGithub24 } from '@greypan/icons/octicon'
@@ -40,6 +42,7 @@ import Search from './components/search/index.vue'
 import SidebarNavGroup from './components/sidebar-nav-group/index.vue'
 import SidebarNavLink from './components/sidebar-nav-link/index.vue'
 import { DEMO_FOCUS_RING_INSET_CLASS } from './focus-ring'
+import { resolveDevKitRouteSeoMeta } from './seo-meta'
 
 const ZH_LABEL = '简体中文'
 const EN_LABEL = 'English'
@@ -168,6 +171,15 @@ const canonicalUrl = computed(() => {
   const slug = route.path.replace(/^\/+/, '').replace(/\/+$/, '')
   return slug ? `${SITE_ORIGIN}${base}${slug}/` : `${SITE_ORIGIN}${base}home/`
 })
+const initialDescriptionGuard = createInitialStaticDescriptionGuard('zh-CN')
+const resolvedSeoMeta = computed(() =>
+  resolveDevKitRouteSeoMeta({
+    path: route.path,
+    locale: currentLocale.value,
+    meta: route.meta,
+    isNotFound: isNotFoundRoute.value
+  })
+)
 useHead({
   titleTemplate: title => (title ? `${title} · Dev Kit` : 'Dev Kit'),
   link: () => (isNotFoundRoute.value ? [] : [{ rel: 'canonical', href: canonicalUrl.value }]),
@@ -176,6 +188,37 @@ useHead({
     { name: 'robots', content: () => (isNotFoundRoute.value ? 'noindex,follow' : DEFAULT_ROBOTS) }
   ]
 })
+function syncCurrentSeoMeta(titleOverride?: string) {
+  const seo = resolvedSeoMeta.value
+  syncDocumentSeoMeta({
+    title: titleOverride || seo.title,
+    description: seo.description,
+    preserveExistingDescription: initialDescriptionGuard.shouldPreserve(currentLocale.value, route.path)
+  })
+}
+watch(
+  [() => route.path, currentLocale, resolvedSeoMeta],
+  () => {
+    syncCurrentSeoMeta()
+  },
+  { immediate: true }
+)
+let lastObservedTitle = ''
+let titleObserver: MutationObserver | null = null
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  titleObserver = new MutationObserver(() => {
+    const renderedTitle = document.title.trim()
+    if (renderedTitle && renderedTitle !== lastObservedTitle) {
+      lastObservedTitle = renderedTitle
+      syncCurrentSeoMeta(renderedTitle)
+    }
+  })
+  titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true })
+  onScopeDispose(() => {
+    titleObserver?.disconnect()
+    titleObserver = null
+  })
+}
 const navSidebar = ref<OverlayScrollbarsComponentRef>()
 const [initPageScrollbars] = useOverlayScrollbars({ options: appScrollbarsOptions })
 

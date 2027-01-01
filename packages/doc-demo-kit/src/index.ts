@@ -147,3 +147,13 @@ export {
 } from './content'
 
 export { DEFAULT_DURATION_MS, pointerOffset, renderTilt, resetTilt, tiltEnabled } from './tilt'
+
+export {
+  createInitialStaticDescriptionGuard,
+  resolveWebUiRouteSeoDescription,
+  syncDocumentSeoMeta,
+  type InitialStaticDescriptionGuard,
+  type SyncDocumentSeoMetaInput,
+  type SyncDocumentSeoMetaResult,
+  type WebUiRouteSeoDescriptionInput
+} from './seo'
