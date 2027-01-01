@@ -14,6 +14,7 @@ import (
 type BatchTagMutationFailure struct {
 	ResourceID string
 	Error      string
+	Err        error `json:"-"`
 }
 
 // BatchTagMutationResult 描述批量打标签或批量移除标签的结构化结果。
@@ -76,6 +77,7 @@ func (s *Library) filterExistingAvailableResources(
 			failed = append(failed, BatchTagMutationFailure{
 				ResourceID: resID,
 				Error:      ErrResourceNotFound.Error(),
+				Err:        ErrResourceNotFound,
 			})
 			continue
 		}

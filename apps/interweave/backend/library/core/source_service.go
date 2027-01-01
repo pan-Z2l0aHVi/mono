@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage"
@@ -543,7 +544,7 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 //
 // 与手动刷新的差别只在三态：Inconclusive（断网、超时、DNS 失败）不落库也不回读完整资源，
 // 保留原值。一次断网不该把整片 URL 资源标成失效。
-func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (URLProbeResult, error) {
+func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string, opts ...MutationOption) (URLProbeResult, error) {
 	src, err := s.sources.Get(ctx, s.db.SqlDB(), sourceID)
 	if err != nil {
 		return URLProbeResult{Outcome: ProbeOutcomeInconclusive}, mapNotFound(err)
@@ -651,7 +652,7 @@ func (s *Library) ProbeURLSourceOnOpen(ctx context.Context, sourceID string) (UR
 	s.notifyLibraryChanged(LibraryChangeEvent{
 		Scope:       LibraryChangeScopeResources,
 		ResourceIDs: []string{src.ResourceID},
-		Origin:      MutationOriginGUI,
+		Origin:      resolveMutationOrigin(opts),
 	})
 
 	view, err := s.GetResource(ctx, src.ResourceID)
@@ -727,4 +728,83 @@ func (s *Library) tombstoneAndUnbindRSSSourceTx(ctx context.Context, tx *sql.Tx,
 		}
 	}
 	return s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID)
+}
+
+// RestoreSourceInput 描述批量找回失效来源的单项输入：
+// Snapshot 非空走扫描恢复（ReplaceScannedFileSource），否则按 TargetType/Location 执行非强占替换。
+type RestoreSourceInput struct {
+	SourceID   string
+	TargetType storage.SourceType
+	Location   string
+	Snapshot   string
+}
+
+// RestoreSourceResult 描述批量找回按输入下标对齐的单项结算结果；单项冲突或错误均不阻断其余项。
+type RestoreSourceResult struct {
+	Index     int
+	SourceID  string
+	Resource  *ResourceView
+	Conflicts []SourceLocationConflict
+	Err       error
+}
+
+// RestoreSources 批量找回失效入口：逐项顺序执行以避免同批内位置冲突竞态，
+// 明确禁止 ForceTakeover；单条冲突记入 Conflicts，单条错误记入 Err，均不阻断整批。
+func (s *Library) RestoreSources(ctx context.Context, inputs []RestoreSourceInput, opts ...MutationOption) ([]RestoreSourceResult, error) {
+	results := make([]RestoreSourceResult, 0, len(inputs))
+	for index, input := range inputs {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
+		results = append(results, s.restoreSourceOne(ctx, index, input, opts...))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return results, ctxErr
+		}
+	}
+	return results, nil
+}
+
+func (s *Library) restoreSourceOne(ctx context.Context, index int, input RestoreSourceInput, opts ...MutationOption) RestoreSourceResult {
+	result := RestoreSourceResult{
+		Index:    index,
+		SourceID: strings.TrimSpace(input.SourceID),
+	}
+	if result.SourceID == "" {
+		result.Err = errors.New("source id is required")
+		return result
+	}
+	if strings.TrimSpace(input.Location) == "" {
+		result.Err = errors.New("location is required")
+		return result
+	}
+	applyErr := func(err error) RestoreSourceResult {
+		var conflictErr *LocationConflictError
+		if errors.As(err, &conflictErr) {
+			conflicts := make([]SourceLocationConflict, len(conflictErr.Conflicts))
+			copy(conflicts, conflictErr.Conflicts)
+			result.Conflicts = conflicts
+			return result
+		}
+		result.Err = err
+		return result
+	}
+	snapshot := strings.TrimSpace(input.Snapshot)
+	if snapshot != "" {
+		view, err := s.ReplaceScannedFileSource(ctx, result.SourceID, input.Location, snapshot, opts...)
+		if err != nil {
+			return applyErr(err)
+		}
+		result.Resource = view
+		return result
+	}
+	outcome, err := s.ReplaceSourceWithOptions(ctx, result.SourceID, input.Location, ReplaceSourceOptions{
+		TargetType:          input.TargetType,
+		ForceTakeover:       false,
+		RequireServableFile: true,
+	}, opts...)
+	if err != nil {
+		return applyErr(err)
+	}
+	result.Resource = outcome.Resource
+	return result
 }

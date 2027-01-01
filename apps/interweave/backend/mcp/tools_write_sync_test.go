@@ -99,11 +99,13 @@ func TestPR1_All27ToolsAndExplicitAnnotationsSnapshot(t *testing.T) {
 		// Read (7)
 		"library_search_resources":           {true, false, true, false},
 		"library_get_resource":               {true, false, true, false},
+		"library_get_resources_by_ids":       {true, false, true, false},
 		"library_find_resources_by_location": {true, false, true, false},
 		"library_list_tags":                  {true, false, true, false},
 		"library_suggest_tags":               {true, false, true, false},
 		"library_get_global_map":             {true, false, true, false},
 		"library_get_local_map":              {true, false, true, false},
+		"library_get_bridge_resources":       {true, false, true, false},
 		// Settings read (1)
 		"settings_get": {true, false, true, false},
 		// Resource & Source write (9)
@@ -116,6 +118,11 @@ func TestPR1_All27ToolsAndExplicitAnnotationsSnapshot(t *testing.T) {
 		"library_set_preferred_source":   {false, false, true, false},
 		"library_remove_source":          {false, true, false, false},
 		"library_refresh_source":         {false, false, true, true},
+		"library_probe_url_source":       {false, false, true, true},
+		"library_batch_add_tags":         {false, false, true, false},
+		"library_batch_remove_tags":      {false, false, true, false},
+		"library_batch_delete_resources": {false, true, true, false},
+		"library_batch_restore_sources":  {false, true, false, true},
 		"library_delete_tag":             {false, true, false, false},
 		"library_rename_tag":             {false, false, true, false},
 		"library_merge_tags":             {false, true, false, false},
@@ -127,6 +134,7 @@ func TestPR1_All27ToolsAndExplicitAnnotationsSnapshot(t *testing.T) {
 		"sync_retry_folder":                  {false, false, true, false},
 		"sync_remove_folder":                 {false, true, false, false},
 		"sync_add_exclusion":                 {false, false, true, false},
+		"sync_batch_add_exclusion_paths":     {false, false, true, false},
 		"sync_remove_exclusion":              {false, true, false, false},
 		"sync_clear_deleted_file_exclusions": {false, true, true, false},
 		"sync_confirm_folder_mass_delete":    {false, true, false, false},

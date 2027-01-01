@@ -13,7 +13,7 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/settings"
 )
 
-const uiPendingCommandTTL = 2 * time.Second
+const uiPendingCommandTTL = 5 * time.Second
 
 // mcpSettingsBackend 收口 MCP 设置读写所需的最小 settings.Service 能力，便于在组合根单测中隔离磁盘存储。
 type mcpSettingsBackend interface {
@@ -135,7 +135,7 @@ func (a mcpOSAdapter) DefaultOpenWith(ctx context.Context, target string) (strin
 }
 
 // mcpUIViewBridge 在组合根桥接桌面窗口前端易失视图筛选态与 backend/mcp.UIViewController。
-// 使用 windowGeneration + pendingCommandSeq + 2s TTL 防止窗口重建或偶发丢事件导致的永久失步。
+// 使用 windowGeneration + pendingCommandSeq + 5s TTL 防止窗口重建或偶发丢事件导致的永久失步。
 type mcpUIViewBridge struct {
 	mu                  sync.RWMutex
 	state               interweaveMCP.UIViewState
@@ -146,9 +146,10 @@ type mcpUIViewBridge struct {
 	pendingCommandSeq   uint64
 	pendingDeadline     time.Time
 
-	now         func() time.Time
-	hasWindow   func() bool
-	emitCommand func(libraryService.UIFilterCommandDTO) bool
+	now           func() time.Time
+	hasWindow     func() bool
+	hasWebPreview func() bool
+	emitCommand   func(libraryService.UIFilterCommandDTO) bool
 }
 
 func newMcpUIViewBridge(
@@ -177,11 +178,26 @@ func newMcpUIViewBridge(
 				SortBy:       "created_at",
 				SortOrder:    "desc",
 			},
+			Settings: interweaveMCP.UISettingsState{
+				Open:           false,
+				Tab:            "general",
+				LibrarySubPage: "root",
+			},
+			Drawer: interweaveMCP.UIDrawerState{
+				Kind: "none",
+			},
 		},
 		now:         time.Now,
 		hasWindow:   hasWindow,
 		emitCommand: emitCommand,
 	}
+}
+
+// SetWebPreviewChecker 注入无阻塞的原生 WebPreview 窗口可见性查询函数（仅读内存锁）。
+func (b *mcpUIViewBridge) SetWebPreviewChecker(fn func() bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.hasWebPreview = fn
 }
 
 // OnWindowCreated 在主窗口创建后推进窗口代际号并清空上一代窗口的同步态与命令序。
@@ -246,14 +262,19 @@ func (b *mcpUIViewBridge) UpdateFromFrontend(dto libraryService.UIViewStateDTO) 
 	b.state = dtoToMcpUIViewState(dto)
 }
 
-// GetViewState 返回当前 UI 视图状态快照（不持有桥接锁调用 windowSlot）。
+// GetViewState 返回当前 UI 视图状态快照（不持有桥接锁调用 windowSlot 与 webPreviewManager）。
 func (b *mcpUIViewBridge) GetViewState() interweaveMCP.UIViewState {
 	winAvail := b.hasWindow != nil && b.hasWindow()
 	b.mu.RLock()
-	defer b.mu.RUnlock()
+	checker := b.hasWebPreview
 	st := cloneMcpUIViewState(b.state)
 	st.WindowAvailable = winAvail
 	st.StateSynced = winAvail && b.stateSynced
+	b.mu.RUnlock()
+
+	if st.Drawer.Kind == "web_preview" && checker != nil && !checker() {
+		st.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+	}
 	return st
 }
 
@@ -414,6 +435,150 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 	return true
 }
 
+// Navigate 向当前已就绪窗口派发页面切换或应用设置直达指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) Navigate(view string, settingsTab string, settingsSubPage string) bool {
+	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if !b.stateSynced {
+		b.mu.Unlock()
+		return false
+	}
+	b.nextCommandSeq++
+	seq := b.nextCommandSeq
+	gen := b.windowGeneration
+	b.mu.Unlock()
+
+	cmd := libraryService.UIFilterCommandDTO{
+		WindowGeneration: gen,
+		CommandSeq:       seq,
+		Action:           "navigate",
+		TargetView:       view,
+		SettingsTab:      settingsTab,
+		SettingsSubPage:  settingsSubPage,
+		Source:           "mcp",
+	}
+	if !b.emitCommand(cmd) {
+		return false
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
+		b.pendingCommandSeq = seq
+		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
+		if view == "settings" {
+			b.state.Settings = interweaveMCP.UISettingsState{
+				Open:           true,
+				Tab:            defaultString(settingsTab, "general"),
+				LibrarySubPage: defaultString(settingsSubPage, "root"),
+			}
+		} else {
+			b.state.ActiveView = view
+			b.state.Settings.Open = false
+		}
+	}
+	return true
+}
+
+// OpenDrawer 向当前已就绪窗口派发打开资源预览或详情抽屉指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) OpenDrawer(drawer string, resourceID string, surface string) bool {
+	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if !b.stateSynced {
+		b.mu.Unlock()
+		return false
+	}
+	b.nextCommandSeq++
+	seq := b.nextCommandSeq
+	gen := b.windowGeneration
+	b.mu.Unlock()
+
+	cmd := libraryService.UIFilterCommandDTO{
+		WindowGeneration: gen,
+		CommandSeq:       seq,
+		Action:           "open_drawer",
+		DrawerKind:       drawer,
+		ResourceID:       resourceID,
+		Source:           "mcp",
+	}
+	if !b.emitCommand(cmd) {
+		return false
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
+		b.pendingCommandSeq = seq
+		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
+		kind := drawer
+		if surface == "web_preview" {
+			kind = "web_preview"
+		}
+		b.state.Drawer = interweaveMCP.UIDrawerState{
+			Kind:       kind,
+			ResourceID: resourceID,
+		}
+	}
+	return true
+}
+
+// CloseDrawer 向当前已就绪窗口派发关闭抽屉或设置弹窗指令，并在发射成功时乐观更新内存快照。
+func (b *mcpUIViewBridge) CloseDrawer(drawer string) bool {
+	if b.hasWindow == nil || !b.hasWindow() || b.emitCommand == nil {
+		return false
+	}
+
+	b.mu.Lock()
+	if !b.stateSynced {
+		b.mu.Unlock()
+		return false
+	}
+	b.nextCommandSeq++
+	seq := b.nextCommandSeq
+	gen := b.windowGeneration
+	b.mu.Unlock()
+
+	cmd := libraryService.UIFilterCommandDTO{
+		WindowGeneration: gen,
+		CommandSeq:       seq,
+		Action:           "close_drawer",
+		DrawerKind:       drawer,
+		Source:           "mcp",
+	}
+	if !b.emitCommand(cmd) {
+		return false
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
+		b.pendingCommandSeq = seq
+		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
+		switch drawer {
+		case "preview":
+			if b.state.Drawer.Kind == "preview" || b.state.Drawer.Kind == "web_preview" {
+				b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+			}
+		case "detail":
+			if b.state.Drawer.Kind == "detail" {
+				b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+			}
+		case "settings":
+			b.state.Settings.Open = false
+		case "all":
+			b.state.Drawer = interweaveMCP.UIDrawerState{Kind: "none"}
+			b.state.Settings.Open = false
+		}
+	}
+	return true
+}
+
 func toServiceUIFilterCriteriaDTO(c interweaveMCP.UIFilterCriteria) *libraryService.UIFilterCriteriaDTO {
 	normKind, normKinds := interweaveMCP.NormalizeKindsPair(c.Kind, c.Kinds)
 	normOrigin, normOrigins := interweaveMCP.NormalizeOriginsPair(c.Origin, c.Origins)
@@ -481,6 +646,33 @@ func dtoToMcpUIViewState(dto libraryService.UIViewStateDTO) interweaveMCP.UIView
 			SortBy:       defaultString(dto.Gallery.SortBy, "created_at"),
 			SortOrder:    defaultString(dto.Gallery.SortOrder, "desc"),
 		},
+		Settings: dtoToMcpUISettingsState(dto.Settings),
+		Drawer:   dtoToMcpUIDrawerState(dto.Drawer),
+	}
+}
+
+func dtoToMcpUISettingsState(dto *libraryService.UISettingsStateDTO) interweaveMCP.UISettingsState {
+	if dto == nil {
+		return interweaveMCP.UISettingsState{
+			Open:           false,
+			Tab:            "general",
+			LibrarySubPage: "root",
+		}
+	}
+	return interweaveMCP.UISettingsState{
+		Open:           dto.Open,
+		Tab:            defaultString(dto.Tab, "general"),
+		LibrarySubPage: defaultString(dto.LibrarySubPage, "root"),
+	}
+}
+
+func dtoToMcpUIDrawerState(dto *libraryService.UIDrawerStateDTO) interweaveMCP.UIDrawerState {
+	if dto == nil || dto.Kind == "" || dto.Kind == "none" {
+		return interweaveMCP.UIDrawerState{Kind: "none"}
+	}
+	return interweaveMCP.UIDrawerState{
+		Kind:       dto.Kind,
+		ResourceID: dto.ResourceID,
 	}
 }
 

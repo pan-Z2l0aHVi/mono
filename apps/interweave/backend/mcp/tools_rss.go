@@ -68,6 +68,38 @@ func registerRSSTools(
 	})
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
+		Name:        "rss_preview_feed",
+		Description: "Preview an RSS, Atom, or JSON Feed URL before subscribing: validates SSRF-safe reachability, parses feed title and item count, and checks suggested tag name conflicts.",
+		Annotations: makeAnnotations("Preview RSS Feed", true, false, true, true),
+	}, func(ctx context.Context, _ *mcpSDK.CallToolRequest, in RSSPreviewFeedInput) (*mcpSDK.CallToolResult, RSSFeedPreviewDTO, error) {
+		if strings.TrimSpace(in.FeedURL) == "" {
+			return toolErrorResult("invalid_argument", "feedUrl is required", nil), RSSFeedPreviewDTO{}, nil
+		}
+		release, ok := acquireHeavySem(heavySem)
+		if !ok {
+			return toolErrorResult("overloaded", "too many concurrent heavy operations; retry shortly", nil), RSSFeedPreviewDTO{}, nil
+		}
+		defer release()
+
+		callCtx, cancel := context.WithTimeout(ctx, longToolCallTimeout)
+		defer cancel()
+
+		preview, err := rssCoord.PreviewRSSFeed(callCtx, in.FeedURL)
+		if err != nil {
+			return mapToolError[RSSFeedPreviewDTO](err, logf)
+		}
+		return nil, RSSFeedPreviewDTO{
+			FeedURL:          redactURLUserinfo(preview.FeedURL),
+			Title:            preview.Title,
+			SiteURL:          redactURLUserinfo(preview.SiteURL),
+			ItemCount:        preview.ItemCount,
+			SuggestedTagName: preview.SuggestedTagName,
+			ExistingTag:      preview.ExistingTag,
+			TagConflict:      preview.TagConflict,
+		}, nil
+	})
+
+	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name:        "rss_add_feed",
 		Description: "Subscribe to an RSS/Atom/JSON Feed URL, bind a protected semantic tag (auto-derived if tagName omitted), and start the initial backfill asynchronously.",
 		Annotations: makeAnnotations("Add RSS Feed", false, false, false, true),

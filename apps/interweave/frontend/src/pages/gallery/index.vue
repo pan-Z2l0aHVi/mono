@@ -30,6 +30,11 @@ import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { useGalleryAudioController, useVideoHoverController } from '@/composables/use-gallery-media-controllers'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
+import {
+  mcpUiDrawerState,
+  registerMcpUiDrawerController,
+  setMcpUiDrawerState
+} from '@/composables/use-mcp-ui-drawer-bridge'
 import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
@@ -356,6 +361,7 @@ function openPreview(resource: ResourceView) {
   const webTarget = resolveWebPreviewTarget(resource)
   if (webTarget) {
     previewOpen.value = false
+    setMcpUiDrawerState('web_preview', resource.id)
     void openWebPreview(webTarget.url, webTarget.title)
     return
   }
@@ -388,6 +394,55 @@ function setDetailOpen(open: boolean) {
   detailOpen.value = open
   if (!open && editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
 }
+
+watch([previewOpen, detailOpen, activeResourceId], ([preview, detail, id]) => {
+  const currentPath = router?.currentRoute?.value?.path
+  if (currentPath && currentPath !== '/gallery') return
+  if (detail && id) {
+    setMcpUiDrawerState('detail', id)
+  } else if (preview && id) {
+    setMcpUiDrawerState('preview', id)
+  } else if (mcpUiDrawerState.kind !== 'web_preview') {
+    setMcpUiDrawerState('none')
+  }
+})
+
+registerMcpUiDrawerController('gallery', {
+  canHandleResource(resourceId: string) {
+    const target = libraryStore.activeResources.find(item => item.id === resourceId)
+    return Boolean(target && (target.kind === 'image' || target.kind === 'video' || target.kind === 'audio'))
+  },
+  openPreview(resourceId: string) {
+    const resource = libraryStore.activeResources.find(item => item.id === resourceId)
+    if (!resource) return
+    if (detailOpen.value) setDetailOpen(false)
+    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
+      setMcpUiDrawerState('none')
+      void runtime.system.closeWebPreview?.()?.catch(() => {})
+    }
+    openPreview(resource)
+  },
+  openDetail(resourceId: string) {
+    const resource = libraryStore.activeResources.find(item => item.id === resourceId)
+    if (!resource) return
+    previewOpen.value = false
+    if (mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void runtime.system.closeWebPreview?.()?.catch(() => {})
+    openResourceDetail(resource)
+  },
+  closePreview() {
+    previewOpen.value = false
+    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
+      setMcpUiDrawerState('none')
+    }
+    void runtime.system.closeWebPreview?.()?.catch(() => {})
+  },
+  closeDetail() {
+    setDetailOpen(false)
+  }
+})
 
 function startResourceRename(resource: ResourceView, surface: 'card' | 'drawer' = 'card') {
   if (surface === 'card') {

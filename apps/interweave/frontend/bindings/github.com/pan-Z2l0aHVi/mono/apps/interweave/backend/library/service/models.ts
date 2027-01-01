@@ -2241,6 +2241,34 @@ export class UIAIFilterDTO {
 }
 
 /**
+ * UIDrawerStateDTO 描述当前打开的资源抽屉或原生 WebPreview 状态。
+ */
+export class UIDrawerStateDTO {
+    /**
+     * "none" | "preview" | "detail" | "web_preview"
+     */
+    "kind": string;
+    "resourceId"?: string;
+
+    /** Creates a new UIDrawerStateDTO instance. */
+    constructor($$source: Partial<UIDrawerStateDTO> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UIDrawerStateDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UIDrawerStateDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new UIDrawerStateDTO($$parsedSource as Partial<UIDrawerStateDTO>);
+    }
+}
+
+/**
  * UIFilterCommandDTO 是随 UIFilterCommandEventName 下发给前端窗口的指令载荷。
  */
 export class UIFilterCommandDTO {
@@ -2248,16 +2276,32 @@ export class UIFilterCommandDTO {
     "commandSeq": number;
 
     /**
-     * "apply" | "clear"
+     * "apply" | "clear" | "navigate" | "open_drawer" | "close_drawer"
      */
     "action": string;
 
     /**
-     * "library" | "gallery" | "all"
+     * "library" | "gallery" | "map" | "extensions" | "settings" | "all"
      */
     "targetView": string;
     "criteria"?: UIFilterCriteriaDTO | null;
     "resetKind"?: boolean;
+
+    /**
+     * "general" | "appearance" | "library"
+     */
+    "settingsTab"?: string;
+
+    /**
+     * "root" | "sync" | "rss"
+     */
+    "settingsSubPage"?: string;
+
+    /**
+     * "preview" | "detail" | "settings" | "all"
+     */
+    "drawerKind"?: string;
+    "resourceId"?: string;
 
     /**
      * "mcp"
@@ -2579,6 +2623,38 @@ export class UILibraryFilterStateDTO {
 }
 
 /**
+ * UISettingsStateDTO 描述应用设置弹窗当前的打开状态与所在分页。
+ */
+export class UISettingsStateDTO {
+    "open": boolean;
+    "tab": string;
+    "librarySubPage": string;
+
+    /** Creates a new UISettingsStateDTO instance. */
+    constructor($$source: Partial<UISettingsStateDTO> = {}) {
+        if (!("open" in $$source)) {
+            this["open"] = false;
+        }
+        if (!("tab" in $$source)) {
+            this["tab"] = "";
+        }
+        if (!("librarySubPage" in $$source)) {
+            this["librarySubPage"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UISettingsStateDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UISettingsStateDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new UISettingsStateDTO($$parsedSource as Partial<UISettingsStateDTO>);
+    }
+}
+
+/**
  * UIViewStateDTO 是前端向桌面后端上报的当前活跃视图与筛选态快照（纯易失态，不落盘）。
  */
 export class UIViewStateDTO {
@@ -2586,11 +2662,13 @@ export class UIViewStateDTO {
     "commandSeq": number;
 
     /**
-     * "library" | "gallery" | "map" | "other"
+     * "library" | "gallery" | "map" | "extensions" | "other"
      */
     "activeView": string;
     "library": UILibraryFilterStateDTO;
     "gallery": UIGalleryFilterStateDTO;
+    "settings"?: UISettingsStateDTO | null;
+    "drawer"?: UIDrawerStateDTO | null;
     "updatedAt": number;
 
     /** Creates a new UIViewStateDTO instance. */
@@ -2623,12 +2701,20 @@ export class UIViewStateDTO {
     static createFrom($$source: any = {}): UIViewStateDTO {
         const $$createField3_0 = $$createType36;
         const $$createField4_0 = $$createType37;
+        const $$createField5_0 = $$createType39;
+        const $$createField6_0 = $$createType41;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("library" in $$parsedSource) {
             $$parsedSource["library"] = $$createField3_0($$parsedSource["library"]);
         }
         if ("gallery" in $$parsedSource) {
             $$parsedSource["gallery"] = $$createField4_0($$parsedSource["gallery"]);
+        }
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField5_0($$parsedSource["settings"]);
+        }
+        if ("drawer" in $$parsedSource) {
+            $$parsedSource["drawer"] = $$createField6_0($$parsedSource["drawer"]);
         }
         return new UIViewStateDTO($$parsedSource as Partial<UIViewStateDTO>);
     }
@@ -2733,13 +2819,13 @@ export class UniverseDTO {
      * Creates a new UniverseDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UniverseDTO {
-        const $$createField0_0 = $$createType39;
-        const $$createField1_0 = $$createType41;
-        const $$createField2_0 = $$createType43;
-        const $$createField3_0 = $$createType45;
-        const $$createField4_0 = $$createType47;
-        const $$createField5_0 = $$createType49;
-        const $$createField10_0 = $$createType50;
+        const $$createField0_0 = $$createType43;
+        const $$createField1_0 = $$createType45;
+        const $$createField2_0 = $$createType47;
+        const $$createField3_0 = $$createType49;
+        const $$createField4_0 = $$createType51;
+        const $$createField5_0 = $$createType53;
+        const $$createField10_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systems" in $$parsedSource) {
             $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
@@ -2805,16 +2891,20 @@ const $$createType34 = UIAIFilterDTO.createFrom;
 const $$createType35 = $Create.Nullable($$createType34);
 const $$createType36 = UILibraryFilterStateDTO.createFrom;
 const $$createType37 = UIGalleryFilterStateDTO.createFrom;
-const $$createType38 = StarSystemDTO.createFrom;
-const $$createType39 = $Create.Array($$createType38);
-const $$createType40 = StarDTO.createFrom;
-const $$createType41 = $Create.Array($$createType40);
-const $$createType42 = StarNodeDTO.createFrom;
+const $$createType38 = UISettingsStateDTO.createFrom;
+const $$createType39 = $Create.Nullable($$createType38);
+const $$createType40 = UIDrawerStateDTO.createFrom;
+const $$createType41 = $Create.Nullable($$createType40);
+const $$createType42 = StarSystemDTO.createFrom;
 const $$createType43 = $Create.Array($$createType42);
-const $$createType44 = PlanetDTO.createFrom;
+const $$createType44 = StarDTO.createFrom;
 const $$createType45 = $Create.Array($$createType44);
-const $$createType46 = CometDTO.createFrom;
+const $$createType46 = StarNodeDTO.createFrom;
 const $$createType47 = $Create.Array($$createType46);
-const $$createType48 = GravityLinkDTO.createFrom;
+const $$createType48 = PlanetDTO.createFrom;
 const $$createType49 = $Create.Array($$createType48);
-const $$createType50 = UniverseBoundsDTO.createFrom;
+const $$createType50 = CometDTO.createFrom;
+const $$createType51 = $Create.Array($$createType50);
+const $$createType52 = GravityLinkDTO.createFrom;
+const $$createType53 = $Create.Array($$createType52);
+const $$createType54 = UniverseBoundsDTO.createFrom;

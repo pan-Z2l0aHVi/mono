@@ -333,3 +333,50 @@ func (s *Library) CreateResourcesBounded(
 
 	return summary, nil
 }
+
+// DeleteResourceFailure 描述批量删除中单个资源失败的原始错误（按输入去重后的顺序记录）。
+type DeleteResourceFailure struct {
+	ID  string
+	Err error
+}
+
+// DeleteResourcesResult 描述批量删除的结构化结果：删除成功（含原本已不存在）的 ID 与失败明细。
+type DeleteResourcesResult struct {
+	DeletedIDs  []string
+	FailedItems []DeleteResourceFailure
+}
+
+// DeleteResources 批量删除 Resource：按输入顺序去重后逐条调用 DeleteResource，
+// 保留事务、事件、deleted_file 排除、RSS tombstone、孤儿标签清理与 MutationOption 语义；
+// 单条失败不阻断其余项，ErrResourceNotFound 按幂等成功计入 DeletedIDs。
+func (s *Library) DeleteResources(ctx context.Context, resourceIDs []string, opts ...MutationOption) (DeleteResourcesResult, error) {
+	result := DeleteResourcesResult{
+		DeletedIDs:  make([]string, 0, len(resourceIDs)),
+		FailedItems: make([]DeleteResourceFailure, 0),
+	}
+	seen := make(map[string]struct{}, len(resourceIDs))
+	for _, resourceID := range resourceIDs {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		if _, duplicated := seen[resourceID]; duplicated {
+			continue
+		}
+		seen[resourceID] = struct{}{}
+
+		err := s.DeleteResource(ctx, resourceID, opts...)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return result, ctxErr
+		}
+		switch {
+		case err == nil, errors.Is(err, ErrResourceNotFound):
+			result.DeletedIDs = append(result.DeletedIDs, resourceID)
+		default:
+			result.FailedItems = append(result.FailedItems, DeleteResourceFailure{
+				ID:  resourceID,
+				Err: err,
+			})
+		}
+	}
+	return result, nil
+}

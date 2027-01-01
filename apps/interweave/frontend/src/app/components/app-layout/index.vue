@@ -22,7 +22,11 @@ import {
   readSelectionText
 } from '@/composables/plain-text-clipboard'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
-import { useMcpUiFilterSync } from '@/composables/use-mcp-ui-filter-sync'
+import {
+  useMcpUiFilterSync,
+  type McpSettingsLibrarySubPage,
+  type McpSettingsTab
+} from '@/composables/use-mcp-ui-filter-sync'
 import { useReplaceResourceHost } from '@/composables/use-replace-resource-host'
 import { commitAllPending, hasPendingUndo, undoLatest, type UndoToastScope } from '@/composables/use-undo-toast'
 import { queueWindowFileDrop, queueWindowURLDrop } from '@/composables/window-file-drop'
@@ -73,7 +77,43 @@ onScopeDispose(() => {
 
 const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
 const settingsOpen = ref(false)
-useMcpUiFilterSync({ router, runtime: libraryRuntime, settingsOpen })
+const settingsTab = ref<McpSettingsTab>('general')
+const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
+const settingsNavigation = ref<{
+  seq: number
+  tab: McpSettingsTab
+  librarySubPage: McpSettingsLibrarySubPage
+} | null>(null)
+let settingsNavSeq = 0
+
+function openSettingsManually() {
+  if (settingsOpen.value) return
+  settingsNavigation.value = null
+  settingsTab.value = 'general'
+  settingsLibrarySubPage.value = 'root'
+  settingsOpen.value = true
+}
+
+function navigateSettings(tab: McpSettingsTab, librarySubPage: McpSettingsLibrarySubPage) {
+  settingsNavSeq += 1
+  settingsTab.value = tab
+  settingsLibrarySubPage.value = tab === 'library' ? librarySubPage : 'root'
+  settingsNavigation.value = {
+    seq: settingsNavSeq,
+    tab,
+    librarySubPage: settingsLibrarySubPage.value
+  }
+  settingsOpen.value = true
+}
+
+useMcpUiFilterSync({
+  router,
+  runtime: libraryRuntime,
+  settingsOpen,
+  settingsTab,
+  settingsLibrarySubPage,
+  navigateSettings
+})
 const sidebarMinWidthCss = `${SIDEBAR_MIN_WIDTH}px`
 const sidebarMaxWidthCss = `${SIDEBAR_MAX_WIDTH}px`
 
@@ -138,7 +178,7 @@ const stopMenuCommands = onMenuCommand({
     if (canGoForward.value) router.forward()
   },
   openSettings() {
-    settingsOpen.value = true
+    openSettingsManually()
   },
   openExtensions() {
     if (router.currentRoute.value.path !== '/extensions') void router.push('/extensions')
@@ -389,7 +429,7 @@ watch(
       :mobile="mobile"
       :traffic-light-inset="macExpandedTrafficLightInset"
       @navigate="ui.closeSidebar"
-      @open-settings="settingsOpen = true"
+      @open-settings="openSettingsManually"
     />
 
     <RouterView v-slot="{ Component, route: currentRoute }">
@@ -419,7 +459,13 @@ watch(
     被 display:none 带走。放在 web-ui-layout 的同级位置，既躲开了那条规则，也让原生 dialog
     提升进 top layer 后不被侧边栏的 overflow 与任何祖先 transform 困住。
   -->
-  <SettingsDialog :open="settingsOpen" @update:open="settingsOpen = $event" />
+  <SettingsDialog
+    :open="settingsOpen"
+    :navigation="settingsNavigation"
+    @update:open="settingsOpen = $event"
+    @update:tab="settingsTab = $event"
+    @update:library-sub-page="settingsLibrarySubPage = $event"
+  />
   <ReplaceResourceDialog
     :open="replaceHost.open.value"
     :resource="replaceHost.target.value?.resource ?? null"

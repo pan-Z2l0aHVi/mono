@@ -18,6 +18,7 @@ describe('mcp-filter mapping', () => {
     expect(routePathToActiveView('/library')).toBe('library')
     expect(routePathToActiveView('/gallery')).toBe('gallery')
     expect(routePathToActiveView('/map')).toBe('map')
+    expect(routePathToActiveView('/extensions')).toBe('extensions')
     expect(routePathToActiveView('/unknown')).toBe('other')
   })
 

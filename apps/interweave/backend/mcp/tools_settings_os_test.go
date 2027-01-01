@@ -170,8 +170,8 @@ func TestAll38ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(listRes.Tools) != 38 {
-		t.Fatalf("expected 38 total MCP tools (PR1+PR2+tag lifecycle+UI filter), got %d", len(listRes.Tools))
+	if len(listRes.Tools) != 49 {
+		t.Fatalf("expected 49 total MCP tools without RSS (38 existing + 6 batch + 2 read/probe + 3 UI control), got %d", len(listRes.Tools))
 	}
 
 	byName := make(map[string]*mcpSDK.Tool, len(listRes.Tools))
@@ -183,15 +183,26 @@ func TestAll38ToolsRegisteredWithExplicitAnnotations(t *testing.T) {
 	}
 
 	pr2Expected := map[string][4]bool{
-		"settings_get":       {true, false, true, false},
-		"settings_update":    {false, false, true, false},
-		"os_open_resource":   {false, false, false, true},
-		"os_reveal_resource": {false, false, true, true},
-		"os_set_wallpaper":   {false, true, true, true},
-		"os_get_default_app": {true, false, true, false},
-		"ui_get_view_state":  {true, false, true, false},
-		"ui_apply_filter":    {false, false, true, false},
-		"ui_clear_filter":    {false, false, true, false},
+		"settings_get":                   {true, false, true, false},
+		"settings_update":                {false, false, true, false},
+		"os_open_resource":               {false, false, false, true},
+		"os_reveal_resource":             {false, false, true, true},
+		"os_set_wallpaper":               {false, true, true, true},
+		"os_get_default_app":             {true, false, true, false},
+		"ui_get_view_state":              {true, false, true, false},
+		"ui_apply_filter":                {false, false, true, false},
+		"ui_clear_filter":                {false, false, true, false},
+		"ui_navigate":                    {false, false, true, false},
+		"ui_open_drawer":                 {false, false, true, false},
+		"ui_close_drawer":                {false, false, true, false},
+		"library_get_resources_by_ids":   {true, false, true, false},
+		"library_get_bridge_resources":   {true, false, true, false},
+		"library_batch_add_tags":         {false, false, true, false},
+		"library_batch_remove_tags":      {false, false, true, false},
+		"library_batch_delete_resources": {false, true, true, false},
+		"library_batch_restore_sources":  {false, true, false, true},
+		"library_probe_url_source":       {false, false, true, true},
+		"sync_batch_add_exclusion_paths": {false, false, true, false},
 	}
 	for name, want := range pr2Expected {
 		tool, ok := byName[name]

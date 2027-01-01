@@ -64,11 +64,13 @@ type OSExecutor interface {
 type LibraryReader interface {
 	SearchResources(ctx context.Context, query core.SearchResourcesQuery) (core.SearchResourcesResult, error)
 	GetResource(ctx context.Context, resourceID string) (*core.ResourceView, error)
+	GetResourcesByIDs(ctx context.Context, resourceIDs []string) ([]core.ResourceView, error)
 	FindResourceLocationMatches(ctx context.Context, input string, srcType storage.SourceType) ([]core.ResourceLocationMatch, error)
 	ListTags(ctx context.Context, query core.ListTagsQuery) (core.ListTagsResult, error)
 	SuggestTags(ctx context.Context, query string, limit int) ([]core.Tag, error)
 	GetGlobalMapBounded(ctx context.Context, opts core.GlobalMapOptions) (*core.BoundedGlobalMap, error)
 	GetLocalMapBounded(ctx context.Context, tagID string, opts core.LocalMapOptions) (*core.BoundedLocalMap, error)
+	GetBridgeResources(ctx context.Context, tagAID, tagBID string, limit, offset int) (*core.BridgeResources, error)
 }
 
 // LibraryMutator 扩展 LibraryReader 以支持全部资源与来源写操作；*core.Library 直接满足此接口。
@@ -78,11 +80,17 @@ type LibraryMutator interface {
 	CreateResourcesBounded(ctx context.Context, items []core.CreateResourceInput, limit int, opts ...core.MutationOption) (core.BatchCreateSummary, error)
 	UpdateResource(ctx context.Context, resourceID string, input core.UpdateResourceInput, opts ...core.MutationOption) (*core.ResourceView, error)
 	DeleteResource(ctx context.Context, resourceID string, opts ...core.MutationOption) error
+	DeleteResources(ctx context.Context, resourceIDs []string, opts ...core.MutationOption) (core.DeleteResourcesResult, error)
+	BatchAddTagsToResources(ctx context.Context, resourceIDs []string, tagNames []string, opts ...core.MutationOption) (core.BatchTagMutationResult, error)
+	BatchRemoveTagsFromResources(ctx context.Context, resourceIDs []string, tagNames []string, opts ...core.MutationOption) (core.BatchTagMutationResult, error)
 	AddSource(ctx context.Context, resourceID string, srcType storage.SourceType, input string, opts ...core.CreateOption) (*core.ResourceView, error)
 	ReplaceSource(ctx context.Context, sourceID string, input string, opts ...core.MutationOption) (*core.ResourceView, error)
+	ReplaceSourceWithOptions(ctx context.Context, sourceID string, input string, cfg core.ReplaceSourceOptions, opts ...core.MutationOption) (*core.ReplaceSourceOutcome, error)
+	RestoreSources(ctx context.Context, inputs []core.RestoreSourceInput, opts ...core.MutationOption) ([]core.RestoreSourceResult, error)
 	SetPreferredSource(ctx context.Context, resourceID string, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
 	RemoveSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (*core.ResourceView, error)
 	RefreshSource(ctx context.Context, sourceID string, opts ...core.MutationOption) (core.RefreshSourceResult, error)
+	ProbeURLSourceOnOpen(ctx context.Context, sourceID string, opts ...core.MutationOption) (core.URLProbeResult, error)
 	DeleteTag(ctx context.Context, tagID string, force bool, opts ...core.MutationOption) (core.DeleteTagResult, error)
 	RenameTag(ctx context.Context, tagID string, newName string, opts ...core.MutationOption) (core.Tag, error)
 	MergeTags(ctx context.Context, sourceTagIDs []string, targetTagID string, opts ...core.MutationOption) (core.MergeTagsResult, error)
@@ -97,6 +105,7 @@ type SyncCoordinator interface {
 	RemoveSyncFolder(ctx context.Context, folderID string, removeUnedited bool) ([]string, error)
 	SetSyncFolderEnabled(ctx context.Context, folderID string, enabled bool) (core.SyncFolderView, error)
 	AddSyncExclusion(ctx context.Context, folderID string, kind storage.SyncExclusionKind, rawPattern string) (core.SyncFolderView, error)
+	AddSyncExclusionPaths(ctx context.Context, folderID string, rawPaths []string) (core.AddSyncExclusionPathsResult, error)
 	RemoveSyncExclusion(ctx context.Context, exclusionID string) (core.SyncFolderView, error)
 	ClearDeletedFileExclusions(ctx context.Context, folderID string) (core.SyncFolderView, error)
 	RetrySyncFolder(ctx context.Context, folderID string) (core.ReconcileResult, error)
@@ -128,6 +137,7 @@ type SearchResourcesInput struct {
 	Origin       string   `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, or rss"`
 	Origins      []string `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, or rss"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
+	ResourceIDs  []string `json:"resourceIds,omitempty" jsonschema:"Optional list of resource IDs to restrict the search to (max 200 items, deduplicated)"`
 	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O, missing/URL ranked as -1)"`
 	SortOrder    string   `json:"sortOrder,omitempty" jsonschema:"Optional sort direction: desc (default) or asc"`
 	Limit        int      `json:"limit,omitempty" jsonschema:"Maximum items to return (default 20, max 100)"`
@@ -354,8 +364,14 @@ type AddSourceInput struct {
 }
 
 type ReplaceSourceInput struct {
-	SourceID string `json:"sourceId" jsonschema:"Source ID to replace in-place"`
-	Location string `json:"location" jsonschema:"New absolute file path or http/https URL (must match existing source type)"`
+	SourceID      string `json:"sourceId" jsonschema:"Source ID to replace in-place"`
+	Location      string `json:"location" jsonschema:"New absolute file path or http/https URL (must match existing source type)"`
+	ForceTakeover bool   `json:"forceTakeover,omitempty" jsonschema:"When true, forcibly takes over a conflicting location from other resources in the same transaction (removing or clearing their conflicting sources); defaults to false"`
+}
+
+type ReplaceSourceOutput struct {
+	ResourceDetailDTO
+	DisplacedResourceIDs []string `json:"displacedResourceIds,omitempty"`
 }
 
 type SetPreferredSourceInput struct {
@@ -410,8 +426,8 @@ type SyncListFoldersOutput struct {
 }
 
 type SyncExclusionInputDTO struct {
-	Kind    string `json:"kind" jsonschema:"Exclusion kind: dir or glob"`
-	Pattern string `json:"pattern" jsonschema:"Relative directory path or glob pattern"`
+	Kind    string `json:"kind" jsonschema:"Exclusion kind: dir, file, or glob"`
+	Pattern string `json:"pattern" jsonschema:"Relative directory/file path or glob pattern"`
 }
 
 type SyncPrescanFolderInput struct {
@@ -458,8 +474,20 @@ type SyncRemoveFolderOutput struct {
 
 type SyncAddExclusionInput struct {
 	FolderID string `json:"folderId" jsonschema:"Sync folder ID"`
-	Kind     string `json:"kind" jsonschema:"Exclusion kind: dir or glob"`
-	Pattern  string `json:"pattern" jsonschema:"Relative directory path or glob pattern"`
+	Kind     string `json:"kind" jsonschema:"Exclusion kind: dir, file, or glob"`
+	Pattern  string `json:"pattern" jsonschema:"Relative directory/file path or glob pattern"`
+}
+
+type SyncBatchAddExclusionPathsInput struct {
+	FolderID string   `json:"folderId" jsonschema:"Sync folder ID"`
+	Paths    []string `json:"paths" jsonschema:"List of local file or subdirectory paths inside the sync folder root to exclude (1 to 200 items, auto-classified as dir or file)"`
+}
+
+type SyncBatchAddExclusionPathsOutput struct {
+	Folder              SyncFolderDTO `json:"folder"`
+	AddedCount          int           `json:"addedCount"`
+	SkippedOutsideCount int           `json:"skippedOutsideCount"`
+	SkippedMissingCount int           `json:"skippedMissingCount"`
 }
 
 type SyncRemoveExclusionInput struct {
@@ -589,6 +617,9 @@ type UIViewController interface {
 	GetViewState() UIViewState
 	ApplyFilter(targetView string, criteria UIFilterCriteria) bool
 	ClearFilter(targetView string, resetKind bool) bool
+	Navigate(view string, settingsTab string, settingsSubPage string) bool
+	OpenDrawer(drawer string, resourceID string, surface string) bool
+	CloseDrawer(drawer string) bool
 }
 
 type UIAIFilterInput struct {
@@ -668,12 +699,25 @@ type UIGalleryFilterState struct {
 	SortOrder    string                  `json:"sortOrder"`
 }
 
+type UISettingsState struct {
+	Open           bool   `json:"open"`
+	Tab            string `json:"tab"`
+	LibrarySubPage string `json:"librarySubPage"`
+}
+
+type UIDrawerState struct {
+	Kind       string `json:"kind"`
+	ResourceID string `json:"resourceId,omitempty"`
+}
+
 type UIViewState struct {
 	WindowAvailable bool
 	StateSynced     bool
 	ActiveView      string
 	Library         UILibraryFilterState
 	Gallery         UIGalleryFilterState
+	Settings        UISettingsState
+	Drawer          UIDrawerState
 }
 
 type UIGetViewStateInput struct{}
@@ -684,6 +728,8 @@ type UIGetViewStateOutput struct {
 	ActiveView      string               `json:"activeView"`
 	Library         UILibraryFilterState `json:"library"`
 	Gallery         UIGalleryFilterState `json:"gallery"`
+	Settings        UISettingsState      `json:"settings"`
+	Drawer          UIDrawerState        `json:"drawer"`
 }
 
 type UIApplyFilterInput struct {
@@ -744,4 +790,156 @@ type UIClearFilterInput struct {
 type UIClearFilterOutput struct {
 	ClearedViews   []string `json:"clearedViews"`
 	SyncedToWindow bool     `json:"syncedToWindow"`
+}
+
+// --- 新增批量、非批量核心缺口与 GUI 操控 DTOs ---
+
+type GetResourcesByIDsInput struct {
+	IDs []string `json:"ids" jsonschema:"List of resource IDs to fetch (1 to 200 items, deduplicated preserving order)"`
+}
+
+type GetResourcesByIDsOutput struct {
+	Items      []ResourceDetailDTO `json:"items"`
+	MissingIDs []string            `json:"missingIds"`
+}
+
+type GetBridgeResourcesInput struct {
+	TagAID string `json:"tagAId" jsonschema:"First semantic tag ID"`
+	TagBID string `json:"tagBId" jsonschema:"Second semantic tag ID"`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Maximum resources to return (default 50, max 100)"`
+	Offset int    `json:"offset,omitempty" jsonschema:"Pagination offset (default 0)"`
+}
+
+type GetBridgeResourcesOutput struct {
+	TagAID     string               `json:"tagAId"`
+	TagBID     string               `json:"tagBId"`
+	TotalCount int                  `json:"totalCount"`
+	Items      []ResourceSummaryDTO `json:"items"`
+	HasMore    bool                 `json:"hasMore"`
+}
+
+type BatchTagMutationInput struct {
+	ResourceIDs []string `json:"resourceIds" jsonschema:"List of resource IDs to update (1 to 200 items, deduplicated)"`
+	TagNames    []string `json:"tagNames" jsonschema:"List of semantic tag names to add or remove (1 to 50 items, deduplicated)"`
+}
+
+type BatchTagMutationFailureDTO struct {
+	ResourceID string `json:"resourceId"`
+	Code       string `json:"code"`
+	Message    string `json:"message"`
+}
+
+type BatchTagMutationOutput struct {
+	UpdatedResources      []ResourceSummaryDTO         `json:"updatedResources"`
+	UpdatedCount          int                          `json:"updatedCount"`
+	FailedItems           []BatchTagMutationFailureDTO `json:"failedItems"`
+	SkippedUnavailableIDs []string                     `json:"skippedUnavailableIds"`
+	SkippedProtectedTags  []string                     `json:"skippedProtectedTags"`
+}
+
+type BatchDeleteResourcesInput struct {
+	ResourceIDs []string `json:"resourceIds" jsonschema:"List of resource IDs to delete from the library (1 to 200 items; does not delete external files on disk)"`
+}
+
+type BatchDeleteFailureDTO struct {
+	ResourceID string `json:"resourceId"`
+	Code       string `json:"code"`
+	Message    string `json:"message"`
+}
+
+type BatchDeleteResourcesOutput struct {
+	DeletedIDs  []string                `json:"deletedIds"`
+	FailedItems []BatchDeleteFailureDTO `json:"failedItems"`
+}
+
+type BatchRestoreSourceItemInput struct {
+	SourceID   string `json:"sourceId" jsonschema:"Source ID to restore"`
+	TargetType string `json:"targetType" jsonschema:"Target source type: file or url"`
+	Location   string `json:"location" jsonschema:"New absolute file path or http/https URL"`
+	Snapshot   string `json:"snapshot,omitempty" jsonschema:"Optional scan fingerprint snapshot (only valid when targetType is 'file')"`
+}
+
+type BatchRestoreSourcesInput struct {
+	Items []BatchRestoreSourceItemInput `json:"items" jsonschema:"List of source restoration items (1 to 100 items, executed sequentially without forceTakeover)"`
+}
+
+type SourceLocationConflictDTO struct {
+	ResourceID    string `json:"resourceId"`
+	ResourceTitle string `json:"resourceTitle"`
+	SourceID      string `json:"sourceId"`
+	Location      string `json:"location"`
+}
+
+type BatchRestoreSourceItemOutput struct {
+	Index        int                         `json:"index"`
+	SourceID     string                      `json:"sourceId"`
+	Resource     *ResourceDetailDTO          `json:"resource,omitempty"`
+	Conflicts    []SourceLocationConflictDTO `json:"conflicts,omitempty"`
+	ErrorCode    string                      `json:"errorCode,omitempty"`
+	ErrorMessage string                      `json:"errorMessage,omitempty"`
+}
+
+type BatchRestoreSourcesOutput struct {
+	Results        []BatchRestoreSourceItemOutput `json:"results"`
+	SucceededCount int                            `json:"succeededCount"`
+	ConflictCount  int                            `json:"conflictCount"`
+	FailedCount    int                            `json:"failedCount"`
+}
+
+type ProbeURLSourceInput struct {
+	SourceID string `json:"sourceId" jsonschema:"URL source ID to probe with short budget"`
+}
+
+type ProbeURLSourceOutput struct {
+	Outcome  string             `json:"outcome"`
+	Message  string             `json:"message,omitempty"`
+	Resource *ResourceDetailDTO `json:"resource,omitempty"`
+}
+
+type RSSPreviewFeedInput struct {
+	FeedURL string `json:"feedUrl" jsonschema:"HTTP or HTTPS URL of the RSS, Atom, or JSON Feed to preview"`
+}
+
+type RSSFeedPreviewDTO struct {
+	FeedURL          string `json:"feedUrl"`
+	Title            string `json:"title"`
+	SiteURL          string `json:"siteUrl,omitempty"`
+	ItemCount        int    `json:"itemCount"`
+	SuggestedTagName string `json:"suggestedTagName"`
+	ExistingTag      bool   `json:"existingTag"`
+	TagConflict      bool   `json:"tagConflict"`
+}
+
+type UINavigateInput struct {
+	View            string `json:"view" jsonschema:"Target view: library, gallery, map, extensions, or settings"`
+	SettingsTab     string `json:"settingsTab,omitempty" jsonschema:"Optional settings tab when view is 'settings': general, appearance, or library"`
+	SettingsSubPage string `json:"settingsSubPage,omitempty" jsonschema:"Optional library settings subpage when view is 'settings': root, sync, or rss (auto-selects settingsTab='library' if omitted)"`
+}
+
+type UINavigateOutput struct {
+	View            string `json:"view"`
+	SettingsTab     string `json:"settingsTab,omitempty"`
+	SettingsSubPage string `json:"settingsSubPage,omitempty"`
+	SyncedToWindow  bool   `json:"syncedToWindow"`
+}
+
+type UIOpenDrawerInput struct {
+	Drawer     string `json:"drawer" jsonschema:"Drawer to open: preview or detail"`
+	ResourceID string `json:"resourceId" jsonschema:"Resource ID to inspect or preview"`
+}
+
+type UIOpenDrawerOutput struct {
+	Drawer         string `json:"drawer"`
+	ResourceID     string `json:"resourceId"`
+	Surface        string `json:"surface"`
+	SyncedToWindow bool   `json:"syncedToWindow"`
+}
+
+type UICloseDrawerInput struct {
+	Drawer string `json:"drawer,omitempty" jsonschema:"Drawer or dialog to close: preview, detail, settings, or all (default)"`
+}
+
+type UICloseDrawerOutput struct {
+	Drawer         string `json:"drawer"`
+	SyncedToWindow bool   `json:"syncedToWindow"`
 }
