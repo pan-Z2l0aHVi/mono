@@ -123,10 +123,13 @@ describe('SettingsDialog 布局稳定性与边缘对齐', () => {
       viewport.scrollTop = viewport.scrollHeight
       await nextFrame()
       const cards = [...host.querySelectorAll<HTMLElement>('[data-overlayscrollbars-viewport] .rounded-\\[18px\\]')]
-      const lastCardRect = cards.at(-1)!.getBoundingClientRect()
       const firstCardRect = cards[0]!.getBoundingClientRect()
+      const resetButton = host.querySelector<HTMLElement>(
+        '[data-overlayscrollbars-viewport] [data-settings-reset-section]'
+      )
+      const lastItemRect = (resetButton ?? cards.at(-1)!).getBoundingClientRect()
       const sideGap = firstCardRect.left - bodyRect.left
-      const bottomGap = bodyRect.bottom - lastCardRect.bottom
+      const bottomGap = bodyRect.bottom - lastItemRect.bottom
       expect(Math.abs(bottomGap - sideGap)).toBeLessThanOrEqual(1)
     }
 
