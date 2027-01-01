@@ -375,13 +375,6 @@ describe('useMcpUiFilterSync', () => {
     const settingsOpen = ref(false)
     const settingsTab = ref<McpSettingsTab>('general')
     const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
-    const navigateSettings = vi.fn<(tab: McpSettingsTab, subPage: McpSettingsLibrarySubPage) => void>(
-      (tab, subPage) => {
-        settingsTab.value = tab
-        settingsLibrarySubPage.value = subPage
-        settingsOpen.value = true
-      }
-    )
 
     const scope = effectScope()
     scope.run(() => {
@@ -390,8 +383,7 @@ describe('useMcpUiFilterSync', () => {
         runtime,
         settingsOpen,
         settingsTab,
-        settingsLibrarySubPage,
-        navigateSettings
+        settingsLibrarySubPage
       })
     })
 
@@ -411,8 +403,9 @@ describe('useMcpUiFilterSync', () => {
       expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(41)
     })
 
-    expect(navigateSettings).toHaveBeenCalledWith('library', 'rss')
     expect(settingsOpen.value).toBe(true)
+    expect(settingsTab.value).toBe('library')
+    expect(settingsLibrarySubPage.value).toBe('rss')
     expect(reportViewState.mock.calls.at(-1)![0].settings).toEqual({
       open: true,
       tab: 'library',

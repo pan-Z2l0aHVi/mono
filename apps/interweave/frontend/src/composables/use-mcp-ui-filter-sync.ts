@@ -25,7 +25,6 @@ export interface UseMcpUiFilterSyncOptions {
   settingsOpen: Ref<boolean>
   settingsTab?: Ref<McpSettingsTab>
   settingsLibrarySubPage?: Ref<McpSettingsLibrarySubPage>
-  navigateSettings?: (tab: McpSettingsTab, subPage: McpSettingsLibrarySubPage) => void
   debounceMs?: number
 }
 
@@ -59,7 +58,6 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
     settingsOpen,
     settingsTab,
     settingsLibrarySubPage,
-    navigateSettings,
     debounceMs = STATE_REPORT_DEBOUNCE_MS
   } = options
   const libraryStore = useLibraryStore()
@@ -170,13 +168,9 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       if (cmd.targetView === 'settings') {
         const tab = normalizeSettingsTab(cmd.settingsTab)
         const subPage = normalizeSettingsSubPage(tab, cmd.settingsSubPage)
-        if (navigateSettings) {
-          navigateSettings(tab, subPage)
-        } else {
-          if (settingsTab) settingsTab.value = tab
-          if (settingsLibrarySubPage) settingsLibrarySubPage.value = subPage
-          settingsOpen.value = true
-        }
+        if (settingsTab) settingsTab.value = tab
+        if (settingsLibrarySubPage) settingsLibrarySubPage.value = subPage
+        settingsOpen.value = true
         await nextTick()
         return
       }

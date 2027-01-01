@@ -87,19 +87,12 @@ function openSettingsManually() {
   settingsOpen.value = true
 }
 
-function navigateSettings(tab: McpSettingsTab, librarySubPage: McpSettingsLibrarySubPage) {
-  settingsTab.value = tab
-  settingsLibrarySubPage.value = tab === 'library' ? librarySubPage : 'root'
-  settingsOpen.value = true
-}
-
 useMcpUiFilterSync({
   router,
   runtime: libraryRuntime,
   settingsOpen,
   settingsTab,
-  settingsLibrarySubPage,
-  navigateSettings
+  settingsLibrarySubPage
 })
 const sidebarMinWidthCss = `${SIDEBAR_MIN_WIDTH}px`
 const sidebarMaxWidthCss = `${SIDEBAR_MAX_WIDTH}px`
