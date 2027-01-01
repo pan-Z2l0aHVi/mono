@@ -1234,6 +1234,17 @@ describe('imagePreview 键盘焦点陷阱与 dialog aria-label 国际化', () =>
     await host.updateComplete
 
     const image = currentImage(host)
+    const placeholder = query<HTMLImageElement>(
+      host.shadowRoot,
+      '.wui-image-preview-slide.is-current .wui-image-preview-placeholder'
+    )
+    // 带 placeholder 时原图加载前即保持 opacity: 1（不设 decoding="async"）叠在占位图上方，
+    // 让浏览器流式解码从上到下自然覆盖占位图。
+    expect(getComputedStyle(image).opacity).toBe('1')
+    expect(image.getAttribute('decoding')).not.toBe('async')
+    expect(Number(getComputedStyle(image).zIndex)).toBeGreaterThan(Number(getComputedStyle(placeholder).zIndex))
+    expect(getComputedStyle(placeholder).opacity).toBe('1')
+
     const spinnerBeforeLoad = query<HTMLElement>(
       host.shadowRoot,
       '.wui-image-preview-controls > web-ui-spinner.wui-image-preview-spinner'
@@ -1257,6 +1268,7 @@ describe('imagePreview 键盘焦点陷阱与 dialog aria-label 国际化', () =>
       () => host.shadowRoot?.querySelector('web-ui-spinner.wui-image-preview-spinner') === null,
       '原图加载完成后 spinner 应移除'
     )
+    expect(getComputedStyle(placeholder).opacity).toBe('0')
 
     handle.close()
     await handle.closed

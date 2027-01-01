@@ -3,6 +3,7 @@ import '../../theme'
 import '@/components/option'
 
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { userEvent } from 'vite-plus/test/browser'
 
 import type { WebUiPopover } from '@/components/popover'
 import { getPortalPanel, getThemedPortalPanel, pollUntil, query, queryA11y } from '@/shared/test-utils'
@@ -408,5 +409,41 @@ describe('WebUiMultiSelect 组件（浏览器）', () => {
       () => queryA11y(el, '[aria-expanded]')?.getAttribute('aria-expanded') === 'true',
       '点击空白区应打开下拉'
     )
+  })
+
+  it('多选 hover .token-label 时不变暗整个组件，且 label 与胶囊自身无视觉反应，hover 控件其余区域仍正常响应', async () => {
+    const el = document.createElement('web-ui-multi-select')
+    el.variant = 'secondary'
+    el.innerHTML = `
+      <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
+      <web-ui-option value="b" label="Beta">Beta</web-ui-option>
+    `
+    el.value = ['a']
+    document.body.append(el)
+    await el.updateComplete
+
+    const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+    const pill = query<HTMLElement>(el.shadowRoot, '.token-pill')
+    const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
+    const arrow = query<HTMLElement>(el.shadowRoot, '.arrow')
+
+    const readStyles = () => ({
+      controlBg: getComputedStyle(control).backgroundColor,
+      controlBackdrop: getComputedStyle(control).backdropFilter,
+      pillBg: getComputedStyle(pill).backgroundColor,
+      labelColor: getComputedStyle(label).color,
+      labelBg: getComputedStyle(label).backgroundColor,
+      labelOpacity: getComputedStyle(label).opacity
+    })
+
+    const baseline = readStyles()
+
+    await userEvent.hover(label)
+    expect(readStyles()).toEqual(baseline)
+
+    await userEvent.hover(arrow)
+    expect(getComputedStyle(control).backgroundColor).not.toBe(baseline.controlBg)
+
+    await userEvent.unhover(arrow)
   })
 })

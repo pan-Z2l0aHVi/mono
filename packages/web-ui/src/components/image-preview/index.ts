@@ -26,8 +26,9 @@ export interface ImagePreviewItem {
   /** 无障碍替代文本；也用于图片加载失败时的回退展示。 */
   alt?: string
   /**
-   * 占位图（如缩略图）src：原图加载完成前先显示它，原图就绪后淡入覆盖。
-   * 适用于从 thumbnail 触发原图预览。占位图仅作视觉过渡（aria-hidden），不参与缩放/手势。
+   * 占位图（如缩略图）src：原图加载完成前垫在底层显示，原图保持 opacity: 1 叠在上方随流式解码
+   * 自然覆盖，原图就绪后立即隐藏占位图。适用于从 thumbnail 触发原图预览。占位图仅作视觉过渡
+   * （aria-hidden），不参与缩放/手势。
    */
   placeholder?: string
   /**
@@ -361,17 +362,19 @@ class WebUiImagePreview extends LitElement {
     this._modal.handleTransitionEnd(event)
   }
 
+  private _sizedBoxStyle(item: ImagePreviewItem): Record<string, string> {
+    if (!hasSizedDimensions(item)) return {}
+    return {
+      width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width / item.height}))`,
+      height: 'auto',
+      maxWidth: '100%',
+      maxHeight: '100%',
+      aspectRatio: `${item.width} / ${item.height}`
+    }
+  }
+
   private _renderPlaceholder(item: ImagePreviewItem) {
     if (!item.placeholder) return nothing
-    const placeholderStyle = hasSizedDimensions(item)
-      ? {
-          width: `min(100cqw, ${item.width}px, calc(100cqh * ${item.width / item.height}))`,
-          height: 'auto',
-          maxWidth: '100%',
-          maxHeight: '100%',
-          aspectRatio: `${item.width} / ${item.height}`
-        }
-      : {}
     return html`<img
       class=${classMap({
         'wui-image-preview-placeholder': true,
@@ -381,8 +384,18 @@ class WebUiImagePreview extends LitElement {
       alt=""
       aria-hidden="true"
       draggable="false"
-      style=${styleMap(placeholderStyle)}
+      style=${styleMap(this._sizedBoxStyle(item))}
     />`
+  }
+
+  private _imageStyle(item: ImagePreviewItem, transform: string): Record<string, string> {
+    if (item.placeholder && !this._loadedSources.has(item.src) && hasSizedDimensions(item)) {
+      return {
+        ...this._sizedBoxStyle(item),
+        transform
+      }
+    }
+    return { transform }
   }
 
   override render() {
@@ -443,6 +456,7 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
+                              'has-placeholder': Boolean(this.images[prevIndex].placeholder),
                               'is-loaded': this._loadedSources.has(this.images[prevIndex].src),
                               'is-fit-stage': usesStageFit(this.images[prevIndex])
                             })}
@@ -450,7 +464,7 @@ class WebUiImagePreview extends LitElement {
                             src=${this.images[prevIndex].src}
                             alt=${this.images[prevIndex].alt ?? ''}
                             draggable="false"
-                            style=${styleMap({ transform: neighborTransform })}
+                            style=${styleMap(this._imageStyle(this.images[prevIndex], neighborTransform))}
                             @load=${this._handleImageSettled}
                             @error=${this._handleImageSettled}
                           />
@@ -466,6 +480,7 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
+                              'has-placeholder': Boolean(this.images[index].placeholder),
                               'is-loaded': this._loadedSources.has(this.images[index].src),
                               'is-fit-stage': usesStageFit(this.images[index])
                             })}
@@ -473,7 +488,7 @@ class WebUiImagePreview extends LitElement {
                             src=${this.images[index].src}
                             alt=${this.images[index].alt ?? ''}
                             draggable="false"
-                            style=${styleMap({ transform: imageTransform })}
+                            style=${styleMap(this._imageStyle(this.images[index], imageTransform))}
                             @load=${this._handleImageSettled}
                             @error=${this._handleImageSettled}
                           />
@@ -489,6 +504,7 @@ class WebUiImagePreview extends LitElement {
                           <img
                             class=${classMap({
                               'wui-image-preview-image': true,
+                              'has-placeholder': Boolean(this.images[nextIndex].placeholder),
                               'is-loaded': this._loadedSources.has(this.images[nextIndex].src),
                               'is-fit-stage': usesStageFit(this.images[nextIndex])
                             })}
@@ -496,7 +512,7 @@ class WebUiImagePreview extends LitElement {
                             src=${this.images[nextIndex].src}
                             alt=${this.images[nextIndex].alt ?? ''}
                             draggable="false"
-                            style=${styleMap({ transform: neighborTransform })}
+                            style=${styleMap(this._imageStyle(this.images[nextIndex], neighborTransform))}
                             @load=${this._handleImageSettled}
                             @error=${this._handleImageSettled}
                           />

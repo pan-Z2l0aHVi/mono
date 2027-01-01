@@ -236,7 +236,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('常规分区底部提供「恢复默认」卡片按钮，点击后调用 resetSettings 并回写默认快照', async () => {
+  it('常规分区底部提供「恢复默认」按钮，点击后调用 resetSettings 并回写默认快照', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     settings.applySnapshot({
@@ -270,14 +270,12 @@ describe('SettingsDialog', () => {
       const button = panel?.querySelector<HTMLElement>('web-ui-button[data-settings-reset-section="general"]')
       if (!button || !panel) throw new Error('常规分区「恢复默认」按钮未渲染')
       expect(button.getAttribute('variant')).toBe('ghost')
-      expect(button.hasAttribute('full')).toBe(true)
-      expect(button.getAttribute('size')).toBe('40')
+      expect(button.hasAttribute('full')).toBe(false)
       expect(button.textContent?.trim()).toBe('恢复默认')
-      expect(button.parentElement).toBe(panel.lastElementChild)
-      expect(button.parentElement?.className).toContain('rounded-[18px]')
-      expect(button.parentElement?.className).toContain('bg-(--wui-color-surface)')
+      expect(button).toBe(panel.lastElementChild)
+      expect(button.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
       expect(button.className).toContain('--wui-button-color:var(--wui-color-text-secondary)')
-      expect(button.className).toContain('justify-start')
+      expect(button.className).toContain('self-start')
 
       const localeSelect = mounted.host.querySelector<WebUiSelect>('web-ui-select[aria-label="语言"]')
       const autoLaunchSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="开机自启"]')
@@ -296,7 +294,7 @@ describe('SettingsDialog', () => {
     }
   })
 
-  it('外观分区底部提供「恢复默认」卡片按钮，点击后调用 resetSettings 并回写默认快照', async () => {
+  it('外观分区底部提供「恢复默认」按钮，点击后调用 resetSettings 并回写默认快照', async () => {
     const mounted = mountDialog(() => {})
     const settings = useSettingsStore()
     settings.applySnapshot({
@@ -333,14 +331,22 @@ describe('SettingsDialog', () => {
       const button = panel?.querySelector<HTMLElement>('web-ui-button[data-settings-reset-section="appearance"]')
       if (!button || !panel) throw new Error('外观分区「恢复默认」按钮未渲染')
       expect(button.getAttribute('variant')).toBe('ghost')
-      expect(button.hasAttribute('full')).toBe(true)
-      expect(button.getAttribute('size')).toBe('40')
+      expect(button.hasAttribute('full')).toBe(false)
       expect(button.textContent?.trim()).toBe('恢复默认')
-      expect(button.parentElement).toBe(panel.lastElementChild)
-      expect(button.parentElement?.className).toContain('rounded-[18px]')
-      expect(button.parentElement?.className).toContain('bg-(--wui-color-surface)')
+      expect(button).toBe(panel.lastElementChild)
+      expect(button.querySelector('web-ui-icon[slot="prefix"]')).not.toBeNull()
       expect(button.className).toContain('--wui-button-color:var(--wui-color-text-secondary)')
-      expect(button.className).toContain('justify-start')
+      expect(button.className).toContain('self-start')
+
+      const captions = [...panel.querySelectorAll(':scope > p')].map(node => node.textContent?.trim())
+      expect(captions).toEqual(['显示', '资源', '无障碍'])
+      const resourceCaption = [...panel.querySelectorAll(':scope > p')].find(
+        node => node.textContent?.trim() === '资源'
+      )
+      const resourceGroup = resourceCaption?.nextElementSibling
+      expect(resourceGroup?.textContent).toContain('文本字体大小')
+      expect(resourceGroup?.textContent).toContain('代码字体大小')
+      expect(resourceGroup?.textContent).toContain('视频缩略图随机截帧')
 
       const reducedMotionSwitch = mounted.host.querySelector<WebUiSwitch>('web-ui-switch[aria-label="减少动画"]')
       const zoomSlider = mounted.host.querySelector<WebUiSlider>('web-ui-slider[aria-label="界面缩放"]')
