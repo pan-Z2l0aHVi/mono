@@ -35,15 +35,10 @@ import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-d
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLibrarySelection } from '@/composables/use-library-selection'
-import {
-  mcpUiDrawerState,
-  registerMcpUiDrawerController,
-  setMcpUiDrawerState
-} from '@/composables/use-mcp-ui-drawer-bridge'
 import { openConvertToLocalConflict } from '@/composables/use-replace-resource-host'
 import { useResourceActions } from '@/composables/use-resource-actions'
+import { useResourceDrawerHost } from '@/composables/use-resource-drawer-host'
 import { useRestoreDialogHost } from '@/composables/use-restore-dialog-host'
-import { useWebPreviewSync } from '@/composables/use-web-preview-sync'
 import { pendingWindowFileDrops, pendingWindowURLDrops } from '@/composables/window-file-drop'
 import type AddDialogComponent from '@/pages/library/-components/add-dialog/index.vue'
 import ResourceList from '@/pages/library/-components/resource-list/index.vue'
@@ -54,7 +49,6 @@ import type { LibraryQueueItem } from '@/services/library'
 import { useLibraryStore } from '@/stores/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
-import { resolveWebPreviewTarget } from '@/utils/library/preview'
 import { createPreviewLease } from '@/utils/library/preview-lease'
 import {
   createOptimisticRename,
@@ -147,7 +141,6 @@ const {
   resolveDefaultOpenWith,
   resolveDefaultOpenWithIcon,
   openExternal,
-  openWebPreview,
   openResource,
   showInFileManager,
   copyResource,
@@ -173,16 +166,25 @@ const filterOpen = computed({
   set: open => ui.setLibraryFilterOpen(open)
 })
 const searchOpen = ref(false)
-const activeResourceId = ref<string | null>(null)
+const focusedResourceId = ref<string | null>(null)
 const activeTagTarget = ref<ResourceView | LibraryQueueItem | null>(null)
-const detailOpen = ref(false)
-// 选择态进入时的详情关闭要带上 drawer 自己的收尾（编辑器复位、激活行清空）：
-// 选择 composable 拿到的是这个可写视图，它的 detailOpen=false 写入等价于 setDetailOpen(false)。
-const detailOpenView = computed({
-  get: () => detailOpen.value,
-  set: open => setDetailOpen(open)
-})
-const previewOpen = ref(false)
+
+async function resolveLibraryResource(resourceId: string): Promise<ResourceView | null> {
+  if (!store.hasLoaded) {
+    await loadResources()
+  }
+  const existing = store.activeResources.find(item => item.id === resourceId)
+  if (existing) return existing
+  try {
+    const dto = await runtime.resources.get(resourceId)
+    if (!dto) return null
+    store.upsertResource(dto)
+    return store.activeResources.find(item => item.id === resourceId) ?? null
+  } catch {
+    return null
+  }
+}
+
 const tagsOpen = ref(false)
 const advancedFilterOpen = ref(false)
 
@@ -279,9 +281,6 @@ onScopeDispose(() => {
 })
 
 const visibleResources = computed(() => store.filteredResources)
-const selectedResource = computed(
-  () => store.activeResources.find(resource => resource.id === activeResourceId.value) ?? null
-)
 const {
   selectionMode,
   checkedIds,
@@ -298,7 +297,12 @@ const {
 } = useLibrarySelection({
   visibleResources,
   resources: computed(() => store.activeResources),
-  detailOpen: detailOpenView,
+  detailOpen: computed({
+    get: () => detailOpen.value,
+    set: open => {
+      detailOpen.value = open
+    }
+  }),
   stopResourceRename,
   canExitOnEscape: () =>
     !(
@@ -314,6 +318,35 @@ const {
       searchOpen.value
     )
 })
+const drawerHost = useResourceDrawerHost({
+  route: 'library',
+  runtime,
+  liveResources: () => store.activeResources,
+  resolveResource: resolveLibraryResource,
+  webPreviewCloseTriggers: [selectionMode],
+  hooks: {
+    beforeOpen() {
+      closeRowImagePreview()
+    },
+    afterOpen(kind, resource) {
+      focusedResourceId.value = resource.id
+      if (kind === 'detail') {
+        void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
+          if (updated) store.upsertResource(updated)
+        })
+      }
+    },
+    afterClose(closedKind) {
+      if (closedKind === 'detail') {
+        if (editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
+        if (drawerHost.kind.value === 'none') focusedResourceId.value = null
+      }
+    }
+  }
+})
+const { resource: drawerResource, previewOpen, detailOpen } = drawerHost
+const activeResourceId = computed(() => drawerHost.resourceId.value ?? focusedResourceId.value)
+
 const batchTagsDialog = useBatchTagsDialog({
   selectedResources,
   visibleResources,
@@ -324,10 +357,6 @@ const batchTagsDialog = useBatchTagsDialog({
 })
 
 // 标题与描述遵循同一判据，避免筛选无结果或服务未连接时出现自相矛盾的空态文案。
-useWebPreviewSync({
-  closeTriggers: [previewOpen, detailOpen, selectionMode]
-})
-
 const emptyTitle = computed(() => {
   if (!runtime.isAvailable) return '暂时无法打开资源库'
   return store.hasActiveFilter ? '没有匹配的资源' : '资源库还是空的'
@@ -384,15 +413,7 @@ function selectResource(resource: ResourceView) {
  * 左键进的是预览，不经过这里——预览不是「打开详情」，不该发出网络请求。
  */
 function openResourceDetail(resource: ResourceView) {
-  activeResourceId.value = resource.id
-  if (detailOpen.value && previewOpen.value) {
-    previewOpen.value = false
-    return
-  }
-  detailOpen.value = true
-  void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
-    if (updated) store.upsertResource(updated)
-  })
+  void drawerHost.openDetail(resource)
 }
 
 function handleMediaPlaybackError(resource: ResourceView) {
@@ -402,20 +423,7 @@ function handleMediaPlaybackError(resource: ResourceView) {
 }
 
 function previewResource(resource: ResourceView) {
-  activeResourceId.value = resource.id
-  const webTarget = resolveWebPreviewTarget(resource)
-  if (webTarget) {
-    previewOpen.value = false
-    if (detailOpen.value) setDetailOpen(false)
-    setMcpUiDrawerState('web_preview', resource.id)
-    void openWebPreview(webTarget.url, webTarget.title)
-    return
-  }
-  if (previewOpen.value && detailOpen.value) {
-    setDetailOpen(false)
-    return
-  }
-  previewOpen.value = true
+  void drawerHost.openPreview(resource)
 }
 
 /*
@@ -462,12 +470,12 @@ function openRowImagePreview(resource: ResourceView) {
  * 且会被 clampEditingRowIntoView 钉在视口里，那一行也正是用户此刻看着的一行。
  */
 function renameResourceFromMenu(resource: ResourceView) {
-  activeResourceId.value = resource.id
+  focusedResourceId.value = resource.id
   startResourceRename(resource)
 }
 
 function editResourceTags(resource: ResourceView) {
-  activeResourceId.value = resource.id
+  focusedResourceId.value = resource.id
   activeTagTarget.value = resource
   tagsOpen.value = true
 }
@@ -476,85 +484,6 @@ function editQueueTags(item: LibraryQueueItem) {
   activeTagTarget.value = item
   tagsOpen.value = true
 }
-
-function setDetailOpen(open: boolean) {
-  detailOpen.value = open
-  if (!open) {
-    if (editingNameKey.value === DRAWER_TITLE_EDITOR_KEY) stopResourceRename()
-    if (!previewOpen.value) activeResourceId.value = null
-  }
-}
-
-watch([previewOpen, detailOpen, activeResourceId], ([preview, detail, id]) => {
-  const currentPath = router?.currentRoute?.value?.path
-  if (currentPath && currentPath !== '/library') return
-  if (detail && id) {
-    setMcpUiDrawerState('detail', id)
-  } else if (preview && id) {
-    setMcpUiDrawerState('preview', id)
-  } else if (mcpUiDrawerState.kind !== 'web_preview') {
-    setMcpUiDrawerState('none')
-  }
-})
-
-async function resolveLibraryResourceForMcp(resourceId: string): Promise<ResourceView | null> {
-  if (!store.hasLoaded) {
-    await loadResources()
-  }
-  const existing = store.activeResources.find(item => item.id === resourceId)
-  if (existing) return existing
-  try {
-    const dto = await runtime.resources.get(resourceId)
-    if (!dto) return null
-    store.upsertResource(dto)
-    return store.activeResources.find(item => item.id === resourceId) ?? null
-  } catch {
-    return null
-  }
-}
-
-registerMcpUiDrawerController('library', {
-  async openPreview(resourceId: string) {
-    const resource = await resolveLibraryResourceForMcp(resourceId)
-    if (!resource) return
-    // 严格互斥：先关闭详情抽屉（避免 setDetailOpen(false) 清空刚赋值的 activeResourceId），再打开预览
-    if (detailOpen.value) setDetailOpen(false)
-    closeRowImagePreview()
-    if (mcpUiDrawerState.kind === 'web_preview' && !resolveWebPreviewTarget(resource)) {
-      setMcpUiDrawerState('none')
-      void runtime.system.closeWebPreview?.()?.catch(() => {})
-    }
-    activeResourceId.value = resource.id
-    previewResource(resource)
-  },
-  async openDetail(resourceId: string) {
-    const resource = await resolveLibraryResourceForMcp(resourceId)
-    if (!resource) return
-    // 严格互斥：先关闭预览抽屉、行图预览与原生 WebPreview，再赋值 activeResourceId 并打开详情
-    previewOpen.value = false
-    closeRowImagePreview()
-    if (mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void runtime.system.closeWebPreview?.()?.catch(() => {})
-    activeResourceId.value = resource.id
-    detailOpen.value = true
-    void probeURLSourceOnOpen(resource.preferred, resource.kind).then(updated => {
-      if (updated) store.upsertResource(updated)
-    })
-  },
-  closePreview() {
-    previewOpen.value = false
-    closeRowImagePreview()
-    if (mcpUiDrawerState.kind === 'preview' || mcpUiDrawerState.kind === 'web_preview') {
-      setMcpUiDrawerState('none')
-    }
-    void runtime.system.closeWebPreview?.()?.catch(() => {})
-  },
-  closeDetail() {
-    setDetailOpen(false)
-  }
-})
 
 function requestDeleteResource(resource: ResourceView) {
   const index = visibleResources.value.findIndex(item => item.id === resource.id)
@@ -593,9 +522,11 @@ function requestDeleteSelected() {
 function finishDelete(deletedIds: string[]) {
   const deleted = new Set(deletedIds)
   checkedIds.value = checkedIds.value.filter(id => !deleted.has(id))
-  if (activeResourceId.value && deleted.has(activeResourceId.value)) {
-    setDetailOpen(false)
-    previewOpen.value = false
+  if (focusedResourceId.value && deleted.has(focusedResourceId.value)) {
+    focusedResourceId.value = null
+  }
+  if (drawerHost.resourceId.value && deleted.has(drawerHost.resourceId.value)) {
+    drawerHost.closeAll()
   }
 }
 
@@ -644,7 +575,7 @@ async function handleResourceNoteChange(resource: ResourceView, note: string, ed
     // 这里显式写回，否则失焦后文本停在未落库的状态上。
     // drawer 可能已经切到或关掉了：editor 为空说明字段已卸载，或它已经属于别的资源，
     // 这两种情况写回都会落到不该落的 input 上。
-    const current = selectedResource.value
+    const current = drawerResource.value
     if (!editor || current?.id !== resource.id) return
     // 回滚目标必须是 store 的活值，不是 `resource` 那个 emit 时的快照。备注可以连续
     // 提交：先失焦发出 A，再失焦发出 B，若 B 先成功落库而 A 后失败，写回快照会把
@@ -691,8 +622,9 @@ function handleBatchRestore() {
 function handleLocateDuplicate(resourceId: string) {
   importSession.resolveDuplicate(false)
   importSession.setOpen(false)
-  activeResourceId.value = resourceId
-  setDetailOpen(true)
+  focusedResourceId.value = resourceId
+  const existing = store.activeResources.find(item => item.id === resourceId)
+  void drawerHost.openDetail(existing ?? resourceId)
   const index = visibleResources.value.findIndex(item => item.id === resourceId)
   if (index >= 0) {
     void nextTick(() => resourceListRef.value?.focusNearest(index))
@@ -840,13 +772,13 @@ onMounted(() => {
         @exit-selection="exitSelectionMode"
         @rename-change="handleResourceNameChange"
         @cancel-rename="stopResourceRename"
-        @activate="activeResourceId = $event.id"
+        @activate="focusedResourceId = $event.id"
       />
     </div>
 
     <DetailDrawer
       :open="detailOpen"
-      :resource="selectedResource"
+      :resource="drawerResource"
       :mobile="mobile"
       :editing-name-key="editingNameKey"
       :editor-ref="setNameEditorRef(DRAWER_TITLE_EDITOR_KEY)"
@@ -855,7 +787,7 @@ onMounted(() => {
       :resolve-default-open-with="resolveDefaultOpenWith"
       :resolve-default-open-with-icon="resolveDefaultOpenWithIcon"
       :file-manager-icon-url="fileManagerIconUrl"
-      @update:open="setDetailOpen"
+      @update:open="detailOpen = $event"
       @open-default="openResource"
       @show-in-file-manager="showInFileManager"
       @copy="copyResource"
@@ -873,7 +805,7 @@ onMounted(() => {
     />
     <PreviewDrawer
       v-model:open="previewOpen"
-      :resource="selectedResource"
+      :resource="drawerResource"
       :mobile="mobile"
       :open-external="openExternal"
       :save-thumbnail="saveSourceThumbnail"
