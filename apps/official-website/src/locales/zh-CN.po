@@ -546,8 +546,8 @@ msgid "豆包工作"
 msgstr "豆包工作"
 
 #: src/pages/interweave/index.tsx
-msgid "Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。"
-msgstr "Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。"
+msgid "文件留在原地，灵感织成星图。"
+msgstr "文件留在原地，灵感织成星图。"
 
 #: src/pages/interweave/-components/DownloadSection.tsx
 msgid "首次打开须知"

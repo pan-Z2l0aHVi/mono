@@ -10,8 +10,7 @@ import {
 const MCP_ENDPOINT = 'http://127.0.0.1:41935/mcp'
 
 export const INTERWEAVE_SEO_TITLE = 'Interweave · 把散落的文件与灵感织成星图'
-export const INTERWEAVE_SEO_DESCRIPTION =
-  'Interweave 不是传统文件管理器，而是轻量、离线、隐私优先的私人灵感库。原件留在原地，用扁平标签、画廊、星图与本机 MCP 将本地文件与网页自然相连。'
+export const INTERWEAVE_SEO_DESCRIPTION = '文件留在原地，灵感织成星图。'
 
 export const INTERWEAVE_FAQ_ITEMS: readonly { readonly question: string; readonly answer: string }[] = [
   {

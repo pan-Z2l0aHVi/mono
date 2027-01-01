@@ -7,8 +7,7 @@ export interface InterweaveDemoSeoMetaOptions {
 }
 
 const DEMO_TITLE = 'Interweave · 在线交互演示'
-const DEMO_DESCRIPTION =
-  'Interweave 浏览器在线交互沙箱：无需安装即可体验本地优先文件与网页灵感库、扁平标签、画廊视图与自动演化星图。'
+const DEMO_DESCRIPTION = '即时互动演示，界面交互一目了然。'
 
 function resolveNormalizedBase(basePath?: string): string {
   const trimmed = (basePath ?? '').trim()
@@ -23,6 +22,14 @@ function hasExistingMeta(html: string, attr: 'name' | 'property', key: string): 
   const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const pattern = new RegExp(`<meta\\b[^>]*\\b${attr}\\s*=\\s*["']${escapedKey}["'][^>]*>`, 'i')
   return pattern.test(uncommentedHtml)
+}
+
+function replaceMetaDescription(html: string, content: string): string {
+  const escaped = content.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  return html.replace(
+    /<meta\b[^>]*\bname\s*=\s*["']description["'][^>]*>/gi,
+    () => `<meta name="description" content="${escaped}" />`
+  )
 }
 
 /**
@@ -40,6 +47,7 @@ export function buildInterweaveDemoSeoTags(
   const existingHtml = options.existingHtml ?? ''
 
   const candidates: Array<{ attr: 'name' | 'property'; key: string; content: string }> = [
+    { attr: 'name', key: 'description', content: DEMO_DESCRIPTION },
     { attr: 'name', key: 'robots', content: 'noindex,follow' },
     { attr: 'property', key: 'og:type', content: 'website' },
     { attr: 'property', key: 'og:site_name', content: 'Interweave · GreyPan' },
@@ -80,12 +88,13 @@ export function demoSeoMetaPlugin(options: InterweaveDemoSeoMetaOptions = {}): P
       }
     },
     transformIndexHtml(html) {
+      const htmlWithDescription = replaceMetaDescription(html, DEMO_DESCRIPTION)
       const tags = buildInterweaveDemoSeoTags({
         siteOrigin: options.siteOrigin ?? process.env.SITE_ORIGIN,
         basePath: resolvedBase,
-        existingHtml: html
+        existingHtml: htmlWithDescription
       })
-      return { html, tags }
+      return { html: htmlWithDescription, tags }
     }
   }
 }

@@ -31,6 +31,27 @@ describe('interweave-demo SEO meta injection', () => {
     )
   })
 
+  it('replaces the upstream meta description with the demo-specific description', async () => {
+    const plugin = demoSeoMetaPlugin({ siteOrigin: 'https://greypan.com' })
+    const configResolved = plugin.configResolved
+    const transformIndexHtml = plugin.transformIndexHtml
+    if (typeof configResolved === 'function') {
+      await configResolved.call({} as never, { base: '/mono/interweave-demo/' } as never)
+    }
+    const result =
+      typeof transformIndexHtml === 'function'
+        ? await transformIndexHtml.call(
+            {} as never,
+            '<html><head><meta name="description" content="old description"></head><body></body></html>',
+            {} as never
+          )
+        : undefined
+    expect(result && typeof result === 'object' && 'html' in result).toBe(true)
+    const html = (result as { html: string }).html
+    expect(html).toContain('<meta name="description" content="即时互动演示，界面交互一目了然。" />')
+    expect(html).not.toContain('old description')
+  })
+
   it('derives sibling official-website og:image under /mono/interweave-demo/ subpath', () => {
     const tags = buildInterweaveDemoSeoTags({
       siteOrigin: 'https://greypan.com/',
