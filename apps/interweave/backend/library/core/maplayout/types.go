@@ -176,13 +176,13 @@ const (
 	focusEcc                 = 0.16
 	innerCorridor            = 240.0
 	hierarchyCorridor        = 32.0
-	hierarchyMaxNodeOmega    = 0.14                                                  // 单层集群节点角速度上限（周期 ≥ 44.8s）
-	hierarchyMaxNodeLinearV  = 48.0                                                  // 最内层（height=1）单层集群节点对最远叶恒星的线速度贡献上限（wu/s）
-	hierarchyHeightDecay     = 0.65                                                  // 每向外一层（height+1）角速度目标衰减比，保证内快外慢且最内层不随树深衰减
-	hierarchyLinearVDecay    = 0.60                                                  // 每向外一层（height+1）单层线速预算衰减比，保证任意深度叠加线速几何级数收敛
-	hierarchyNodeSpeedJitter = 0.20                                                  // 同 height 不同节点按稳定 node id 哈希的 ±20% 角速度差异带；仍满足 (1/0.65)*(0.8/1.2)≈1.026>1 的子层严格更快
-	hierarchyMaxCumOmega     = hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay)    // 任意叶恒星累计角速度解析上界（= 0.40 rad/s，60Hz 单帧步长 ≤ 0.00667 rad）
-	hierarchyMaxLeafLinearV  = hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) // 任意叶恒星最坏共线叠加线速解析上界（= 120.0 wu/s，均方根解析上界 < 60.0 wu/s）
+	hierarchyMaxNodeOmega    = 0.34                                                  // 单层集群节点角速度上限（周期 ≥ 18.48s）
+	hierarchyMaxNodeLinearV  = 110.0                                                 // 最内层（height=1）单层集群节点对最远叶恒星的线速度贡献上限（wu/s）
+	hierarchyHeightDecay     = 0.42                                                  // 每向外一层（height+1）角速度目标衰减比，拉大内外层转速差并防止相邻父子反号抵消
+	hierarchyLinearVDecay    = 0.42                                                  // 每向外一层（height+1）单层线速预算衰减比，保证任意深度叠加线速几何级数收敛
+	hierarchyNodeSpeedJitter = 0.28                                                  // 同 height 不同节点按稳定 node id 哈希的 ±28% 速度差异带（1.78×）；满足 (1/0.42)*(0.72/1.28)≈1.339>1
+	hierarchyMaxCumOmega     = hierarchyMaxNodeOmega / (1 - hierarchyHeightDecay)    // 任意叶恒星累计角速度解析上界（≈ 0.586 rad/s，60Hz 单帧步长 ≤ 0.0098 rad）
+	hierarchyMaxLeafLinearV  = hierarchyMaxNodeLinearV / (1 - hierarchyLinearVDecay) // 任意叶恒星最坏共线叠加线速解析上界（≈ 189.66 wu/s，均方根解析上界 ≈ 121.21 wu/s）
 	hierarchyMinOrbitDepth   = 16
 	hierarchyMaxCompleteTags = 24
 	systemGap                = 340.0
@@ -202,9 +202,9 @@ const (
 	spiralR0                 = 620.0
 	spiralK                  = 0.52
 	spiralKneeT              = 4.2 // 混合对数-阿基米德螺线拐点，外圈等臂距线性扩展
-	galacticAngularSpeed     = -0.025
-	coreMinAngularSpeed      = 0.036
-	coreMaxAngularSpeed      = 0.140
+	galacticAngularSpeed     = -0.0125
+	coreMinAngularSpeed      = 0.080
+	coreMaxAngularSpeed      = 0.340
 )
 
 func starVisualRadius(radius float64) float64 {

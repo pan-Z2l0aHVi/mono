@@ -1214,4 +1214,302 @@ describe('map/engine 10k 性能缓冲复用与标签网格', () => {
     expect(counts.arc - countBefore.arc).toBe(5000)
     expect(counts.moveTo - countBefore.moveTo).toBe(5000)
   })
+
+  it('混向子簇拓扑同速率变向迁移相位时叶恒星无轨道或微扰瞬时跳变', () => {
+    const makeUni = (innerOmega: number): RenderUniverse => ({
+      systems: [
+        {
+          id: 1,
+          multiStar: true,
+          armIndex: 0,
+          spiralT: 1,
+          centerX: 0,
+          centerY: 0,
+          orbitRadius: 1,
+          initialAngle: 0,
+          angularSpeed: -0.0125,
+          coreAngularSpeed: 0.12,
+          boundingRadius: 400,
+          starIds: ['s1', 's2', 's3']
+        }
+      ],
+      stars: [
+        {
+          id: 's1',
+          name: 'S1',
+          resourceCount: 2,
+          systemId: 1,
+          nodeId: 'star:s1',
+          x: -100,
+          y: 0,
+          localX: -100,
+          localY: 0,
+          radius: 14,
+          color: 'blue' as TagColor,
+          envelopeRadius: 40,
+          tiltAngle: 0,
+          degree: 1,
+          topPriority: false
+        },
+        {
+          id: 's2',
+          name: 'S2',
+          resourceCount: 2,
+          systemId: 1,
+          nodeId: 'star:s2',
+          x: 60,
+          y: 0,
+          localX: 60,
+          localY: 0,
+          radius: 14,
+          color: 'blue' as TagColor,
+          envelopeRadius: 40,
+          tiltAngle: 0,
+          degree: 1,
+          topPriority: false
+        },
+        {
+          id: 's3',
+          name: 'S3',
+          resourceCount: 2,
+          systemId: 1,
+          nodeId: 'star:s3',
+          x: 140,
+          y: 0,
+          localX: 140,
+          localY: 0,
+          radius: 14,
+          color: 'blue' as TagColor,
+          envelopeRadius: 40,
+          tiltAngle: 0,
+          degree: 1,
+          topPriority: false
+        }
+      ],
+      nodes: [
+        {
+          id: 'cluster:root',
+          systemId: 1,
+          parentId: '',
+          kind: 'cluster',
+          starId: '',
+          leftId: 'star:s1',
+          rightId: 'cluster:sub',
+          mass: 6,
+          envelopeRadius: 200,
+          localX: 0,
+          localY: 0,
+          angularSpeed: 0.12,
+          x: 0,
+          y: 0
+        },
+        {
+          id: 'star:s1',
+          systemId: 1,
+          parentId: 'cluster:root',
+          kind: 'leaf',
+          starId: 's1',
+          leftId: '',
+          rightId: '',
+          mass: 2,
+          envelopeRadius: 40,
+          localX: -100,
+          localY: 0,
+          angularSpeed: 0,
+          x: -100,
+          y: 0
+        },
+        {
+          id: 'cluster:sub',
+          systemId: 1,
+          parentId: 'cluster:root',
+          kind: 'cluster',
+          starId: '',
+          leftId: 'star:s2',
+          rightId: 'star:s3',
+          mass: 4,
+          envelopeRadius: 90,
+          localX: 100,
+          localY: 0,
+          angularSpeed: innerOmega,
+          x: 100,
+          y: 0
+        },
+        {
+          id: 'star:s2',
+          systemId: 1,
+          parentId: 'cluster:sub',
+          kind: 'leaf',
+          starId: 's2',
+          leftId: '',
+          rightId: '',
+          mass: 2,
+          envelopeRadius: 30,
+          localX: -40,
+          localY: 0,
+          angularSpeed: 0,
+          x: 60,
+          y: 0
+        },
+        {
+          id: 'star:s3',
+          systemId: 1,
+          parentId: 'cluster:sub',
+          kind: 'leaf',
+          starId: 's3',
+          leftId: '',
+          rightId: '',
+          mass: 2,
+          envelopeRadius: 30,
+          localX: 40,
+          localY: 0,
+          angularSpeed: 0,
+          x: 140,
+          y: 0
+        }
+      ],
+      planets: [],
+      comets: [],
+      gravityLinks: [],
+      systemsEnvelopeRadius: 400,
+      maxSpiralT: 4.2,
+      galacticAngularSpeed: -0.0125,
+      totalResourceCount: 6,
+      bounds: { minX: -400, maxX: 400, minY: -400, maxY: 400 },
+      topologyHash: `spin-${innerOmega}`
+    })
+
+    const masterTime = 11.7
+    const oldOmega = 0.28
+    const newOmega = -0.28
+    const oldUni = makeUni(oldOmega)
+    const newUni = makeUni(newOmega)
+    const pauseKey = 'cluster:sub'
+    const oldPhase = oldOmega * masterTime
+    const migratedOffset = masterTime - oldPhase / newOmega
+
+    const before = evaluateUniversePositions(oldUni, masterTime)
+    const after = evaluateUniversePositions(newUni, {
+      masterTime,
+      galacticPauseOffset: 0,
+      nodePauseOffsets: new Map([[pauseKey, migratedOffset]])
+    })
+
+    for (const id of ['s2', 's3']) {
+      const p0 = before.stars.get(id)!
+      const p1 = after.stars.get(id)!
+      expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeLessThan(1e-9)
+    }
+  })
+
+  it('深树最坏共线星系在 60Hz 下的单帧叶恒星位移严格可控（<= 4.0 wu/frame）', () => {
+    // 构造 4 层满二叉树，每层按上限 0.34 * 0.42^(h-1) 与线速上限 110 * 0.42^(h-1) 共线叠加
+    const nodes: RenderStarNode[] = []
+    const stars: RenderStar[] = []
+    const build = (id: string, parentId: string, height: number, localX: number): void => {
+      if (height === 0) {
+        nodes.push({
+          id: `star:${id}`,
+          systemId: 1,
+          parentId,
+          kind: 'leaf',
+          starId: id,
+          leftId: '',
+          rightId: '',
+          mass: 2,
+          envelopeRadius: 40,
+          localX,
+          localY: 0,
+          angularSpeed: 0,
+          x: 0,
+          y: 0
+        })
+        stars.push({
+          id,
+          name: id,
+          resourceCount: 1,
+          systemId: 1,
+          nodeId: `star:${id}`,
+          x: 0,
+          y: 0,
+          localX: 0,
+          localY: 0,
+          radius: 14,
+          color: 'blue' as TagColor,
+          envelopeRadius: 40,
+          tiltAngle: 0,
+          degree: 1,
+          topPriority: false
+        })
+        return
+      }
+      const leftId = height === 1 ? `star:${id}L` : `cluster:${id}L`
+      const rightId = height === 1 ? `star:${id}R` : `cluster:${id}R`
+      const childOffset = 100 * height
+      const levelLinearCap = 110 * 0.42 ** (height - 1)
+      const approxLever = childOffset * height
+      const omega = Math.min(0.34 * 0.42 ** (height - 1), levelLinearCap / approxLever)
+      nodes.push({
+        id: `cluster:${id}`,
+        systemId: 1,
+        parentId,
+        kind: 'cluster',
+        starId: '',
+        leftId,
+        rightId,
+        mass: 2 ** height,
+        envelopeRadius: approxLever,
+        localX,
+        localY: 0,
+        angularSpeed: omega,
+        x: 0,
+        y: 0
+      })
+      build(`${id}L`, `cluster:${id}`, height - 1, -childOffset)
+      build(`${id}R`, `cluster:${id}`, height - 1, childOffset)
+    }
+    build('root', '', 4, 0)
+
+    const uni: RenderUniverse = {
+      systems: [
+        {
+          id: 1,
+          multiStar: true,
+          armIndex: 0,
+          spiralT: 1,
+          centerX: 0,
+          centerY: 0,
+          orbitRadius: 1,
+          initialAngle: 0,
+          angularSpeed: -0.0125,
+          coreAngularSpeed: nodes[0]!.angularSpeed,
+          boundingRadius: 3000,
+          starIds: stars.map(s => s.id)
+        }
+      ],
+      stars,
+      nodes,
+      planets: [],
+      comets: [],
+      gravityLinks: [],
+      systemsEnvelopeRadius: 3000,
+      maxSpiralT: 4.2,
+      galacticAngularSpeed: -0.0125,
+      totalResourceCount: stars.length,
+      bounds: { minX: -3000, maxX: 3000, minY: -3000, maxY: 3000 },
+      topologyHash: 'deep-60hz-bound'
+    }
+
+    const dt = 1 / 60
+    const prev = evaluateUniversePositions(uni, 0)
+    const next = evaluateUniversePositions(uni, dt)
+    let maxStep = 0
+    for (const s of stars) {
+      const p0 = prev.stars.get(s.id)!
+      const p1 = next.stars.get(s.id)!
+      const step = Math.hypot(p1.x - p0.x, p1.y - p0.y)
+      if (step > maxStep) maxStep = step
+    }
+    expect(maxStep).toBeLessThanOrEqual(4.0)
+  })
 })

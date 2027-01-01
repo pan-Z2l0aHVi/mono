@@ -113,7 +113,7 @@ func planetSpeedJitter(resourceID string) float64 {
 }
 
 // coreMutualAngularSpeed 按多星核包络半径与星系主旋向计算质心互绕角速度。
-// 星核半径越大角速度越慢，并钳制在 [0.036, 0.140] rad/s 内，使双星/多星互绕肉眼清晰可见且不失稳重。
+// 星核半径越大角速度越慢，并钳制在 [0.080, 0.340] rad/s 内，使双星/多星互绕肉眼清晰可见且不失稳重。
 func coreMutualAngularSpeed(innerCoreR float64, systemSpin float64) float64 {
 	if innerCoreR <= 0 {
 		return coreMinAngularSpeed * systemSpin
