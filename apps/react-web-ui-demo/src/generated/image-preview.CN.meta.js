@@ -49,7 +49,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>images</code>" },
-      { label: 'td', content: "图片列表，至少一项；每项为 <code>{ src, alt?, placeholder?, width?, height? }</code>。<code>placeholder</code> 为可选占位图（如缩略图）URL，原图加载完成前先展示，就绪后淡入覆盖；同时提供正有限数 <code>width</code> 与 <code>height</code>（原图固有像素宽高）时，原图按 <code>min(原图, 舞台)</code> 渲染且占位图与其精确对齐；带 <code>placeholder</code> 但未提供有效尺寸时，原图与占位图都按舞台 contain 拟合，避免加载前后渲染框跳变。" },
+      { label: 'td', content: "图片列表，至少一项；每项为 <code>{ src, alt?, placeholder?, width?, height? }</code>。<code>placeholder</code> 为可选占位图（如缩略图）URL，原图加载完成前先展示并居中叠加 <code>box</code> 形态加载动画，就绪后淡入覆盖；同时提供正有限数 <code>width</code> 与 <code>height</code>（原图固有像素宽高）时，原图按 <code>min(原图, 舞台)</code> 渲染且占位图与其精确对齐；带 <code>placeholder</code> 但未提供有效尺寸时，原图与占位图都按舞台 contain 拟合，避免加载前后渲染框跳变。" },
       { label: 'td', content: "<code>ImagePreviewItem[]</code>" },
       { label: 'td', content: "—" }
       ]
@@ -157,7 +157,7 @@ const meta = [
       label: 'tr',
       children: [
       { label: 'td', content: "<code>ariaLabels</code>" },
-      { label: 'td', content: "按组覆盖内置无障碍名称（预览对话框 / 关闭 / 前后切换 / 缩放 / 重置）；未提供的键回退到内置英文文案。" },
+      { label: 'td', content: "按组覆盖内置无障碍名称（预览对话框 / 关闭 / 前后切换 / 缩放 / 重置 / 加载中）；未提供的键回退到内置英文文案。" },
       { label: 'td', content: "<code>ImagePreviewAriaLabels</code>" },
       { label: 'td', content: "—" }
       ]
