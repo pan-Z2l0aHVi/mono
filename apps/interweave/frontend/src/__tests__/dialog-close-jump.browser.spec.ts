@@ -13,6 +13,10 @@ import ReplaceResourceDialog from '@/app/components/app-layout/components/replac
 import SyncFoldersExclusionsDialog from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/components/sync-folders-exclusions-dialog/index.vue'
 import SettingsDialog from '@/app/components/app-layout/components/settings-dialog/index.vue'
 import RestoreDialog from '@/components/restore-dialog/index.vue'
+import type {
+  McpSettingsLibrarySubPage as LibrarySubPage,
+  McpSettingsTab as SettingsTab
+} from '@/composables/use-mcp-ui-filter-sync'
 import type { LibraryRuntime, SourceLocationConflictDTO, SyncFolderDTO } from '@/services/library'
 import type { ResourceSourceView, ResourceView } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
@@ -70,7 +74,21 @@ describe('Dialog 退场保活（防关闭瞬间跳变）', () => {
   it('SettingsDialog 从资源库子页关闭时，退场期间保留「返回上级」标题与子页内容，重开后才复位', async () => {
     await page.viewport(1280, 720)
     const open = ref(true)
-    const host = mountInBody(() => h(SettingsDialog, { open: open.value }))
+    const tab = ref<SettingsTab>('general')
+    const librarySubPage = ref<LibrarySubPage>('root')
+    const host = mountInBody(() =>
+      h(SettingsDialog, {
+        open: open.value,
+        tab: tab.value,
+        librarySubPage: librarySubPage.value,
+        'onUpdate:tab': (next: SettingsTab) => {
+          tab.value = next
+        },
+        'onUpdate:librarySubPage': (next: LibrarySubPage) => {
+          librarySubPage.value = next
+        }
+      })
+    )
     await nextTick()
 
     const settings = useSettingsStore()
@@ -105,7 +123,9 @@ describe('Dialog 退场保活（防关闭瞬间跳变）', () => {
 
     await closedPromise
 
-    // 重开后回到「常规」根节点。
+    // 宿主手动重开时复位到「常规」根节点（与 AppLayout.openSettingsManually 一致）。
+    tab.value = 'general'
+    librarySubPage.value = 'root'
     open.value = true
     await nextTick()
     await waitForSettledOpen(dialogHost)
