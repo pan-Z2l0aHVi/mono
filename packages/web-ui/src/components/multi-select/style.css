@@ -117,23 +117,25 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :host(:not([disabled], [data-form-disabled])) .multi-select-control:hover {
+  :host(:not([disabled], [data-form-disabled])) .multi-select-control:hover:not(:has(:where(.token-label:hover))) {
     background-color: var(--wui-multi-select-bg-hover);
   }
 
-  :host(:not([disabled], [data-form-disabled])) .multi-select-control.wui-glass:hover {
+  :host(:not([disabled], [data-form-disabled]))
+    .multi-select-control.wui-glass:hover:not(:has(:where(.token-label:hover))) {
     backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
       brightness(var(--wui-internal-glass-brightness-hover));
   }
 }
 
-:host(:not([disabled], [data-form-disabled])) .multi-select-control:active,
-:host([open]:not([disabled], [data-form-disabled])) .multi-select-control {
+:host([open]:not([disabled], [data-form-disabled])) .multi-select-control,
+:host(:not([disabled], [data-form-disabled])) .multi-select-control:active:not(:has(:where(.token-label:active))) {
   background-color: var(--wui-multi-select-bg-active);
 }
 
-:host(:not([disabled], [data-form-disabled])) .multi-select-control.wui-glass:active,
-:host([open]:not([disabled], [data-form-disabled])) .multi-select-control.wui-glass {
+:host([open]:not([disabled], [data-form-disabled])) .multi-select-control.wui-glass,
+:host(:not([disabled], [data-form-disabled]))
+  .multi-select-control.wui-glass:active:not(:has(:where(.token-label:active))) {
   backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
     brightness(var(--wui-internal-glass-brightness-active));
 }

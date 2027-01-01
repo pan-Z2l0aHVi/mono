@@ -169,6 +169,9 @@ dialog::backdrop {
   pointer-events: auto;
   user-select: none;
 
+  position: relative;
+  z-index: 1;
+
   display: block;
 
   max-width: 100%;
@@ -187,6 +190,13 @@ dialog::backdrop {
 
   -webkit-user-drag: none;
 
+  /* 带 placeholder 时原图直接保持 opacity: 1 叠在占位图上方，不加 decoding="async"，
+     利用浏览器流式解码从上到下自然覆盖占位图（对齐 progressive-image 语义）。 */
+  &.has-placeholder {
+    opacity: 1;
+    transition: transform var(--wui-duration-trigger, 160ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+
   /* 有占位图但未提供原图固有尺寸时，原图与占位图同按舞台 contain 拟合（见 index.ts usesStageFit）：
      两者共用同一渲染框，原图加载完成前后不会发生宽高跳变。 */
   &.is-fit-stage {
@@ -200,6 +210,7 @@ dialog::backdrop {
   user-select: none;
 
   position: absolute;
+  z-index: 0;
   inset: 0;
 
   display: block;
@@ -213,11 +224,11 @@ dialog::backdrop {
   transition: none;
 }
 
-/* 原图淡入完成后再撤掉占位图，避免透明 PNG 或淡入中途露底闪烁；延迟仅作用于隐藏方向，
-   从已加载图切到未加载图时占位图可立即显示（opacity 0→1 无延迟）。 */
+/* 原图在流式解码期间已保持 opacity: 1 覆盖占位图，@load/@error 结算后立即隐藏占位图，
+   避免透明 PNG/WebP 透过透明区继续露出底层缩略图。 */
 .wui-image-preview-placeholder.is-hidden {
   opacity: 0;
-  transition: opacity 0ms linear var(--wui-duration-trigger, 160ms);
+  transition: none;
 }
 
 .wui-image-preview-image.is-loaded {
@@ -226,6 +237,10 @@ dialog::backdrop {
 
 .wui-image-preview-stage.is-dragging .wui-image-preview-image {
   transition: opacity var(--wui-duration-trigger, 160ms) var(--wui-ease-enter, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.wui-image-preview-stage.is-dragging .wui-image-preview-image.has-placeholder {
+  transition: none;
 }
 
 /* 轮播滑入/回位：跟手结束后把 track transform 过渡到目标位（当前图滑出、相邻图入位或
@@ -239,14 +254,15 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wui-image-preview-placeholder.is-hidden {
-    transition: opacity 0ms linear var(--wui-duration-feedback, 100ms);
-  }
-
   .wui-image-preview-image,
   .wui-image-preview-stage.is-dragging .wui-image-preview-image,
   .wui-image-preview-stage.is-settling .wui-image-preview-track {
     transition: opacity var(--wui-duration-feedback, 100ms);
+  }
+
+  .wui-image-preview-image.has-placeholder,
+  .wui-image-preview-stage.is-dragging .wui-image-preview-image.has-placeholder {
+    transition: none;
   }
 }
 

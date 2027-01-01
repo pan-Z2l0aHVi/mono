@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import appScrollbarsOptions from '@greypan/app-scrollbars'
+import { fluentArrowReset20Filled } from '@greypan/icons/fluent'
 import {
   lucideArrowLeft,
   lucideChevronRight,
@@ -70,9 +71,8 @@ const settingsRowDividerClass =
 const settingsCollapseRowDividerClass =
   "before:content-[''] before:absolute before:top-0 before:inset-x-4 before:h-px before:bg-(--interweave-divider)"
 const settingsRowClass = `relative box-border flex min-h-10 items-center justify-between gap-4 px-4 py-1 ${settingsRowDividerClass}`
-const settingsResetCardClass = 'mb-3 rounded-[18px] bg-(--wui-color-surface) last:mb-0'
 const settingsResetButtonClass =
-  '[--wui-radius-control:18px] [--wui-button-px:16px] [--wui-button-color:var(--wui-color-text-secondary)] [--wui-button-focus-ring-offset:-3px] [&::part(button)]:justify-start'
+  'mb-3 self-start [--wui-button-px:14px] [--wui-button-color:var(--wui-color-text-secondary)] last:mb-0'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
 type LibrarySubPage = 'root' | 'sync' | 'rss'
@@ -593,18 +593,15 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               </web-ui-collapse>
             </div>
 
-            <div :class="settingsResetCardClass">
-              <web-ui-button
-                variant="ghost"
-                full
-                size="40"
-                data-settings-reset-section="general"
-                :class="settingsResetButtonClass"
-                @click="handleResetSection('general')"
-              >
-                恢复默认
-              </web-ui-button>
-            </div>
+            <web-ui-button
+              variant="ghost"
+              data-settings-reset-section="general"
+              :class="settingsResetButtonClass"
+              @click="handleResetSection('general')"
+            >
+              <web-ui-icon slot="prefix" :icon="fluentArrowReset20Filled" :size="15" />
+              恢复默认
+            </web-ui-button>
           </div>
 
           <div v-else-if="activeTab === 'appearance'" class="flex flex-col">
@@ -703,7 +700,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               </div>
             </div>
 
-            <p :class="settingsCaptionClass">文字</p>
+            <p :class="settingsCaptionClass">资源</p>
             <div :class="settingsGroupClass">
               <div data-settings-card-row :class="settingsRowClass">
                 <span class="text-sm text-(--wui-color-text)">文本字体大小</span>
@@ -732,10 +729,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   @change="handleCodeFontSizeChange"
                 />
               </div>
-            </div>
 
-            <p :class="settingsCaptionClass">缩略图</p>
-            <div :class="settingsGroupClass">
               <div data-settings-card-row :class="settingsRowClass">
                 <HelpTooltip
                   content="开启后，视频缩略图将从视频中随机截取一帧作为预览缓存；关闭时默认截取开头画面"
@@ -759,18 +753,15 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
               </div>
             </div>
 
-            <div :class="settingsResetCardClass">
-              <web-ui-button
-                variant="ghost"
-                full
-                size="40"
-                data-settings-reset-section="appearance"
-                :class="settingsResetButtonClass"
-                @click="handleResetSection('appearance')"
-              >
-                恢复默认
-              </web-ui-button>
-            </div>
+            <web-ui-button
+              variant="ghost"
+              data-settings-reset-section="appearance"
+              :class="settingsResetButtonClass"
+              @click="handleResetSection('appearance')"
+            >
+              <web-ui-icon slot="prefix" :icon="fluentArrowReset20Filled" :size="15" />
+              恢复默认
+            </web-ui-button>
           </div>
 
           <div v-else data-settings-library-panel class="flex min-h-0 min-w-0 flex-1 flex-col">
