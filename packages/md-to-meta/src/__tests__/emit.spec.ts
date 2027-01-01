@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { checkArtifacts, writeArtifacts, writeIfChanged } from '../node/emit'
 import type { GeneratedFile } from '../node/types'
@@ -92,5 +92,22 @@ describe('checkArtifacts', () => {
     writeArtifacts(files, dir)
     writeFileSync(path.join(dir, 'orphan.meta.js'), 'orphan\n')
     expect(() => checkArtifacts(files, dir)).toThrow(/生成物陈旧.*orphan\.meta\.js/s)
+  })
+
+  it('quiet: true 时校验通过静默，失败仍抛错', () => {
+    const dir = scratch()
+    const { files } = artifacts(dir)
+    writeArtifacts(files, dir)
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      expect(() => checkArtifacts(files, dir, { quiet: true })).not.toThrow()
+      expect(logSpy).not.toHaveBeenCalled()
+
+      writeFileSync(path.join(dir, 'button.meta.js'), 'const meta = []\n')
+      expect(() => checkArtifacts(files, dir, { quiet: true })).toThrow(/生成物与 markdown 不一致.*button\.meta\.js/s)
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 })

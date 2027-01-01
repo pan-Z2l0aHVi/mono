@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import type { UserConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTestVerbose = !['', '0', 'false'].includes(process.env.MONO_VERBOSE_LOGS ?? '')
+const isVerbose = isCI || isTestVerbose
 
 const sharedPack = {
   logLevel: isVerbose ? 'info' : 'warn',
@@ -49,8 +50,8 @@ export default {
     }
   ],
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
     // git 夹具（git-hooks-status / changeset-required）每个用例都要 spawn

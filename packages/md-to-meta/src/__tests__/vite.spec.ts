@@ -8,7 +8,7 @@ import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { resolveGenerateOptionsList } from '../node/generate'
-import { MDM_THEME_MODULE_ID, mdToMeta, mdToMetaTheme, resolveArtifactsMode } from '../vite'
+import { MDM_THEME_MODULE_ID, mdToMeta, mdToMetaTheme, resolveArtifactsMode, resolveCheckQuiet } from '../vite'
 
 function unwrapHook<F extends (...args: never[]) => unknown>(hook: F | { handler: F } | undefined, name: string): F {
   if (!hook) throw new Error(`missing ${name} hook`)
@@ -41,6 +41,17 @@ describe('resolveArtifactsMode', () => {
   it('VITEST 缺席或空串判 write', () => {
     expect(resolveArtifactsMode({})).toBe('write')
     expect(resolveArtifactsMode({ VITEST: '' })).toBe('write')
+  })
+})
+
+describe('resolveCheckQuiet', () => {
+  it('缺席、空串、0、false 时默认静默，显式开启 MONO_VERBOSE_LOGS 时输出', () => {
+    expect(resolveCheckQuiet({})).toBe(true)
+    expect(resolveCheckQuiet({ MONO_VERBOSE_LOGS: '' })).toBe(true)
+    expect(resolveCheckQuiet({ MONO_VERBOSE_LOGS: '0' })).toBe(true)
+    expect(resolveCheckQuiet({ MONO_VERBOSE_LOGS: 'false' })).toBe(true)
+    expect(resolveCheckQuiet({ MONO_VERBOSE_LOGS: '1' })).toBe(false)
+    expect(resolveCheckQuiet({ MONO_VERBOSE_LOGS: 'true' })).toBe(false)
   })
 })
 

@@ -1,4 +1,4 @@
-// cspell:ignore gomaxprocs
+// cspell:ignore gomaxprocs mmacosx mmacos
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -7,7 +7,12 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { buildGoTestInvocation, isMainModule, MAX_TURBO_GO_PARALLEL } from './run-go-test.mjs'
+import {
+  buildGoTestInvocation,
+  DEFAULT_MACOS_DEPLOYMENT_TARGET,
+  isMainModule,
+  MAX_TURBO_GO_PARALLEL
+} from './run-go-test.mjs'
 
 const scriptPath = fileURLToPath(new URL('./run-go-test.mjs', import.meta.url))
 
@@ -52,6 +57,40 @@ await test('buildGoTestInvocation clamps GOMAXPROCS under TURBO_HASH using stric
   for (const raw of ['8', '0', '-1', '2foo', '', '  ', '1.5']) {
     assert.equal(buildGoTestInvocation(['./...'], { TURBO_HASH: 'h', GOMAXPROCS: raw }).env.GOMAXPROCS, '2')
   }
+})
+
+await test('buildGoTestInvocation injects aligned macOS deployment target only on darwin', () => {
+  const linux = buildGoTestInvocation(['./...'], { PATH: '/usr/bin' }, 'linux')
+  assert.equal(linux.env.MACOSX_DEPLOYMENT_TARGET, undefined)
+  assert.equal(linux.env.CGO_CFLAGS, undefined)
+  assert.equal(linux.env.CGO_LDFLAGS, undefined)
+
+  const crossFromDarwin = buildGoTestInvocation(['./...'], { GOOS: 'linux' }, 'darwin')
+  assert.equal(crossFromDarwin.env.MACOSX_DEPLOYMENT_TARGET, undefined)
+  assert.equal(crossFromDarwin.env.CGO_CFLAGS, undefined)
+  assert.equal(crossFromDarwin.env.CGO_LDFLAGS, undefined)
+
+  const darwinDefault = buildGoTestInvocation(['./...'], {}, 'darwin')
+  assert.equal(darwinDefault.env.MACOSX_DEPLOYMENT_TARGET, DEFAULT_MACOS_DEPLOYMENT_TARGET)
+  assert.equal(darwinDefault.env.CGO_CFLAGS, `-mmacosx-version-min=${DEFAULT_MACOS_DEPLOYMENT_TARGET}`)
+  assert.equal(darwinDefault.env.CGO_LDFLAGS, `-mmacosx-version-min=${DEFAULT_MACOS_DEPLOYMENT_TARGET}`)
+
+  const darwinCustomTarget = buildGoTestInvocation(
+    ['./...'],
+    { MACOSX_DEPLOYMENT_TARGET: '14.0', CGO_CFLAGS: '  ', CGO_LDFLAGS: '-O2' },
+    'darwin'
+  )
+  assert.equal(darwinCustomTarget.env.MACOSX_DEPLOYMENT_TARGET, '14.0')
+  assert.equal(darwinCustomTarget.env.CGO_CFLAGS, '-mmacosx-version-min=14.0')
+  assert.equal(darwinCustomTarget.env.CGO_LDFLAGS, '-O2 -mmacosx-version-min=14.0')
+
+  const darwinExplicitFlags = buildGoTestInvocation(
+    ['./...'],
+    { CGO_CFLAGS: '-mmacos-version-min=13.0 -Wall', CGO_LDFLAGS: '-mmacosx-version-min=13.0' },
+    'darwin'
+  )
+  assert.equal(darwinExplicitFlags.env.CGO_CFLAGS, '-mmacos-version-min=13.0 -Wall')
+  assert.equal(darwinExplicitFlags.env.CGO_LDFLAGS, '-mmacosx-version-min=13.0')
 })
 
 await test('isMainModule handles missing argv1, matching paths, and non-matching paths', () => {

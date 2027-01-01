@@ -180,6 +180,7 @@ export default defineConfig(({ command, mode }) => {
           test: {
             name: 'jsdom',
             environment: 'jsdom',
+            setupFiles: ['./src/__tests__/setup.ts'],
             include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
             exclude: ['src/**/*.browser.spec.ts', 'src/**/*.browser.spec.tsx']
           }

@@ -193,8 +193,9 @@ void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double
         iw_task_retain_locked(task); // 阶段 1 回调持有 1 份引用
         pthread_mutex_unlock(&task->mu);
 
-        NSArray<NSString *> *keys = @[@"tracks", @"duration"];
-        [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
+        // 阶段 1a：使用 macOS 12.0+ 异步 API 加载视频轨，避免 deprecated 的同步 tracksWithMediaType:。
+        [asset loadTracksWithMediaType:AVMediaTypeVideo
+                     completionHandler:^(NSArray<AVAssetTrack *> *videoTracks, NSError *tracksErr) {
             @autoreleasepool {
                 pthread_mutex_lock(&task->mu);
                 int canceled = task->canceled;
@@ -205,19 +206,35 @@ void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double
                     return;
                 }
 
-                NSError *tracksErr = nil;
-                AVKeyValueStatus tracksStatus = [asset statusOfValueForKey:@"tracks" error:&tracksErr];
-                if (tracksStatus != AVKeyValueStatusLoaded) {
+                if (tracksErr != nil || !videoTracks || videoTracks.count == 0) {
                     iw_task_finish(task, IW_THUMB_UNSUPPORTED, NULL, 0);
                     iw_task_release(task);
                     return;
                 }
-                NSArray<AVAssetTrack *> *videoTracks = [asset tracksWithMediaType:AVMediaTypeVideo];
-                if (!videoTracks || videoTracks.count == 0) {
-                    iw_task_finish(task, IW_THUMB_UNSUPPORTED, NULL, 0);
+
+                // 阶段 1a -> 阶段 1b 交接：在锁内复检 canceled 并为 duration 回调新增独立 1 份 task 引用；
+                // 外层保留自身引用与局部 asset 引用，防止 duration 回调极快结束导致后续复检 Use-After-Free。
+                pthread_mutex_lock(&task->mu);
+                if (task->canceled) {
+                    pthread_mutex_unlock(&task->mu);
+                    iw_task_finish(task, IW_THUMB_CANCELED, NULL, 0);
                     iw_task_release(task);
                     return;
                 }
+                iw_task_retain_locked(task);
+                AVURLAsset *retainedAsset = [asset retain];
+                pthread_mutex_unlock(&task->mu);
+
+                [retainedAsset loadValuesAsynchronouslyForKeys:@[@"duration"] completionHandler:^{
+                    @autoreleasepool {
+                        pthread_mutex_lock(&task->mu);
+                        int durCanceled = task->canceled;
+                        pthread_mutex_unlock(&task->mu);
+                        if (durCanceled) {
+                            iw_task_finish(task, IW_THUMB_CANCELED, NULL, 0);
+                            iw_task_release(task);
+                            return;
+                        }
 
                 NSMutableArray<NSValue *> *times = [NSMutableArray arrayWithCapacity:3];
                 NSError *durErr = nil;
@@ -364,7 +381,21 @@ void *iw_start_video_thumb(const char *pathOrURL, int isURL, int maxEdge, double
                     }
                 }];
 
-                // 释放阶段 1 回调持有的引用。
+                        // 释放阶段 1b 回调持有的引用。
+                        iw_task_release(task);
+                    }
+                }];
+
+                // 封闭 cancelLoading TOCTOU 窗口：若解锁与发起 duration 加载之间已被取消，补调 cancelLoading。
+                pthread_mutex_lock(&task->mu);
+                int postCanceled = task->canceled;
+                pthread_mutex_unlock(&task->mu);
+                if (postCanceled) {
+                    [retainedAsset cancelLoading];
+                }
+                [retainedAsset release];
+
+                // 释放阶段 1a 回调持有的引用。
                 iw_task_release(task);
             }
         }];

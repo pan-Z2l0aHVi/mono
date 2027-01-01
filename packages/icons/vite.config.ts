@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import type { UserConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTestVerbose = !['', '0', 'false'].includes(process.env.MONO_VERBOSE_LOGS ?? '')
+const isVerbose = isCI || isTestVerbose
 
 export default {
   // 保持单对象字面量（禁止改为数组）：scripts/policies/toolchain-guards.mjs 的
@@ -33,8 +34,8 @@ export default {
     tsconfig: './tsconfig.node.json'
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments',
     // 仅运行 vitest 单测，隔离由 test-scripts 独立执行的 scripts/build-icons.test.mjs。

@@ -6,7 +6,7 @@
 
 - **走 Turbo 保证 `^build`**：可构建包的 build/test 用 `pnpm exec turbo <task> --filter=@greypan/<name>`（裸 `pnpm --filter` 会绕过上游 `dist`）；包内非 turbo 脚本才用 `pnpm --filter`。
 - **发包产物核验**：改公开包 `exports`/`files`/`sideEffects`/依赖/`license` 或构建输出后跑 `pnpm run check-pack`；包级 `turbo.json` 覆写 `env`/`dependsOn`/`inputs` 时须用 `"$TURBO_EXTENDS$"` 继承（`turbo-cache-invariant` 守卫）。本地模拟 CI 无 sourcemap 发包运行 `CI=true pnpm exec turbo build --filter='./packages/*' && CI=true pnpm run check-pack`。全仓 `vite.config.ts` 将空串/`0`/`false` 均视作非 CI（已依赖 `@greypan/monorepo-kit` 的包/应用复用 `resolveBuildEnv()` / `resolveAppLogLevel()` / `baseTestConfig()`）。
-- **静默与全量日志**：本地默认 `warn` 静默资产清单；需完整产物体积表时传 `MONO_VERBOSE_LOGS=1 pnpm exec turbo build --force --filter=@greypan/<name>`（热缓存须 `--force`）。
+- **静默与全量日志**：构建期本地默认 `warn` 静默资产清单（`CI` 或 `MONO_VERBOSE_LOGS` 开启时输出完整体积表）；测试期本地与 CI 均默认紧凑（`agent` reporter + `silent: 'passed-only'`），仅显式开启 `MONO_VERBOSE_LOGS` 时展开（`CI` 与 `MONO_VERBOSE_LOGS` 均将空串/`0`/`false` 视作关闭）。需完整产物体积表或全量测试日志时传 `MONO_VERBOSE_LOGS=1 pnpm exec turbo <build|test> --force --filter=@greypan/<name>`（热缓存须 `--force`）。
 
 ## Demo 开发与打包陷阱
 

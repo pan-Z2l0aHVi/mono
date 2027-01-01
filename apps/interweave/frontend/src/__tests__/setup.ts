@@ -55,12 +55,19 @@ if (!Element.prototype.animate) {
   Element.prototype.animate = () => fromPartial<Animation>({ id: '', cancel() {}, finished: Promise.resolve() })
 }
 
-// jsdom 不实现 HTMLMediaElement 的媒体控制方法，默认会向 stderr 输出 Not implemented 噪声。
+// jsdom 不实现 HTMLMediaElement 的媒体控制方法与 HTMLCanvasElement#getContext，默认会向 stderr 输出 Not implemented 噪声。
 if (typeof HTMLMediaElement !== 'undefined') {
   Object.defineProperties(HTMLMediaElement.prototype, {
     play: { value: () => Promise.resolve(), configurable: true, writable: true },
     pause: { value: () => {}, configurable: true, writable: true },
     load: { value: () => {}, configurable: true, writable: true }
+  })
+}
+if (typeof HTMLCanvasElement !== 'undefined') {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: () => null
   })
 }
 

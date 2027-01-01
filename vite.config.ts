@@ -1,7 +1,7 @@
 import type { UserConfig } from 'vite-plus'
 
 const isCI = !['', '0', 'false'].includes(process.env.CI ?? '')
-const isVerbose = isCI || Boolean(process.env.MONO_VERBOSE_LOGS)
+const isTestVerbose = !['', '0', 'false'].includes(process.env.MONO_VERBOSE_LOGS ?? '')
 
 const INTERWEAVE_SRC_FILES = ['apps/interweave/frontend/src/**/*.{js,mjs,cjs,ts,jsx,tsx,vue}']
 const APP_SRC_FILES = [
@@ -434,8 +434,8 @@ export default {
       'pnpm exec cspell --cache --cache-strategy content --no-progress --no-must-find-files'
   },
   test: {
-    reporters: isVerbose ? ['default'] : ['agent'],
-    silent: isVerbose ? false : 'passed-only',
+    reporters: isTestVerbose ? ['default'] : ['agent'],
+    silent: isTestVerbose ? false : 'passed-only',
     env: { CI: isCI ? 'true' : '' },
     attachmentsDir: '.vitest-attachments'
   }

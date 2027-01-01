@@ -35,6 +35,7 @@ export function exec(command: string, args: readonly string[], options: ExecOpti
     const stdout = execFileSync(command, [...args], {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
       ...options
     })
     return { ok: true, stdout }

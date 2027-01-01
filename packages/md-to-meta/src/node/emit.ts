@@ -70,7 +70,7 @@ export function writeArtifacts(files: GeneratedFile[], output: string): void {
  * 抄第二份（两份配置必然漂移）。在这里分叉，配置只有一份，断言贴在真正会漂移的那个动作上。
  * 测试期不改盘还有第二个好处：`?raw` 与页面上的 `<pre>` 钉的就是 git 里那份字节，不是刚生成的。
  */
-export function checkArtifacts(files: GeneratedFile[], output: string): void {
+export function checkArtifacts(files: GeneratedFile[], output: string, options?: { readonly quiet?: boolean }): void {
   const stale = staleFiles(output, files)
   // 孤儿先报：改了文件名时「新文件不存在」那条一定会撞上来，可它只说得出缺哪份，说不出上一轮那份
   // 还赖在盘上。先报孤儿，一次运行就把改名这件事的两侧都讲完。
@@ -86,5 +86,7 @@ export function checkArtifacts(files: GeneratedFile[], output: string): void {
     if (actual !== file.content)
       fail(`生成物与 markdown 不一致：${file.path}。改完 markdown 必须重新生成产物，不能手改产物`)
   }
-  console.log(`[md-to-meta] 生成物校验通过：${files.length} 个文件与 markdown 一致`)
+  if (!options?.quiet) {
+    console.log(`[md-to-meta] 生成物校验通过：${files.length} 个文件与 markdown 一致`)
+  }
 }
