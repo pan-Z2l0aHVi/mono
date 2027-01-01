@@ -26,8 +26,7 @@ const SECTION_LABELS: Record<NavSectionId, string> = {
 }
 
 const SHELL_DESCRIPTIONS: Record<string, string> = {
-  '/home':
-    '@greypan/web-ui 基于 Web Components 与 Lit 的跨框架现代 UI 组件库 Vue 3 交互文档与活体示例，涵盖 37+ 原子控件与无障碍支持。',
+  '/home': '基于 Vue 3 开发的 Web UI 组件库演示文档，组件一览无余。',
   '/components': '@greypan/web-ui 组件视觉矩阵总览（Vue 3）：一页浏览通用、表单、展示与反馈全量原子组件实时效果。',
   '/getting-started': '@greypan/web-ui 快速开始指南（Vue 3）：安装配置、按需引入、自定义主题与 Agent Skill 接入。',
   '/changelog': '@greypan/web-ui 版本更新日志与特性演进记录（Vue 3 演示站）。'

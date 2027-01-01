@@ -63,7 +63,7 @@ export function resolveDevKitRouteSeoMeta(input: DevKitRouteSeoMetaInput): DevKi
       title: isEn ? 'Overview · Dev Kit' : '总览 · Dev Kit',
       description: isEn
         ? 'GreyPan Dev Kit documentation for zero-dependency TypeScript libraries and Vite plugins: @greypan/js-kit, @greypan/browser-kit, deps-reload, unplugin-web-components, and codeblock-sandbox.'
-        : 'GreyPan Dev Kit 零框架依赖 TypeScript 工具库与构建插件文档中心：涵盖 @greypan/js-kit、@greypan/browser-kit、deps-reload、unplugin-web-components 与 codeblock-sandbox。'
+        : '前端开发工程套件。'
     }
   }
 

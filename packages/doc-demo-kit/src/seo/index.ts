@@ -154,7 +154,7 @@ export function resolveWebUiRouteSeoDescription(input: WebUiRouteSeoDescriptionI
   if (normalizedPath === '/' || normalizedPath === '/home') {
     return isEn
       ? `@greypan/web-ui interactive ${framework} documentation and live demos for 37+ cross-framework Web Components with light/dark themes and accessibility support.`
-      : `@greypan/web-ui 基于 Web Components 与 Lit 的跨框架现代 UI 组件库 ${framework} 交互文档与活体示例，涵盖 37+ 原子控件与无障碍支持。`
+      : `基于 ${framework} 开发的 Web UI 组件库演示文档，组件一览无余。`
   }
 
   if (normalizedPath === '/components') {

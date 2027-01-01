@@ -23,8 +23,7 @@ export const DEV_KIT_CANONICAL_DOCS: readonly DevKitDocMeta[] = [
   {
     path: '/home/',
     title: '总览 · Dev Kit',
-    description:
-      'GreyPan Dev Kit 零框架依赖 TypeScript 工具库与构建插件文档中心：涵盖 @greypan/js-kit、@greypan/browser-kit、deps-reload、unplugin-web-components 与 codeblock-sandbox。',
+    description: '前端开发工程套件。',
     pkg: 'dev-kit',
     section: '概览'
   },

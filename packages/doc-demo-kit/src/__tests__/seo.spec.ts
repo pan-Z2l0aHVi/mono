@@ -115,7 +115,7 @@ describe('resolveWebUiRouteSeoDescription', () => {
     expect(enHome).not.toMatch(/[\u4e00-\u9fff]/)
     expect(zhHome).toContain('React 19')
     expect(zhHome).toMatch(/[\u4e00-\u9fff]/)
-    expect(zhHome).toContain('@greypan/web-ui 基于 Web Components')
+    expect(zhHome).toBe('基于 React 19 开发的 Web UI 组件库演示文档，组件一览无余。')
 
     const enButton = resolveWebUiRouteSeoDescription({
       framework: 'Vue 3',

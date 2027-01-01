@@ -83,7 +83,9 @@ describe('official-website file-based sub-routes', () => {
     const { container } = renderWithRouter(router)
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
     expect(document.title).toContain('Interweave')
-    expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toContain('Interweave')
+    expect(document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content).toBe(
+      '文件留在原地，灵感织成星图。'
+    )
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href')).toMatch(
       /interweave\/logo\.png$/
     )
