@@ -231,7 +231,7 @@ function commit() {
           已自动跳过 {{ unavailableCount }} 个不可用资源
         </p>
         <p v-if="hiddenSelectedCount > 0" data-batch-tags-hidden-hint class="m-0 tabular-nums">
-          含 {{ hiddenSelectedCount }} 个当前筛选未显示的已选资源
+          含 {{ hiddenSelectedCount }} 个当前筛选未显示的可用已选资源
         </p>
       </div>
 

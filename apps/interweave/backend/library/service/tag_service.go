@@ -108,17 +108,21 @@ func (s *TagService) SetResourceTags(ctx context.Context, resourceID string, tag
 	return resourceViewToDTOWithURLs(view, s.urls), nil
 }
 
+func newEmptyBatchTagMutationResultDTO() BatchTagMutationResultDTO {
+	return BatchTagMutationResultDTO{
+		UpdatedResources:      []ResourceDTO{},
+		FailedIDs:             []string{},
+		FailedItems:           []BatchTagMutationFailureDTO{},
+		SkippedUnavailableIDs: []string{},
+		SkippedProtectedTags:  []string{},
+	}
+}
+
 // BatchAddTagsToResources 为多个可用资源批量追加标签，返回更新后的完整 ResourceDTO 及跳过/失败明细。
 func (s *TagService) BatchAddTagsToResources(ctx context.Context, resourceIDs []string, tagNames []string) (BatchTagMutationResultDTO, error) {
 	res, err := s.core.BatchAddTagsToResources(ctx, resourceIDs, tagNames)
 	if err != nil {
-		return BatchTagMutationResultDTO{
-			UpdatedResources:      []ResourceDTO{},
-			FailedIDs:             []string{},
-			FailedItems:           []BatchTagMutationFailureDTO{},
-			SkippedUnavailableIDs: []string{},
-			SkippedProtectedTags:  []string{},
-		}, s.mapError(err)
+		return newEmptyBatchTagMutationResultDTO(), s.mapError(err)
 	}
 	return s.toBatchTagMutationResultDTO(res), nil
 }
@@ -127,13 +131,7 @@ func (s *TagService) BatchAddTagsToResources(ctx context.Context, resourceIDs []
 func (s *TagService) BatchRemoveTagsFromResources(ctx context.Context, resourceIDs []string, tagNames []string) (BatchTagMutationResultDTO, error) {
 	res, err := s.core.BatchRemoveTagsFromResources(ctx, resourceIDs, tagNames)
 	if err != nil {
-		return BatchTagMutationResultDTO{
-			UpdatedResources:      []ResourceDTO{},
-			FailedIDs:             []string{},
-			FailedItems:           []BatchTagMutationFailureDTO{},
-			SkippedUnavailableIDs: []string{},
-			SkippedProtectedTags:  []string{},
-		}, s.mapError(err)
+		return newEmptyBatchTagMutationResultDTO(), s.mapError(err)
 	}
 	return s.toBatchTagMutationResultDTO(res), nil
 }

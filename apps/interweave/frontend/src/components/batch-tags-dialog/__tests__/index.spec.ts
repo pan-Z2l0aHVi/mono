@@ -82,7 +82,7 @@ describe('BatchTagsDialog', () => {
     expect(summary?.textContent).toContain('将为 2 个资源添加标签')
     expect(host.querySelector('[data-batch-tags-unavailable-hint]')?.textContent).toContain('已自动跳过 1 个不可用资源')
     expect(host.querySelector('[data-batch-tags-hidden-hint]')?.textContent).toContain(
-      '含 1 个当前筛选未显示的已选资源'
+      '含 1 个当前筛选未显示的可用已选资源'
     )
 
     const submitButton = [...host.querySelectorAll('web-ui-button')].find(btn => btn.textContent?.includes('添加标签'))

@@ -3823,8 +3823,8 @@ msgstr "已自动跳过 {0} 个不可用资源"
 
 #. 0: hiddenSelectedCount
 #: src/components/batch-tags-dialog/index.vue
-msgid "含 {0} 个当前筛选未显示的已选资源"
-msgstr "含 {0} 个当前筛选未显示的已选资源"
+msgid "含 {0} 个当前筛选未显示的可用已选资源"
+msgstr "含 {0} 个当前筛选未显示的可用已选资源"
 
 #: src/components/batch-tags-dialog/index.vue
 msgid "所选可用资源暂无可移除标签"
