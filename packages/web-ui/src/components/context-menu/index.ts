@@ -6,6 +6,12 @@ import touchStyle from '@/assets/touch.css?inline'
 import { customElement } from '@/shared/custom-element'
 import { UserChangeController } from '@/shared/events/user-change'
 import {
+  type FocusModality,
+  getCurrentFocusModality,
+  installPointerFocusSuppression,
+  runWithPointerFocusSuppressed
+} from '@/shared/focus/pointer-focus'
+import {
   createMenuPortalOverlay,
   createMenuSession,
   getMenuItemFromEvent,
@@ -92,6 +98,8 @@ export class WebUiContextMenu extends LitElement {
   private readonly _userOpenChange = new UserChangeController()
   private _shouldOpenInstantly = true
   private _suppressInitialFocusVisible = true
+  private _openModality: FocusModality | undefined
+  private _lastKeyboardContextKeyAt = 0
   private readonly _menuPositionGeneration = defineOverlayPositioningGeneration().make()
 
   private readonly _session = createMenuSession<MenuPortalOverlay>({
@@ -148,6 +156,7 @@ export class WebUiContextMenu extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
+    installPointerFocusSuppression()
     this._session.connect()
     this.addEventListener('contextmenu', this._onContextMenu)
     this.addEventListener('keydown', this._onKeydown)
@@ -183,6 +192,8 @@ export class WebUiContextMenu extends LitElement {
     this._menuPositionGeneration.invalidate()
     this._session.disconnect()
     this._closeScrim()
+    this._openModality = undefined
+    this._lastKeyboardContextKeyAt = 0
     this._isOpen = false
     this._cancelLongPress()
     this._longPressOpenedAt = null
@@ -228,7 +239,8 @@ export class WebUiContextMenu extends LitElement {
    * @returns 无返回值；命令式打开不派发 `open-change` 事件。
    */
   openAt(x: number, y: number) {
-    this._openAt(x, y, true, true)
+    const modality = getCurrentFocusModality()
+    this._openAt(x, y, true, modality === 'pointer', false, modality)
   }
 
   private _openAt(
@@ -236,7 +248,8 @@ export class WebUiContextMenu extends LitElement {
     y: number,
     isInstant: boolean,
     suppressFocusVisible: boolean,
-    centerOnPressPoint = false
+    centerOnPressPoint = false,
+    openModality: FocusModality = suppressFocusVisible ? 'pointer' : 'keyboard'
   ): boolean {
     if (this.disabled) return false
     this._x = x
@@ -245,6 +258,7 @@ export class WebUiContextMenu extends LitElement {
     this._suppressInitialFocusVisible = suppressFocusVisible
     this._centerOnPressPoint = centerOnPressPoint
     if (this._isOpen) {
+      this._openModality = openModality
       if (this._session.getRootSurface()) {
         this._menuPositionGeneration.invalidate()
         this._session.open({
@@ -255,6 +269,7 @@ export class WebUiContextMenu extends LitElement {
       }
       return false
     }
+    this._openModality = openModality
     this._isOpen = true
     this._menuItemActivationEvent = null
     return true
@@ -368,7 +383,11 @@ export class WebUiContextMenu extends LitElement {
     scrim.addEventListener('click', this._onScrimClick)
     scrim.addEventListener('cancel', this._onScrimCancel)
     this._scrimParent().append(scrim)
-    scrim.showModal()
+    if (this._openModality === 'pointer') {
+      runWithPointerFocusSuppressed(() => scrim.showModal())
+    } else {
+      scrim.showModal()
+    }
     registerModalLayer(scrim)
     this._scrim = scrim
     return scrim
@@ -378,19 +397,32 @@ export class WebUiContextMenu extends LitElement {
     return findNearestTheme(this)?.getOverlayRoot() ?? document.body
   }
 
+  private _closeScrimElement(scrim: HTMLDialogElement) {
+    if (!scrim.open) return
+    if (this._openModality === 'pointer') {
+      runWithPointerFocusSuppressed(() => scrim.close())
+    } else {
+      scrim.close()
+    }
+  }
+
   private _closeScrim() {
     const scrim = this._scrim
-    if (!scrim) return
     this._scrim = undefined
-    if (scrim.open) scrim.close()
-    unregisterModalLayer(scrim)
-    scrim.remove()
+    if (scrim) {
+      this._closeScrimElement(scrim)
+      unregisterModalLayer(scrim)
+      scrim.remove()
+    }
+    this._openModality = undefined
   }
 
   private _releaseScrimModality() {
     const scrim = this._scrim
-    if (scrim?.open) scrim.close()
-    if (scrim) unregisterModalLayer(scrim)
+    if (scrim) {
+      this._closeScrimElement(scrim)
+      unregisterModalLayer(scrim)
+    }
   }
 
   private _onScrimClick = (e: MouseEvent) => {
@@ -466,7 +498,7 @@ export class WebUiContextMenu extends LitElement {
       this._longPressOrigin = undefined
       if (this._isOpen) return
       this._longPressOpenedAt = performance.now()
-      if (this._openAt(origin.x, origin.y, false, true, true)) {
+      if (this._openAt(origin.x, origin.y, false, true, true, 'pointer')) {
         this._userOpenChange.mark()
         this._longPressGestureOpenedMenu = true
       }
@@ -566,7 +598,18 @@ export class WebUiContextMenu extends LitElement {
       return
     }
     e.preventDefault()
-    if (this._openAt(e.clientX, e.clientY, false, true)) this._userOpenChange.mark()
+    const isPointerContextMenu =
+      e.button === 2 || (typeof PointerEvent !== 'undefined' && e instanceof PointerEvent && e.pointerType !== '')
+    const isRecentKeyboardContextKey =
+      this._lastKeyboardContextKeyAt > 0 && Date.now() - this._lastKeyboardContextKeyAt <= 1000
+    this._lastKeyboardContextKeyAt = 0
+    const isKeyboardContextMenu =
+      !isPointerContextMenu &&
+      getCurrentFocusModality() === 'keyboard' &&
+      (isRecentKeyboardContextKey ||
+        (typeof PointerEvent !== 'undefined' && e instanceof PointerEvent && e.pointerType === ''))
+    const modality: FocusModality = isKeyboardContextMenu ? 'keyboard' : 'pointer'
+    if (this._openAt(e.clientX, e.clientY, false, modality === 'pointer', false, modality)) this._userOpenChange.mark()
   }
 
   private _onContextMenuOutside = (e: MouseEvent) => {
@@ -634,7 +677,7 @@ export class WebUiContextMenu extends LitElement {
       this._spaceTimer = undefined
       if (this._spaceTarget !== target || this.disabled || !target.isConnected) return
       const rect = target.getBoundingClientRect()
-      this._spaceOpened = this._openAt(rect.left, rect.bottom, true, false)
+      this._spaceOpened = this._openAt(rect.left, rect.bottom, true, false, false, 'keyboard')
       if (this._spaceOpened) this._userOpenChange.mark()
     }, DEFAULT_LONG_PRESS_DELAY)
   }
@@ -688,14 +731,20 @@ export class WebUiContextMenu extends LitElement {
   private _onKeydown = (e: KeyboardEvent) => {
     if (this.disabled) return
 
+    if (e.key === 'F10' && e.shiftKey) {
+      this._lastKeyboardContextKeyAt = Date.now()
+      return
+    }
+
     if (e.key === 'ContextMenu') {
       e.preventDefault()
       const focused = document.activeElement
       if (focused && focused !== document.body) {
         const rect = focused.getBoundingClientRect()
-        if (this._openAt(rect.left, rect.bottom, true, false)) this._userOpenChange.mark()
+        if (this._openAt(rect.left, rect.bottom, true, false, false, 'keyboard')) this._userOpenChange.mark()
       } else {
-        if (this._openAt(window.innerWidth / 2, window.innerHeight / 2, true, false)) this._userOpenChange.mark()
+        if (this._openAt(window.innerWidth / 2, window.innerHeight / 2, true, false, false, 'keyboard'))
+          this._userOpenChange.mark()
       }
       return
     }

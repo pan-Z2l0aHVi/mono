@@ -4,6 +4,7 @@ import { property } from 'lit/decorators.js'
 
 import touchStyle from '@/assets/touch.css?inline'
 import { customElement } from '@/shared/custom-element'
+import { type FocusModality, installPointerFocusSuppression } from '@/shared/focus/pointer-focus'
 import {
   createMenuPortalOverlay,
   createMenuSession,
@@ -24,7 +25,8 @@ import {
 import {
   TOUCH_OUTSIDE_CLICK_DEDUPE_MS,
   TOUCH_OUTSIDE_MOVE_THRESHOLD,
-  defineTriggerController
+  defineTriggerController,
+  resolveTriggerFocusModality
 } from '@/shared/overlay/trigger-controller'
 
 import style from './style.css?inline'
@@ -145,6 +147,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
   }
   private _shouldOpenInstantly = true
   private _suppressInitialFocusVisible = true
+  private _pendingOpenModality: FocusModality | undefined
 
   private readonly _triggerController = defineTriggerController({
     host: this,
@@ -167,7 +170,8 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
         notify: meta.notify,
         suppressFocusVisible: meta.source === 'imperative' ? true : !meta.instant,
         takeFocus: this._nextOpenTakeFocus ?? meta.source !== 'hover',
-        automatic: meta.automatic
+        automatic: meta.automatic,
+        openModality: resolveTriggerFocusModality(meta)
       }),
     requestClose: meta => this._closeAll(meta.notify)
   })
@@ -263,6 +267,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
 
   override connectedCallback() {
     super.connectedCallback()
+    installPointerFocusSuppression()
     this._session.connect()
     this._triggerController.connect()
     this.addEventListener('keydown', this._onKeydown)
@@ -290,6 +295,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     this._pendingFocusOutCheck = undefined
     this._focusOutGeneration++
     this._pendingTabNavigation = undefined
+    this._pendingOpenModality = undefined
     this.removeEventListener('keydown', this._onKeydown)
     window.removeEventListener('keydown', this._onTabKeydown)
     document.removeEventListener('pointerdown', this._onPointerDown, true)
@@ -311,6 +317,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
       } else {
         this._focusOutGeneration++
         this._suppressInitialFocusVisible = true
+        this._pendingOpenModality = undefined
         const skipFocusRestore = this._skipFocusRestoreOnClose
         this._skipFocusRestoreOnClose = false
         this._session.close({ skipFocusRestore })
@@ -342,12 +349,15 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     const focusFirst = takeFocus && this._takeFocusOnOpen
     const isInstant = this._shouldOpenInstantly
     const suppressFocusVisible = this._suppressInitialFocusVisible
+    const openModality = this._pendingOpenModality
     this._takeFocusOnOpen = true
     this._shouldOpenInstantly = true
+    this._pendingOpenModality = undefined
     this._session.open({
       isInstant,
       takeFocus: focusFirst,
-      suppressFocusVisible
+      suppressFocusVisible,
+      openModality
     })
   }
 
@@ -376,6 +386,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     suppressFocusVisible: boolean
     takeFocus: boolean
     automatic: boolean
+    openModality: FocusModality
   }) {
     if (this.disabled || this._openValue) return
     const hasContent = this._session.hasContent()
@@ -383,6 +394,7 @@ export class WebUiDropdown extends defineOverlayDelayProps(LitElement) {
     this._shouldOpenInstantly = options.isInstant
     this._suppressInitialFocusVisible = options.suppressFocusVisible
     this._takeFocusOnOpen = options.takeFocus
+    this._pendingOpenModality = options.openModality
     // panel 要等一帧才建好，而 Escape 可能在这之前到达：先用宿主占位 claim。
     this._session.claimPlaceholder()
     this._applyOpen(options.notify)

@@ -1,18 +1,19 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
+  getCurrentFocusModality,
   installPointerFocusSuppression,
   resetPointerFocusState,
+  runWithPointerFocusSuppressed,
   syncPointerFocusForActiveElement
 } from '../pointer-focus'
 
 /**
  * 指针输入后的 focus ring 抑制（政策第 3 条「可访问性契约」）。
  *
- * Safari 等引擎在指针点击后仍让 `:focus-visible` 命中新聚焦元素，于是点击打开
- * drawer/dialog 时内部 button 会冒出 focus ring；键盘导航则必须看得见。断言全部落在
- * `data-wui-pointer-focus` 这一**公开标记**上——组件样式（button / switch / slider）
- * 就是消费它来透明化 focus ring 的，删掉任一分支都会让对应样式失效。
+ * Safari 等引擎在指针点击后仍让 `:focus-visible` 命中新聚焦元素，于是点击打开/关闭
+ * drawer/dialog/context-menu/dropdown/popover 时会冒出 focus ring；键盘导航则必须看得见。
+ * 断言全部落在 `data-wui-pointer-focus` 这一公开标记与模态契约上。
  */
 let dispose = () => {}
 
@@ -23,6 +24,7 @@ beforeAll(() => {
 afterAll(() => dispose())
 
 afterEach(() => {
+  vi.useRealTimers()
   resetPointerFocusState()
   document.body.replaceChildren()
 })
@@ -41,6 +43,7 @@ describe('pointer focus suppression', () => {
     const button = mountFocusTarget()
 
     document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    expect(getCurrentFocusModality()).toBe('pointer')
     button.focus()
 
     expect(button.dataset.wuiPointerFocus).toBe('true')
@@ -50,21 +53,79 @@ describe('pointer focus suppression', () => {
     const button = mountFocusTarget()
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }))
+    expect(getCurrentFocusModality()).toBe('keyboard')
     button.focus()
 
     expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
   })
 
-  it('指针按下之后键盘导航会立即清除当前焦点标记', () => {
+  it('指针按下之后键盘导航会立即清除当前焦点标记，但 Escape 不清除', () => {
     const button = mountFocusTarget()
 
     document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
     button.focus()
     expect(button.dataset.wuiPointerFocus).toBe('true')
 
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    expect(button.dataset.wuiPointerFocus).toBe('true')
+
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }))
     expect(document.activeElement).toBe(button)
     expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
+  })
+
+  it('ContextMenu 与 Shift+F10 立即切回 keyboard 模态并清除标记，单独 F10 不误清', () => {
+    const button = mountFocusTarget()
+
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    button.focus()
+    expect(button.dataset.wuiPointerFocus).toBe('true')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', bubbles: true, composed: true }))
+    expect(getCurrentFocusModality()).toBe('pointer')
+    expect(button.dataset.wuiPointerFocus).toBe('true')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, composed: true }))
+    expect(getCurrentFocusModality()).toBe('keyboard')
+    expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
+
+    button.blur()
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    button.focus()
+    expect(button.dataset.wuiPointerFocus).toBe('true')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, composed: true }))
+    expect(getCurrentFocusModality()).toBe('keyboard')
+    expect(button.hasAttribute('data-wui-pointer-focus')).toBe(false)
+  })
+
+  it('runWithPointerFocusSuppressed 绕过 1000ms 时间窗并支持嵌套与异常安全释放', () => {
+    vi.useFakeTimers()
+    const first = mountFocusTarget()
+    const second = mountFocusTarget()
+
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, isPrimary: true }))
+    vi.advanceTimersByTime(5000)
+    expect(getCurrentFocusModality()).toBe('keyboard')
+
+    runWithPointerFocusSuppressed(() => {
+      runWithPointerFocusSuppressed(() => {
+        first.focus()
+      })
+      // 内层退出后外层仍处于抑制深度
+      second.focus()
+    })
+    expect(second.dataset.wuiPointerFocus).toBe('true')
+
+    // 异常退出时深度计数必须安全归零，不污染后续键盘聚焦
+    expect(() =>
+      runWithPointerFocusSuppressed(() => {
+        throw new Error('boom')
+      })
+    ).toThrow('boom')
+
+    first.focus()
+    expect(first.hasAttribute('data-wui-pointer-focus')).toBe(false)
   })
 
   it('嵌套 Shadow DOM 内指针聚焦会穿透标记深层宿主，并在键盘导航后一并清除', () => {

@@ -7,6 +7,11 @@ import overlayMotion from '@/assets/overlay-motion.css?inline'
 import touchStyle from '@/assets/touch.css?inline'
 import glass from '@/classes/glass.css?inline'
 import { customElement } from '@/shared/custom-element'
+import {
+  type FocusModality,
+  installPointerFocusSuppression,
+  runWithPointerFocusSuppressed
+} from '@/shared/focus/pointer-focus'
 import { LabelledbyController } from '@/shared/labelledby-bridge'
 import { resolveBuiltinLabel } from '@/shared/locale/builtin-labels'
 import { normalizeLiteral, normalizeNumber } from '@/shared/normalize'
@@ -107,6 +112,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
   private _panelResizeObserver: ResizeObserver | null = null
   private _capSyncMutations: MutationObserver[] = []
   private _capSyncOnResize: (() => void) | null = null
+  private _openModality: FocusModality | undefined
 
   private readonly _declarative: DeclarativeOverlayApi = defineDeclarativeOverlay().make({
     host: this,
@@ -129,7 +135,10 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
       if (portal) applyOverlayVariables(portal.panel, this, ['--wui-popover-padding', '--wui-popover-max-height'])
       this._startPanelCapSync()
     },
-    onOpenEffect: () => this._focusPanel(),
+    onOpenEffect: openModality => {
+      this._openModality = openModality
+      this._focusPanel()
+    },
     onCloseEffect: () => this._returnFocus(),
     onBeforeCloseOverlay: () => this._stopPanelCapSync(),
     onAfterReconfigureOpen: () => this._startPanelCapSync()
@@ -155,6 +164,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   override connectedCallback() {
     super.connectedCallback()
+    installPointerFocusSuppression()
     this._declarative.connect()
     // 打开态重连（框架 re-parent）后恢复限高同步观测；面板会话不在场时是 no-op。
     if (this.open) this._startPanelCapSync()
@@ -172,6 +182,7 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
 
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this._openModality = undefined
     this._stopPanelCapSync()
     this._declarative.disconnect()
   }
@@ -308,6 +319,8 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"]), web-ui-button:not([disabled])'
 
   private _returnFocus() {
+    const modality = this._openModality
+    this._openModality = undefined
     const panel = this._declarative.getPanel()
     if (!panel?.matches(':focus-within')) return
     const trigger = this._queryTrigger()
@@ -319,9 +332,14 @@ export class WebUiPopover extends defineOverlayDelayProps(LitElement) {
     const suppressFocusOpen = (event: FocusEvent) => {
       event.stopImmediatePropagation()
     }
+    const target = innerFocusable ?? trigger
     this.addEventListener('focusin', suppressFocusOpen, true)
     try {
-      ;(innerFocusable ?? trigger).focus()
+      if (modality === 'pointer') {
+        runWithPointerFocusSuppressed(() => target.focus())
+      } else {
+        target.focus()
+      }
     } finally {
       this.removeEventListener('focusin', suppressFocusOpen, true)
     }

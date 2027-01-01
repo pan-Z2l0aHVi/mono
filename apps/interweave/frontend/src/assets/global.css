@@ -226,6 +226,17 @@ body {
 }
 
 /*
+ * 指针交互及指针打开弹出层关闭归还焦点期间，抑制 Light DOM 的 :focus-visible 焦点环。
+ * 因本文件上方存在非分层通用 :focus-visible 规则，按 CSS Cascade Layers 规范需在此同层外
+ * 显式覆写（与 @greypan/web-ui/classes.css 双侧对齐）；按下导航/上下文键时该属性即刻清除。
+ */
+@media not (forced-colors: active) {
+  [data-wui-pointer-focus]:focus-visible {
+    outline: none;
+  }
+}
+
+/*
  * 窗口拖动区。
  *
  * macOS 的无边框窗口按元素声明拖动区：只有带 `data-window-drag` 的元素自身拖动窗口，

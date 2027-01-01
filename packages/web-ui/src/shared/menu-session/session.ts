@@ -1,3 +1,8 @@
+import {
+  type FocusModality,
+  getCurrentFocusModality,
+  runWithPointerFocusSuppressed
+} from '@/shared/focus/pointer-focus'
 import { defineOpenOverlay, type OpenOverlayHandle } from '@/shared/overlay/open-overlay'
 import { hideOverlayPresence, showOverlayPresence } from '@/shared/overlay/presence'
 import { defineScrollLockLease } from '@/shared/scroll-lock/scroll-lock'
@@ -77,6 +82,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
   let rootHandle: OpenOverlayHandle | null = null
   let rootHandleIsPlaceholder = false
   let restoreFocusTarget: HTMLElement | undefined
+  let restoreFocusModality: FocusModality | undefined
   let refreshScheduled = false
   let pendingRefreshInstant = true
   let pendingEnsureVisible = false
@@ -526,10 +532,19 @@ export function createMenuSession<TSurface extends MenuSurface>(
     if (closeGeneration !== lifecycleGeneration || isOpen || !host.isConnected || root !== currentRoot) return
 
     const shouldRestoreFocus = Boolean(manageFocusRestore && !closeOptions?.skipFocusRestore && hasFocusWithin())
+    const target = closeOptions?.restoreFocusTo ?? restoreFocusTarget
+    const modality = restoreFocusModality
+    restoreFocusTarget = undefined
+    restoreFocusModality = undefined
     beforeRootCleanup?.(currentRoot)
     cleanupClosedMenu()
-    if (shouldRestoreFocus) (closeOptions?.restoreFocusTo ?? restoreFocusTarget)?.focus()
-    restoreFocusTarget = undefined
+    if (shouldRestoreFocus && target) {
+      if (modality === 'pointer') {
+        runWithPointerFocusSuppressed(() => target.focus())
+      } else {
+        target.focus()
+      }
+    }
   }
 
   function hasFocusWithin(): boolean {
@@ -570,6 +585,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       openedWithContent = hasContent()
       if (manageFocusRestore) {
         restoreFocusTarget ??= getDeepActiveElement()
+        restoreFocusModality ??= openOptions.openModality ?? getCurrentFocusModality()
       }
       syncScrollLock()
       hideHostItems()
@@ -640,9 +656,18 @@ export function createMenuSession<TSurface extends MenuSurface>(
       rebindContentObservers()
       if (!root) {
         const shouldRestoreFocus = Boolean(manageFocusRestore && !closeOptions?.skipFocusRestore && hasFocusWithin())
-        cleanupClosedMenu()
-        if (shouldRestoreFocus) (closeOptions?.restoreFocusTo ?? restoreFocusTarget)?.focus()
+        const target = closeOptions?.restoreFocusTo ?? restoreFocusTarget
+        const modality = restoreFocusModality
         restoreFocusTarget = undefined
+        restoreFocusModality = undefined
+        cleanupClosedMenu()
+        if (shouldRestoreFocus && target) {
+          if (modality === 'pointer') {
+            runWithPointerFocusSuppressed(() => target.focus())
+          } else {
+            target.focus()
+          }
+        }
         return
       }
       void closeRootAfterPresence(closeGeneration, closeOptions)
@@ -715,6 +740,7 @@ export function createMenuSession<TSurface extends MenuSurface>(
       refreshScheduled = false
       pendingEnsureVisible = false
       restoreFocusTarget = undefined
+      restoreFocusModality = undefined
       cleanupClosedMenu()
     }
   }
