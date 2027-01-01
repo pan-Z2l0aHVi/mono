@@ -859,6 +859,48 @@ func TestMcpUIViewBridge_DispatchGuardsInFlightEmit(t *testing.T) {
 			t.Fatalf("seq=0 report should not be blocked after failed emit: %+v", got)
 		}
 	})
+
+	t.Run("frontend ACK arriving during emitCommand is not overwritten by optimistic state", func(t *testing.T) {
+		now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+		var bridge *mcpUIViewBridge
+		bridge = newMcpUIViewBridge(
+			func() bool { return true },
+			func(cmd libraryService.UIFilterCommandDTO) bool {
+				// Simulate frontend processing and ACKing the command before dispatch re-acquires b.mu.
+				bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+					WindowGeneration: cmd.WindowGeneration,
+					CommandSeq:       cmd.CommandSeq,
+					ActiveView:       "gallery",
+					Gallery:          libraryService.UIGalleryFilterStateDTO{Query: "frontend-normalized"},
+				})
+				return true
+			},
+		)
+		bridge.now = func() time.Time { return now }
+		bridge.OnWindowCreated()
+		bridge.UpdateFromFrontend(libraryService.UIViewStateDTO{
+			WindowGeneration: 1,
+			CommandSeq:       0,
+			ActiveView:       "library",
+		})
+
+		if !bridge.ApplyFilter("gallery", interweaveMCP.UIFilterCriteria{Query: "optimistic-raw"}) {
+			t.Fatal("expected ApplyFilter=true when emitCommand succeeds")
+		}
+
+		st := bridge.GetViewState()
+		if st.ActiveView != "gallery" || st.Gallery.Query != "frontend-normalized" {
+			t.Fatalf("optimistic state must not overwrite already-ACKed frontend state: %+v", st)
+		}
+
+		bridge.mu.Lock()
+		pendingSeq := bridge.pendingCommandSeq
+		ackedSeq := bridge.lastAckedCommandSeq
+		bridge.mu.Unlock()
+		if pendingSeq != 0 || ackedSeq != 1 {
+			t.Fatalf("expected pendingCommandSeq=0 and lastAckedCommandSeq=1, got pending=%d acked=%d", pendingSeq, ackedSeq)
+		}
+	})
 }
 
 func TestMcpUIViewBridge_ConcurrentDispatchAndSyncRace(t *testing.T) {

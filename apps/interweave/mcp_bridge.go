@@ -306,7 +306,7 @@ func (b *mcpUIViewBridge) dispatch(
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq {
+	if b.windowGeneration == gen && b.stateSynced && seq >= b.nextCommandSeq && seq > b.lastAckedCommandSeq {
 		b.pendingCommandSeq = seq
 		b.pendingDeadline = b.now().Add(uiPendingCommandTTL)
 		if applyOptimistic != nil {
