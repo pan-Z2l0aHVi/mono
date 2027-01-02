@@ -35,6 +35,7 @@ func newTestProxy(t *testing.T, rsshubURL, accessKey, token string, maxBody int6
 	p, err := New(Options{
 		Normalizer:     norm,
 		RSSHubBaseURL:  rsshubURL,
+		PublicBaseURL:  "https://rss.greypan.com",
 		AccessKey:      accessKey,
 		BasicToken:     token,
 		Timeout:        2 * time.Second,
@@ -417,6 +418,104 @@ func TestProxyPanicRecoveryBeforeAndAfterHeader(t *testing.T) {
 	for _, forbidden := range []string{panicMarker, accessKey, basicToken} {
 		if strings.Contains(logBuf2.String(), forbidden) {
 			t.Fatalf("post-header panic log leaked %q: %s", forbidden, logBuf2.String())
+		}
+	}
+}
+
+func TestProxyStripsRSSHubSelfLinkKeyAndBlocksUnexpectedLeaks(t *testing.T) {
+	const accessKey = "my/secret+key=1"
+	const basicToken = "feed-proxy-token-at-least-32-bytes-long"
+	encodedKey := url.QueryEscape(accessKey)
+
+	var upstreamURL string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rss-only-key":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self" type="application/rss+xml"/><title>Test 1</title></channel></rss>`))
+		case "/rss-public-origin-key":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="https://rss.greypan.com/test/1?key=` + encodedKey + `&amp;limit=5" rel="self"/></channel></rss>`))
+		case "/rss-key-first":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `&amp;limit=5&amp;mode=full" rel="self"/></channel></rss>`))
+		case "/rss-key-middle":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?a=1&amp;key=` + encodedKey + `&amp;b=2" rel="self"/></channel></rss>`))
+		case "/rss-key-last":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?limit=5&key=` + encodedKey + `" rel="self"/></channel></rss>`))
+		case "/json-feed":
+			escapedBase := strings.ReplaceAll(upstreamURL, "/", `\/`)
+			_, _ = w.Write([]byte(`{"version":"https://jsonfeed.org/version/1.1","feed_url":"` + escapedBase + `\/test\/1?limit=5\u0026key=` + encodedKey + `","items":[]}`))
+		case "/external-url-key":
+			_, _ = w.Write([]byte(`<rss><channel><link>https://evil.example/feed?key=` + encodedKey + `</link></channel></rss>`))
+		case "/embedded-prefix-bypass":
+			_, _ = w.Write([]byte(`<rss><channel><link>https://evil.example/` + upstreamURL + `/test/1?key=` + encodedKey + `</link></channel></rss>`))
+		case "/non-key-param":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?foo=` + encodedKey + `" rel="self"/></channel></rss>`))
+		case "/self-link-plus-body-leak":
+			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self"/><description>leak ` + accessKey + `</description></channel></rss>`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+	upstreamURL = upstream.URL
+
+	p := newTestProxy(t, upstream.URL, accessKey, basicToken, 4096, 2, nil, nil)
+
+	do := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.SetBasicAuth(BasicAuthUsername, basicToken)
+		p.ServeHTTP(w, req)
+		return w
+	}
+
+	okCases := []struct {
+		path string
+		want string
+	}{
+		{
+			path: "/rss-only-key",
+			want: `<rss><channel><atom:link href="` + upstreamURL + `/test/1" rel="self" type="application/rss+xml"/><title>Test 1</title></channel></rss>`,
+		},
+		{
+			path: "/rss-public-origin-key",
+			want: `<rss><channel><atom:link href="https://rss.greypan.com/test/1?limit=5" rel="self"/></channel></rss>`,
+		},
+		{
+			path: "/rss-key-first",
+			want: `<rss><channel><atom:link href="` + upstreamURL + `/test/1?limit=5&amp;mode=full" rel="self"/></channel></rss>`,
+		},
+		{
+			path: "/rss-key-middle",
+			want: `<rss><channel><atom:link href="` + upstreamURL + `/test/1?a=1&amp;b=2" rel="self"/></channel></rss>`,
+		},
+		{
+			path: "/rss-key-last",
+			want: `<rss><channel><atom:link href="` + upstreamURL + `/test/1?limit=5" rel="self"/></channel></rss>`,
+		},
+		{
+			path: "/json-feed",
+			want: `{"version":"https://jsonfeed.org/version/1.1","feed_url":"` + strings.ReplaceAll(upstreamURL, "/", `\/`) + `\/test\/1?limit=5","items":[]}`,
+		},
+	}
+
+	for _, tc := range okCases {
+		w := do(tc.path)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: expected 200, got %d", tc.path, w.Code)
+		}
+		got := w.Body.String()
+		if got != tc.want {
+			t.Fatalf("%s:\n got: %s\nwant: %s", tc.path, got, tc.want)
+		}
+		if strings.Contains(got, accessKey) || strings.Contains(got, encodedKey) {
+			t.Fatalf("%s: cleaned body still leaked key: %s", tc.path, got)
+		}
+	}
+
+	for _, blockedPath := range []string{"/external-url-key", "/embedded-prefix-bypass", "/non-key-param", "/self-link-plus-body-leak"} {
+		w := do(blockedPath)
+		if w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
+			t.Fatalf("%s: expected empty 502, got %d %q", blockedPath, w.Code, w.Body.String())
 		}
 	}
 }
