@@ -468,22 +468,66 @@ export function isDownloadProgressEvent(value: unknown): value is DownloadProgre
   return event.status === 'downloading' || event.status === 'completed' || event.status === 'failed'
 }
 
-/** MCP UI 筛选指令事件载荷守卫：畸形载荷静默忽略。 */
+function isOptionalSettingsTab(value: unknown): boolean {
+  return value === undefined || value === '' || value === 'general' || value === 'appearance' || value === 'library'
+}
+
+function isOptionalSettingsSubPage(value: unknown): boolean {
+  return value === undefined || value === '' || value === 'root' || value === 'sync' || value === 'rss'
+}
+
+/** MCP UI 控制指令（筛选 / 导航 / 抽屉）事件载荷守卫：畸形载荷静默忽略。 */
 export function isUIFilterCommandEvent(value: unknown): value is UIFilterCommandDTO {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const cmd = value as Record<string, unknown>
-  if (typeof cmd.windowGeneration !== 'number' || typeof cmd.commandSeq !== 'number') return false
-  if (cmd.action !== 'apply' && cmd.action !== 'clear') return false
-  if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery' && cmd.targetView !== 'all') return false
-  if (typeof cmd.source !== 'string') return false
-  if (cmd.action === 'apply') {
-    if (
-      cmd.criteria !== undefined &&
-      cmd.criteria !== null &&
-      (typeof cmd.criteria !== 'object' || Array.isArray(cmd.criteria))
-    ) {
-      return false
-    }
+  if (typeof cmd.windowGeneration !== 'number' || !Number.isFinite(cmd.windowGeneration) || cmd.windowGeneration < 0) {
+    return false
   }
-  return true
+  if (typeof cmd.commandSeq !== 'number' || !Number.isFinite(cmd.commandSeq) || cmd.commandSeq < 0) {
+    return false
+  }
+  if (typeof cmd.source !== 'string') return false
+
+  switch (cmd.action) {
+    case 'apply':
+      if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery' && cmd.targetView !== 'all') return false
+      if (
+        cmd.criteria !== undefined &&
+        cmd.criteria !== null &&
+        (typeof cmd.criteria !== 'object' || Array.isArray(cmd.criteria))
+      ) {
+        return false
+      }
+      return true
+    case 'clear':
+      if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery' && cmd.targetView !== 'all') return false
+      return cmd.resetKind === undefined || typeof cmd.resetKind === 'boolean'
+    case 'navigate':
+      if (
+        cmd.targetView !== 'library' &&
+        cmd.targetView !== 'gallery' &&
+        cmd.targetView !== 'map' &&
+        cmd.targetView !== 'extensions' &&
+        cmd.targetView !== 'settings'
+      ) {
+        return false
+      }
+      return isOptionalSettingsTab(cmd.settingsTab) && isOptionalSettingsSubPage(cmd.settingsSubPage)
+    case 'open_drawer':
+      if (cmd.targetView !== undefined && typeof cmd.targetView !== 'string') return false
+      if (cmd.drawerKind !== 'preview' && cmd.drawerKind !== 'detail') return false
+      return typeof cmd.resourceId === 'string' && cmd.resourceId.trim().length > 0
+    case 'close_drawer':
+      if (cmd.targetView !== undefined && typeof cmd.targetView !== 'string') return false
+      return (
+        cmd.drawerKind === undefined ||
+        cmd.drawerKind === '' ||
+        cmd.drawerKind === 'preview' ||
+        cmd.drawerKind === 'detail' ||
+        cmd.drawerKind === 'settings' ||
+        cmd.drawerKind === 'all'
+      )
+    default:
+      return false
+  }
 }
