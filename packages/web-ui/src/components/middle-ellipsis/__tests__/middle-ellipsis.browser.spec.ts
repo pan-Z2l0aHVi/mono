@@ -692,20 +692,21 @@ describe('web-ui-middle-ellipsis 的测量热路径与回退（浏览器）', ()
         `${FIXTURE_STYLE} direction: rtl;`
       ]
       for (const style of variants) {
+        const before = rangeRectCalls
         const el = mount({ text: LONG }, style)
         await settle(el)
+        expect(rangeRectCalls).toBeGreaterThan(before)
         expect(shownWidth(el)).toBeLessThanOrEqual(availableWidth(el) + 1)
         expectTrimmedTo(el, LONG)
       }
-      expect(rangeRectCalls).toBeGreaterThan(0)
     } finally {
       Range.prototype.getBoundingClientRect = origRangeRect
     }
   })
 
-  it('font-variant-numeric: tabular-nums 下数字长串截断不越界且保住尾部', async () => {
+  it('比例字体 + font-variant-numeric: tabular-nums 下数字长串截断不越界且保住尾部', async () => {
     const text = '2027-01-02-report-1111111111-9999999999.pdf'
-    const el = mount({ text }, `${FIXTURE_STYLE} font-variant-numeric: tabular-nums;`)
+    const el = mount({ text }, `${FIXTURE_STYLE} font-family: sans-serif; font-variant-numeric: tabular-nums;`)
     await settle(el)
 
     expect(shown(el).endsWith('.pdf')).toBe(true)

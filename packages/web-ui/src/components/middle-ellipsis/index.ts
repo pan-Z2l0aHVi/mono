@@ -47,6 +47,7 @@ interface MeasurementTarget {
 interface PendingDomFallback {
   readonly instance: WebUiMiddleEllipsis
   readonly available: number
+  readonly forceDom: boolean
 }
 
 const measurementTargets = new WeakMap<Element, MeasurementTarget>()
@@ -83,13 +84,16 @@ function flushPendingSync(): void {
     instance._flushSync(fallbackQueue)
   }
 
-  for (const { instance, available } of fallbackQueue) {
-    instance._applyDomFallback(available)
+  for (const { instance, available, forceDom } of fallbackQueue) {
+    instance._applyDomFallback(available, forceDom)
   }
 }
 
 let measureCanvasContext: CanvasRenderingContext2D | null | undefined
 let lastAppliedCanvasFont = ''
+const TABULAR_NUMS_PROBE_SAMPLES = ['1111111111', '0123456789'] as const
+const TABULAR_NUMS_PROBE_EPSILON = 0.5
+const tabularNumsCanvasSupport = new Map<string, boolean>()
 
 function getMeasureCanvasContext(): CanvasRenderingContext2D | null {
   if (measureCanvasContext !== undefined) return measureCanvasContext
@@ -113,11 +117,17 @@ function isNormalOrEmpty(value: string): boolean {
   return value === '' || value === 'normal'
 }
 
+interface ResolvedCanvasFont {
+  font: string
+  needsTabularProbe: boolean
+}
+
 /**
  * 校验计算样式是否满足离屏 Canvas 2D 精确测宽前提，满足时组装标准 `ctx.font` 声明；
  * 命中 Canvas 无法还原的排版属性（如非零 letter-spacing、text-transform、RTL 等）时返回 `null` 回退 DOM Range。
+ * 对 `font-variant-numeric: tabular-nums` 仅在文本不含数字时直接放行，含数字时要求按字体实测与 DOM 宽度一致后再放行。
  */
-function resolveCanvasFont(style: CSSStyleDeclaration): string | null {
+function resolveCanvasFont(style: CSSStyleDeclaration, text: string): ResolvedCanvasFont | null {
   if (style.direction && style.direction !== 'ltr') return null
   if (style.writingMode && style.writingMode !== 'horizontal-tb') return null
   if (!isZeroOrNormalSpacing(style.letterSpacing)) return null
@@ -126,7 +136,13 @@ function resolveCanvasFont(style: CSSStyleDeclaration): string | null {
   if (!isNormalOrEmpty(style.fontVariantCaps)) return null
   if (!isNormalOrEmpty(style.fontVariantLigatures)) return null
   if (!isNormalOrEmpty(style.fontVariantEastAsian)) return null
-  if (!isNormalOrEmpty(style.fontVariantNumeric) && style.fontVariantNumeric !== 'tabular-nums') return null
+
+  let needsTabularProbe = false
+  if (!isNormalOrEmpty(style.fontVariantNumeric)) {
+    if (style.fontVariantNumeric !== 'tabular-nums') return null
+    needsTabularProbe = /\d/.test(text)
+  }
+
   if (!isNormalOrEmpty(style.fontFeatureSettings)) return null
   if (!isNormalOrEmpty(style.fontVariationSettings)) return null
   if (style.fontKerning === 'none') return null
@@ -144,7 +160,10 @@ function resolveCanvasFont(style: CSSStyleDeclaration): string | null {
   const fontStretch =
     style.fontStretch && style.fontStretch !== 'normal' && style.fontStretch !== '100%' ? style.fontStretch : ''
 
-  return [fontStyle, fontWeight, fontStretch, fontSize, fontFamily].filter(Boolean).join(' ')
+  return {
+    font: [fontStyle, fontWeight, fontStretch, fontSize, fontFamily].filter(Boolean).join(' '),
+    needsTabularProbe
+  }
 }
 
 function applyCanvasFont(ctx: CanvasRenderingContext2D, font: string): boolean {
@@ -162,6 +181,7 @@ function applyCanvasFont(ctx: CanvasRenderingContext2D, font: string): boolean {
 }
 
 function onFontsLoaded(): void {
+  tabularNumsCanvasSupport.clear()
   for (const notify of fontMetricSubscribers) notify()
 }
 
@@ -415,14 +435,14 @@ export class WebUiMiddleEllipsis extends LitElement {
         if (this._refineRound < MAX_REFINE_ROUNDS) {
           this._refineRound += 1
           const tighter = this._available - (this._rendered - this._available) - OVERFLOW_TOLERANCE
-          fallbackQueue.push({ instance: this, available: tighter })
+          fallbackQueue.push({ instance: this, available: tighter, forceDom: true })
         }
         return
       }
 
       if (this.text !== '' && this._refineRound < MAX_REFINE_ROUNDS) {
         this._refineRound += 1
-        fallbackQueue.push({ instance: this, available: this._available })
+        fallbackQueue.push({ instance: this, available: this._available, forceDom: true })
         return
       }
     }
@@ -430,9 +450,26 @@ export class WebUiMiddleEllipsis extends LitElement {
     this._refineRound = 0
   }
 
-  /** @internal 供共享微任务第二阶段调用：集中执行 DOM Range 回退测量，避免打断快速路径批读。 */
-  _applyDomFallback(available: number): void {
+  /** @internal 供共享微任务第二阶段调用：集中执行 DOM Range 回退（或首次 tabular-nums 实测校验），避免打断第一阶段批读。 */
+  _applyDomFallback(available: number, forceDom = true): void {
     if (!this.isConnected || !(available > 0)) return
+
+    if (!forceDom && this._refineRound === 0) {
+      const canvasProbe = this._createCanvasProbe(true)
+      if (canvasProbe) {
+        const fullTextRendered = this._renderedFresh && this._display === this.text && !this._truncated
+        const candidate = truncateMiddle(this.text, this._marker, this._markerPosition, available, canvasProbe)
+        if (candidate.truncated || !fullTextRendered || this._rendered <= available + OVERFLOW_TOLERANCE) {
+          this._available = available
+          this._dirty = false
+          this._settle(
+            candidate.truncated ? candidate.head + this._marker + candidate.tail : this.text,
+            candidate.truncated
+          )
+          return
+        }
+      }
+    }
 
     this._syncMeasure()
     const result = truncateMiddle(this.text, this._marker, this._markerPosition, available, this._probe)
@@ -513,23 +550,26 @@ export class WebUiMiddleEllipsis extends LitElement {
     }
 
     let result: MiddleTruncation | null = null
+    let forceDomFallback = this._refineRound > 0
     if (this._refineRound === 0) {
-      const canvasProbe = this._createCanvasProbe()
+      const canvasProbe = this._createCanvasProbe(!fallbackQueue)
       if (canvasProbe) {
         const candidate = truncateMiddle(this.text, this._marker, this._markerPosition, available, canvasProbe)
         // 若真实 DOM 已测得全文溢出但 Canvas 欠估认为放得下，回退 DOM Range 精确路径
         if (candidate.truncated || !fullTextRendered || this._rendered <= available + OVERFLOW_TOLERANCE) {
           result = candidate
+        } else {
+          forceDomFallback = true
         }
       }
     }
 
     if (!result) {
       if (fallbackQueue) {
-        fallbackQueue.push({ instance: this, available })
+        fallbackQueue.push({ instance: this, available, forceDom: forceDomFallback })
         return
       }
-      this._applyDomFallback(available)
+      this._applyDomFallback(available, true)
       return
     }
 
@@ -538,23 +578,57 @@ export class WebUiMiddleEllipsis extends LitElement {
     this._settle(result.truncated ? result.head + this._marker + result.tail : this.text, result.truncated)
   }
 
-  private _createCanvasProbe(): WidthProbe | null {
+  private _createCanvasProbe(allowDomProbe: boolean): WidthProbe | null {
     const textEl = this._textEl
     if (!textEl) return null
 
     const ctx = getMeasureCanvasContext()
     if (!ctx) return null
 
-    const font = resolveCanvasFont(getComputedStyle(textEl))
-    if (!font || !applyCanvasFont(ctx, font)) return null
-
     const text = this.text
+    const resolved = resolveCanvasFont(getComputedStyle(textEl), text)
+    if (!resolved || !applyCanvasFont(ctx, resolved.font)) return null
+
+    if (resolved.needsTabularProbe) {
+      let supported = tabularNumsCanvasSupport.get(resolved.font)
+      if (supported === undefined) {
+        if (!allowDomProbe) return null
+        supported = this._probeTabularNumsCanvasMatch(ctx)
+        tabularNumsCanvasSupport.set(resolved.font, supported)
+      }
+      if (!supported) return null
+    }
+
     const markerWidth = this._marker === '' ? 0 : ctx.measureText(this._marker).width
 
     return {
       prefix: units => (units <= 0 ? 0 : ctx.measureText(text.slice(0, units)).width),
       suffix: units => (units <= 0 ? 0 : ctx.measureText(text.slice(text.length - units)).width),
       marker: () => markerWidth
+    }
+  }
+
+  /**
+   * 仅在 `font-variant-numeric: tabular-nums` 且文本含数字时按字体执行一次 DOM vs Canvas 数字实测：
+   * 若数字串在当前字体下 DOM 与 Canvas 宽度一致（如等宽数字字集），后续同字体实例可安全走 Canvas；
+   * 否则缓存为不支持并稳定回退 DOM Range，避免静默多截或欠估。
+   */
+  private _probeTabularNumsCanvasMatch(ctx: CanvasRenderingContext2D): boolean {
+    const measure = this._measure
+    if (!measure) return false
+
+    const prevText = measure.textContent ?? ''
+    try {
+      for (const sample of TABULAR_NUMS_PROBE_SAMPLES) {
+        measure.textContent = sample
+        const domWidth = this._rangeWidth(0, sample.length)
+        if (!(domWidth > 0)) return false
+        const canvasWidth = ctx.measureText(sample).width
+        if (Math.abs(domWidth - canvasWidth) > TABULAR_NUMS_PROBE_EPSILON) return false
+      }
+      return true
+    } finally {
+      measure.textContent = prevText
     }
   }
 
