@@ -337,8 +337,8 @@ catalogs:
       specifier: ^1.2.32
       version: 1.2.32
     '@iconify-json/lucide':
-      specifier: ^1.2.169
-      version: 1.2.169
+      specifier: ^1.2.171
+      version: 1.2.171
     '@iconify-json/material-symbols':
       specifier: ^1.2.103
       version: 1.2.103
@@ -1804,7 +1804,7 @@ importers:
         version: 1.2.32
       '@iconify-json/lucide':
         specifier: 'catalog:'
-        version: 1.2.169
+        version: 1.2.171
       '@iconify-json/material-symbols':
         specifier: 'catalog:'
         version: 1.2.103
@@ -2777,8 +2777,8 @@ packages:
   '@iconify-json/keyline-icons@1.2.32':
     resolution: {integrity: sha512-wMdEpFdrkr+J6jXr8u0FYwXmG9ZY9oBoyRQX27Y7KM7sx8vImIJv3I0GyUZpY44Nf+x+mdhs+827OwahdZ9mIQ==}
 
-  '@iconify-json/lucide@1.2.169':
-    resolution: {integrity: sha512-GnhLzCgHttslo1V6BpHHDVh12jlEoG0xkpSxrCjMU4k3iJBBeWrOudNNgc6xmfDZ3NDc8LSy2kOrsGmwNgI9TQ==}
+  '@iconify-json/lucide@1.2.171':
+    resolution: {integrity: sha512-hhin9Rc2LWdKHHnaTrmIgfOhiiwvD5k8TLVVEXxL/srH2vdt5Yu7BRULlJTxd8cpNnOnj0SLgw8JezTs3LZAZw==}
 
   '@iconify-json/material-symbols@1.2.103':
     resolution: {integrity: sha512-nRhouSM+NY1KxV6ry2tvn1Tyoo+4V/N077rxOpsS0V09Ml4h1XorbccfWx5B9SQElQLvq6QHYkE1mb039j3gwQ==}
@@ -7654,7 +7654,7 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
-  '@iconify-json/lucide@1.2.169':
+  '@iconify-json/lucide@1.2.171':
     dependencies:
       '@iconify/types': 2.0.0
 

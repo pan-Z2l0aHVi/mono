@@ -2,7 +2,7 @@ import '@greypan/web-ui'
 
 import { akarIconsPause, akarIconsPlay } from '@greypan/icons/akar-icons'
 import { cooliconsHash } from '@greypan/icons/coolicons'
-import { lucideGalleryHorizontalEnd } from '@greypan/icons/lucide'
+import { lucideGalleryHorizontalEnd, lucideTagCog } from '@greypan/icons/lucide'
 import { pepiconsPopHashCircle } from '@greypan/icons/pepicons-pop'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
@@ -457,7 +457,7 @@ describe('图谱页与相册页 Header 图标更新', () => {
     const pillIcon = pillHost.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
 
     expect(queueIcon?.icon).toEqual(pepiconsPopHashCircle)
-    expect(menuIcon?.icon).toEqual(pepiconsPopHashCircle)
+    expect(menuIcon?.icon).toEqual(lucideTagCog)
     expect(drawerIcon).toBeNull()
     expect(drawerButton?.textContent?.trim()).toBe('编辑')
     expect(pillIcon?.icon).toEqual(cooliconsHash)
