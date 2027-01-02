@@ -781,7 +781,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   data-settings-library-entry="sync"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full min-w-0 rounded-t-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 rounded-t-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="emit('update:librarySubPage', 'sync')"
                 >
@@ -811,7 +811,7 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   data-settings-library-entry="rss"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full min-w-0 rounded-b-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] transition-[background-color] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 rounded-b-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
                   ]"
                   @click="emit('update:librarySubPage', 'rss')"
                 >

@@ -132,7 +132,7 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
     （W3C APG 要求动态加载的集合补这两个属性）。
   -->
   <div
-    class="group relative flex w-full min-w-0 items-center gap-3 px-4 mobile:px-2 py-3 transition-[background-color] duration-(--wui-duration-press)"
+    class="group relative flex w-full min-w-0 items-center gap-3 px-4 mobile:px-2 py-3"
     :class="[
       rowRadiusClass,
       checked || active ? 'bg-(--wui-color-state-layer-active)' : 'hover:bg-(--wui-color-state-layer-hover)',
@@ -160,9 +160,8 @@ function handleNameChange(event: WebUiEvent<WebUiEditableText, 'change'>) {
       选择模式例外：此时 active 暗底被关掉，行仍可能是唯一 tab stop，所以
       data-selection-mode 让页面规则保留 focus ring，避免键盘焦点凭空消失。
 
-      过渡只列 background-color（与 AppNav 的 navItemClass 同一个理由）：Tailwind 的
-      transition-colors 包含 outline-color，行上不再有 ring，但 hover 与选中底色之间的
-      补间仍然只需要背景色一项。
+      底色不参与过渡（与 AppNav 的 navItemClass 一致）：hover 与选中态底色直接切换，
+      保持利落响应，不加 background-color 过渡。
     -->
     <web-ui-checkbox
       v-if="selectionMode"

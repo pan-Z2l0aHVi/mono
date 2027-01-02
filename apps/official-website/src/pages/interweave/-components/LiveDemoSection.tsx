@@ -211,7 +211,7 @@ export function LiveDemoSection() {
                 now: ariaWidthValue,
                 trackPos: 'inset-y-0 right-[calc(100%+8px)] w-5 cursor-ew-resize',
                 gripWrap: 'flex items-center gap-[3px]',
-                gripLine: `w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('left')}`
+                gripLine: `w-[3px] rounded-full transition-[height] duration-150 ${verticalGripClass('left')}`
               },
               {
                 edge: 'right' as const,
@@ -222,7 +222,7 @@ export function LiveDemoSection() {
                 now: ariaWidthValue,
                 trackPos: 'inset-y-0 left-[calc(100%+8px)] w-5 cursor-ew-resize',
                 gripWrap: 'flex items-center gap-[3px]',
-                gripLine: `w-[3px] rounded-full transition-[background-color,height] duration-150 ${verticalGripClass('right')}`
+                gripLine: `w-[3px] rounded-full transition-[height] duration-150 ${verticalGripClass('right')}`
               },
               {
                 edge: 'bottom' as const,
@@ -233,7 +233,7 @@ export function LiveDemoSection() {
                 now: customHeight,
                 trackPos: 'inset-x-0 top-[calc(100%+8px)] h-5 cursor-ns-resize',
                 gripWrap: 'flex flex-col items-center gap-[3px]',
-                gripLine: `h-[3px] rounded-full transition-[background-color,width] duration-150 ${horizontalGripClass('bottom')}`
+                gripLine: `h-[3px] rounded-full transition-[width] duration-150 ${horizontalGripClass('bottom')}`
               }
             ] as const
           ).map(bar => (
@@ -250,7 +250,7 @@ export function LiveDemoSection() {
               onPointerDown={event => startResize(bar.edge, event)}
               onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(bar.edge, event)}
-              className={`${SITE_FOCUS_RING_CLASS} group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(bar.edge)}`}
+              className={`${SITE_FOCUS_RING_CLASS} group absolute ${bar.trackPos} z-20 hidden touch-none items-center justify-center rounded-xl sm:flex ${barTrackClass(bar.edge)}`}
             >
               <span className={bar.gripWrap} aria-hidden="true">
                 <span className={bar.gripLine} />
@@ -280,11 +280,11 @@ export function LiveDemoSection() {
               onPointerDown={event => startResize(corner.edge, event)}
               onLostPointerCapture={handleLostPointerCapture}
               onKeyDown={event => handleResizeKeyDown(corner.edge, event)}
-              className={`${SITE_FOCUS_RING_CLASS} group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg transition-[background-color,box-shadow] duration-150 sm:flex ${barTrackClass(corner.edge)}`}
+              className={`${SITE_FOCUS_RING_CLASS} group absolute top-[calc(100%+8px)] ${corner.pos} z-30 hidden h-5 w-5 touch-none items-center justify-center rounded-lg sm:flex ${barTrackClass(corner.edge)}`}
             >
               <InlineSvg
                 markup={cornerGripIcon}
-                className={`inline-flex transition-colors duration-150 ${
+                className={`inline-flex ${
                   corner.edge === 'bottom-left' ? '-scale-x-100' : ''
                 } ${cornerGripClass(corner.edge)}`}
               />
