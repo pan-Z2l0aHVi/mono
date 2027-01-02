@@ -283,7 +283,7 @@ func registerUITools(
 
 	mcpSDK.AddTool(srv, &mcpSDK.Tool{
 		Name: "ui_navigate",
-		Description: "Navigate the Interweave desktop UI to a main view ('library', 'gallery', 'map', 'extensions') or open the App Settings dialog directly to a tab ('general', 'appearance', 'library') and optional library subpage ('root', 'sync', 'rss'). " +
+		Description: "Navigate the Interweave desktop UI to a main view ('library', 'gallery', 'map', 'extensions') or open the App Settings dialog directly to a tab ('general', 'appearance', 'library') and optional library subpage ('root', 'sync', 'rss', 'extension'). " +
 			"Does not steal OS window focus.",
 		Annotations: makeAnnotations("Navigate UI View", false, false, true, false),
 	}, func(_ context.Context, _ *mcpSDK.CallToolRequest, in UINavigateInput) (*mcpSDK.CallToolResult, UINavigateOutput, error) {
@@ -296,16 +296,29 @@ func registerUITools(
 
 		settingsTab := strings.ToLower(strings.TrimSpace(in.SettingsTab))
 		settingsSubPage := strings.ToLower(strings.TrimSpace(in.SettingsSubPage))
+		extensionID := strings.TrimSpace(in.ExtensionID)
 		if view != "settings" {
-			if settingsTab != "" || settingsSubPage != "" {
-				return toolErrorResult("invalid_argument", "settingsTab and settingsSubPage are only allowed when view is 'settings'", nil), UINavigateOutput{}, nil
+			if settingsTab != "" || settingsSubPage != "" || extensionID != "" {
+				return toolErrorResult("invalid_argument", "settingsTab, settingsSubPage, and extensionId are only allowed when view is 'settings'", nil), UINavigateOutput{}, nil
 			}
 		} else {
 			if settingsTab != "" && settingsTab != "general" && settingsTab != "appearance" && settingsTab != "library" {
 				return toolErrorResult("invalid_argument", "settingsTab must be 'general', 'appearance', or 'library'", nil), UINavigateOutput{}, nil
 			}
-			if settingsSubPage != "" && settingsSubPage != "root" && settingsSubPage != "sync" && settingsSubPage != "rss" {
-				return toolErrorResult("invalid_argument", "settingsSubPage must be 'root', 'sync', or 'rss'", nil), UINavigateOutput{}, nil
+			if settingsSubPage != "" && settingsSubPage != "root" && settingsSubPage != "sync" && settingsSubPage != "rss" && settingsSubPage != "extension" {
+				return toolErrorResult("invalid_argument", "settingsSubPage must be 'root', 'sync', 'rss', or 'extension'", nil), UINavigateOutput{}, nil
+			}
+			if settingsSubPage == "extension" {
+				if extensionID == "" {
+					return toolErrorResult("invalid_argument", "extensionId is required when settingsSubPage is 'extension'", nil), UINavigateOutput{}, nil
+				}
+				if settingsTab == "" {
+					settingsTab = "library"
+				} else if settingsTab != "library" {
+					return toolErrorResult("invalid_argument", "settingsSubPage 'extension' requires settingsTab='library'", nil), UINavigateOutput{}, nil
+				}
+			} else if extensionID != "" {
+				return toolErrorResult("invalid_argument", "extensionId is only allowed when settingsSubPage is 'extension'", nil), UINavigateOutput{}, nil
 			}
 			if settingsSubPage == "sync" || settingsSubPage == "rss" {
 				if settingsTab == "" {
@@ -324,12 +337,13 @@ func registerUITools(
 
 		synced := false
 		if ui != nil {
-			synced = ui.Navigate(view, settingsTab, settingsSubPage)
+			synced = ui.Navigate(view, settingsTab, settingsSubPage, extensionID)
 		}
 		return nil, UINavigateOutput{
 			View:            view,
 			SettingsTab:     settingsTab,
 			SettingsSubPage: settingsSubPage,
+			ExtensionID:     extensionID,
 			SyncedToWindow:  synced,
 		}, nil
 	})

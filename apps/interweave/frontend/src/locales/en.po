@@ -2408,9 +2408,11 @@ msgstr "Remove AI filter"
 msgid "已应用 {0} 项高级筛选"
 msgstr "{0} filter(s) applied"
 
+#. 0: extensionEntryText(ext).name
 #. 0: localized.name
 #. 0: localizedText(item.manifest).name
 #. 0: localizedText(item.manifest).name
+#: src/app/components/app-layout/components/settings-dialog/index.vue
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 #: src/pages/extensions/index.vue
 #: src/pages/extensions/index.vue
@@ -3398,3 +3400,7 @@ msgstr "Batch Remove"
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "设置页面"
 msgstr "Settings Page"
+
+#: src/pages/extensions/-components/extension-detail-drawer/index.vue
+msgid "打开设置"
+msgstr "Open Settings"

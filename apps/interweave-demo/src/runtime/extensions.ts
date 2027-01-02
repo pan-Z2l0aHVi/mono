@@ -24,9 +24,11 @@ import { createLibraryRuntime } from './library'
 
 export {
   EXTENSION_THEME_TOKENS,
+  EXTENSIONS_CUSTOM_EVENT,
   resolveExtensionLogoUrl,
   resolveExtensionManifestText,
   type ExtensionConnectivity,
+  type ExtensionCustomEvent,
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionInstallProgressPayload,

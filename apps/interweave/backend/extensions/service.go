@@ -2,10 +2,10 @@ package extensions
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,7 +26,11 @@ type ServiceOptions struct {
 	BuiltinManifestFS    fs.FS
 	BuiltinAssetsFS      fs.FS
 	UserDir              string
+	DataDir              string
 	EventEmitter         EventEmitter
+	HostLibrary          HostLibraryAPI
+	HostNet              HostNetFetcher
+	OnMCPToolsChanged    func(extID string, tools []ExtensionMCPTool)
 	ReleasesRepository   string
 	ReleasesIndexBaseURL string
 	ReleasesAPIBaseURL   string
@@ -43,6 +47,8 @@ type Service struct {
 	builtinAssetsFS   fs.FS
 	userDir           string
 	emitter           EventEmitter
+	hostLibrary       HostLibraryAPI
+	runtime           *runtimeManager
 	revision          uint64
 	states            map[string]ExtensionState
 	builtinCatalog    map[string]Manifest
@@ -67,9 +73,20 @@ func NewService(opts ServiceOptions) *Service {
 		builtinAssetsFS:   opts.BuiltinAssetsFS,
 		userDir:           opts.UserDir,
 		emitter:           opts.EventEmitter,
-		states:            discovered,
-		builtinCatalog:    catalog,
-		installing:        make(map[string]struct{}),
+		hostLibrary:       opts.HostLibrary,
+		runtime: newRuntimeManager(runtimeManagerOptions{
+			userDir:           opts.UserDir,
+			dataDir:           opts.DataDir,
+			goos:              goos,
+			goarch:            goarch,
+			library:           opts.HostLibrary,
+			netFetcher:        opts.HostNet,
+			emitter:           opts.EventEmitter,
+			onMCPToolsChanged: opts.OnMCPToolsChanged,
+		}),
+		states:         discovered,
+		builtinCatalog: catalog,
+		installing:     make(map[string]struct{}),
 		releaseClient: newReleaseDownloader(releaseDownloaderOptions{
 			Repository:      opts.ReleasesRepository,
 			IndexBaseURL:    opts.ReleasesIndexBaseURL,
@@ -121,10 +138,25 @@ func (s *Service) SetEnabled(id string, enabled bool) error {
 	}
 	st.Enabled = enabled
 	s.states[id] = st
+	stCopy := cloneExtensionState(st)
 	s.revision++
 	rev := s.revision
 	emitter := s.emitter
 	s.mu.Unlock()
+
+	if !enabled {
+		if s.runtime != nil {
+			if err := s.runtime.Stop(context.Background(), id); err != nil {
+				log.Printf("interweave: extensions: stop %s on disable failed: %v", id, err)
+			}
+		}
+	} else if stCopy.Manifest.Backend != nil && strings.TrimSpace(stCopy.Manifest.Backend.Entry) != "" {
+		if s.runtime != nil {
+			if err := s.runtime.Start(context.Background(), stCopy); err != nil {
+				log.Printf("interweave: extensions: start %s on enable failed: %v", id, err)
+			}
+		}
+	}
 
 	if emitter != nil {
 		emitter(EventName, ExtensionEvent{
@@ -164,6 +196,38 @@ func (s *Service) Uninstall(id string) error {
 	if strings.TrimSpace(s.userDir) == "" {
 		s.mu.Unlock()
 		return fmt.Errorf("extensions user directory is empty")
+	}
+	hostLibrary := s.hostLibrary
+	rt := s.runtime
+	s.installing[id] = struct{}{}
+	s.mu.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		delete(s.installing, id)
+		s.mu.Unlock()
+	}()
+
+	if rt != nil {
+		if err := rt.Stop(context.Background(), id); err != nil {
+			log.Printf("interweave: extensions: stop %s before uninstall failed: %v", id, err)
+		}
+	}
+	if hostLibrary != nil {
+		if err := hostLibrary.UnprotectAllTagsForExtension(context.Background(), id); err != nil {
+			return fmt.Errorf("unprotect tags for extension %s: %w", id, err)
+		}
+	}
+
+	s.mu.Lock()
+	st, ok = s.states[id]
+	if !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("%w: %s", ErrExtensionNotFound, id)
+	}
+	if !st.Installed {
+		s.mu.Unlock()
+		return nil
 	}
 
 	targetDir := filepath.Join(s.userDir, id)
@@ -222,28 +286,67 @@ func removeExtensionDirSafely(targetDir string) error {
 	return os.RemoveAll(targetDir)
 }
 
-// Invoke 为后续自带后端进程的扩展提供通用调用分发入口，强制校验扩展已安装且处于启用态。
-func (s *Service) Invoke(_ context.Context, extensionID string, action string, _ json.RawMessage) (json.RawMessage, error) {
+// Invoke 为自带后端进程的扩展提供通用调用分发入口，强制校验扩展已安装且处于启用态。
+// 入参与返回值均为 JSON 字符串透传，避免 Wails 绑定生成 encoding 依赖。
+func (s *Service) Invoke(ctx context.Context, extensionID string, action string, payloadJSON string) (string, error) {
 	if !IsValidExtensionID(extensionID) {
-		return nil, fmt.Errorf("%w: %q", ErrInvalidExtensionID, extensionID)
+		return "", fmt.Errorf("%w: %q", ErrInvalidExtensionID, extensionID)
 	}
 	if action == "" {
-		return nil, fmt.Errorf("extension invoke action is required")
+		return "", fmt.Errorf("extension invoke action is required")
 	}
 
 	s.mu.RLock()
 	st, ok := s.states[extensionID]
 	s.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrExtensionNotFound, extensionID)
+		return "", fmt.Errorf("%w: %s", ErrExtensionNotFound, extensionID)
 	}
 	if !st.Installed || !st.Enabled {
-		return nil, fmt.Errorf("%w: %s", ErrExtensionDisabled, extensionID)
+		return "", fmt.Errorf("%w: %s", ErrExtensionDisabled, extensionID)
 	}
 	if st.Manifest.Backend == nil || st.Manifest.Backend.Entry == "" {
-		return nil, fmt.Errorf("%w: %s", ErrBackendNotFound, extensionID)
+		return "", fmt.Errorf("%w: %s", ErrBackendNotFound, extensionID)
 	}
-	return nil, fmt.Errorf("extension backend execution is not yet implemented for %s", extensionID)
+	if s.runtime == nil {
+		return "", fmt.Errorf("extension runtime is not initialized for %s", extensionID)
+	}
+	return s.runtime.Invoke(ctx, cloneExtensionState(st), action, payloadJSON)
+}
+
+// StartAllEnabled 启动全部已启用且自带 backend 进程的扩展。
+func (s *Service) StartAllEnabled(ctx context.Context) {
+	if s.runtime == nil {
+		return
+	}
+	s.runtime.StartAll(ctx, s.List())
+}
+
+// Shutdown 停止全部运行中的扩展子进程。
+func (s *Service) Shutdown(ctx context.Context) {
+	if s.runtime == nil {
+		return
+	}
+	s.runtime.Shutdown(ctx)
+}
+
+// DispatchHostEvent 若指定扩展正在运行，向其派发宿主事件通知。
+func (s *Service) DispatchHostEvent(ctx context.Context, extID string, eventName string, payload any) error {
+	if s.runtime == nil {
+		return nil
+	}
+	return s.runtime.DispatchHostEvent(ctx, extID, eventName, payload)
+}
+
+// CallExtensionMCPTool 调用运行中扩展暴露的 MCP 工具。
+func (s *Service) CallExtensionMCPTool(ctx context.Context, extID string, toolName string, argsJSON string) (string, error) {
+	if !IsValidExtensionID(extID) {
+		return "", fmt.Errorf("%w: %q", ErrInvalidExtensionID, extID)
+	}
+	if s.runtime == nil {
+		return "", fmt.Errorf("extension runtime is not initialized for %s", extID)
+	}
+	return s.runtime.CallMCPTool(ctx, extID, toolName, argsJSON)
 }
 
 // lookupAssetSource 返回已知扩展的安装来源、安装状态与启用状态，供静态资产路由中间件判定读取策略。

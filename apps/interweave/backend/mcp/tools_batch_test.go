@@ -408,6 +408,44 @@ func TestBatchToolsAndCoreGaps(t *testing.T) {
 	if badNav.Code != "invalid_argument" {
 		t.Fatalf("expected invalid_argument for conflicting settingsTab/subPage, got %+v", badNav)
 	}
+	extNavOut := callToolJSON[UINavigateOutput](t, callCtx, session, "ui_navigate", map[string]any{
+		"view":            "settings",
+		"settingsSubPage": "extension",
+		"extensionId":     "demo.my-ext",
+	})
+	if !extNavOut.SyncedToWindow || extNavOut.SettingsTab != "library" || extNavOut.SettingsSubPage != "extension" || extNavOut.ExtensionID != "demo.my-ext" {
+		t.Fatalf("unexpected extNavOut: %+v", extNavOut)
+	}
+	ui.mu.Lock()
+	lastNav := ui.navigateCalls[len(ui.navigateCalls)-1]
+	ui.mu.Unlock()
+	if lastNav.view != "settings" || lastNav.settingsTab != "library" || lastNav.settingsSubPage != "extension" || lastNav.extensionID != "demo.my-ext" {
+		t.Fatalf("expected forwarded extension navigate call, got %+v", lastNav)
+	}
+	missingExtIDErr := callToolExpectError(t, callCtx, session, "ui_navigate", map[string]any{
+		"view":            "settings",
+		"settingsSubPage": "extension",
+	})
+	if missingExtIDErr.Code != "invalid_argument" {
+		t.Fatalf("expected invalid_argument for missing extensionId, got %+v", missingExtIDErr)
+	}
+	badExtTabErr := callToolExpectError(t, callCtx, session, "ui_navigate", map[string]any{
+		"view":            "settings",
+		"settingsTab":     "general",
+		"settingsSubPage": "extension",
+		"extensionId":     "demo.my-ext",
+	})
+	if badExtTabErr.Code != "invalid_argument" {
+		t.Fatalf("expected invalid_argument for extension subpage with non-library tab, got %+v", badExtTabErr)
+	}
+	unexpectedExtIDErr := callToolExpectError(t, callCtx, session, "ui_navigate", map[string]any{
+		"view":            "settings",
+		"settingsSubPage": "sync",
+		"extensionId":     "demo.my-ext",
+	})
+	if unexpectedExtIDErr.Code != "invalid_argument" {
+		t.Fatalf("expected invalid_argument for extensionId on non-extension subpage, got %+v", unexpectedExtIDErr)
+	}
 
 	openOut := callToolJSON[UIOpenDrawerOutput](t, callCtx, session, "ui_open_drawer", map[string]any{
 		"drawer":     "preview",

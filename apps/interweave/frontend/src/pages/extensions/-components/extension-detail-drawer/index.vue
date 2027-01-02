@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { copyToClipboard } from '@greypan/browser-kit'
-import { lucidePuzzle, lucideRefreshCw, lucideUpload } from '@greypan/icons/lucide'
+import { lucidePuzzle, lucideRefreshCw, lucideSettings, lucideUpload } from '@greypan/icons/lucide'
 import type { WebUiDrawer, WebUiEvent } from '@greypan/web-ui'
 import { computed, ref, watch } from 'vue'
 
@@ -36,6 +36,7 @@ const emit = defineEmits<{
   uninstall: [extension: ExtensionState]
   update: [extension: ExtensionState]
   export: [extension: ExtensionState]
+  'open-settings': [extension: ExtensionState]
   logoError: [extensionId: string]
 }>()
 
@@ -68,6 +69,20 @@ const connectivityLabel = computed(() => {
   const ext = renderedExtension.value
   if (!ext) return ''
   return ext.manifest.connectivity === 'online' ? '联网' : '离线'
+})
+
+const canOpenSettings = computed(() => {
+  const ext = renderedExtension.value
+  return Boolean(ext && ext.installed && ext.enabled && ext.manifest.frontend?.settings)
+})
+
+const quickActionsGridClass = computed(() => {
+  let count = 1 // 导出
+  if (renderedExtension.value?.source === 'builtin' && props.hasUpdate) count += 1
+  if (canOpenSettings.value) count += 1
+  if (count >= 3) return 'grid-cols-3'
+  if (count === 2) return 'grid-cols-2'
+  return 'grid-cols-1'
 })
 
 const statusLabel = computed(() => {
@@ -219,11 +234,7 @@ const quickButtonClass =
               </template>
             </div>
           </div>
-          <div
-            v-else
-            class="grid gap-2.5"
-            :class="renderedExtension.source === 'builtin' && hasUpdate ? 'grid-cols-2' : 'grid-cols-1'"
-          >
+          <div v-else class="grid gap-2.5" :class="quickActionsGridClass">
             <button
               v-if="renderedExtension.source === 'builtin' && hasUpdate"
               type="button"
@@ -235,6 +246,18 @@ const quickButtonClass =
                 <web-ui-icon :icon="lucideRefreshCw" :size="18" />
               </span>
               <span>更新</span>
+            </button>
+            <button
+              v-if="canOpenSettings"
+              type="button"
+              data-extension-detail-open-settings-button
+              :class="quickButtonClass"
+              @click="emit('open-settings', renderedExtension)"
+            >
+              <span class="grid size-[22px] place-items-center" aria-hidden="true">
+                <web-ui-icon :icon="lucideSettings" :size="18" />
+              </span>
+              <span>打开设置</span>
             </button>
             <button type="button" :class="quickButtonClass" @click="emit('export', renderedExtension)">
               <span class="grid size-[22px] place-items-center" aria-hidden="true">

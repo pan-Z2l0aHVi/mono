@@ -34,6 +34,7 @@ type fakeUIViewController struct {
 		view            string
 		settingsTab     string
 		settingsSubPage string
+		extensionID     string
 	}
 	openDrawerCalls []struct {
 		drawer     string
@@ -82,14 +83,15 @@ func (f *fakeUIViewController) ClearFilter(targetView string, resetKind bool) bo
 	return f.syncOK
 }
 
-func (f *fakeUIViewController) Navigate(view string, settingsTab string, settingsSubPage string) bool {
+func (f *fakeUIViewController) Navigate(view string, settingsTab string, settingsSubPage string, extensionID string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.navigateCalls = append(f.navigateCalls, struct {
 		view            string
 		settingsTab     string
 		settingsSubPage string
-	}{view: view, settingsTab: settingsTab, settingsSubPage: settingsSubPage})
+		extensionID     string
+	}{view: view, settingsTab: settingsTab, settingsSubPage: settingsSubPage, extensionID: extensionID})
 	return f.syncOK
 }
 

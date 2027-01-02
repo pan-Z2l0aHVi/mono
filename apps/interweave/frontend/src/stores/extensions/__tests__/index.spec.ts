@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   resolveExtensionLogoUrl,
+  type ExtensionCustomEvent,
   type ExtensionEvent,
   type ExtensionsRuntime,
   type ExtensionState
@@ -754,6 +755,69 @@ describe('useExtensionsStore', () => {
     await Promise.resolve()
     expect(store.assetVersionMap['builtin.text-editor']).toBe(afterLocal)
 
+    unbind()
+  })
+
+  it('dispatches extensions:custom-event only to matching subscribers without calling list(), while unknown extensions:event still refreshes', async () => {
+    const eventListenerBox: { current: ((event: ExtensionEvent) => void) | null } = { current: null }
+    const customListenerBox: { current: ((event: ExtensionCustomEvent) => void) | null } = { current: null }
+    const listMock = vi.fn<(...args: any[]) => any>(async () => [
+      makeExt({ id: 'third.a', installed: true, enabled: true })
+    ])
+    const rt = makeRuntime({
+      list: listMock,
+      onEvent: listener => {
+        eventListenerBox.current = listener
+        return () => {
+          eventListenerBox.current = null
+        }
+      },
+      onCustomEvent: listener => {
+        customListenerBox.current = listener
+        return () => {
+          customListenerBox.current = null
+        }
+      }
+    })
+
+    const store = useExtensionsStore()
+    store.setRuntimeForTest(rt)
+    const unbind = store.bindEvents()
+    await store.ensureLoaded()
+    expect(listMock).toHaveBeenCalledTimes(1)
+
+    const handlerA = vi.fn<(event: ExtensionCustomEvent) => void>()
+    const handlerB = vi.fn<(event: ExtensionCustomEvent) => void>()
+    const offA = store.subscribeCustomEvent('third.a', handlerA)
+    const offB = store.subscribeCustomEvent('third.b', handlerB)
+
+    customListenerBox.current?.({
+      extensionId: 'third.a',
+      event: 'rss:progress',
+      payload: { done: 3, total: 10 }
+    })
+
+    expect(handlerA).toHaveBeenCalledTimes(1)
+    expect(handlerA).toHaveBeenCalledWith({
+      extensionId: 'third.a',
+      event: 'rss:progress',
+      payload: { done: 3, total: 10 }
+    })
+    expect(handlerB).not.toHaveBeenCalled()
+    expect(listMock).toHaveBeenCalledTimes(1)
+
+    offA()
+    customListenerBox.current?.({ extensionId: 'third.a', event: 'rss:progress', payload: { done: 4 } })
+    expect(handlerA).toHaveBeenCalledTimes(1)
+    expect(listMock).toHaveBeenCalledTimes(1)
+
+    // 既有行为：extensions:event 未知 action 仍触发全量 refresh
+    eventListenerBox.current?.({ action: 'unknown_action', revision: 99, payload: {} })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(listMock).toHaveBeenCalledTimes(2)
+
+    offB()
     unbind()
   })
 })

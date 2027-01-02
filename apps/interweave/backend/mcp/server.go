@@ -77,6 +77,9 @@ type Server struct {
 	status            Status
 	drainingGates     map[*inFlightGate]struct{}
 
+	extToolsMu   sync.Mutex
+	extToolNames map[string][]string
+
 	wake      chan struct{}
 	loopDone  chan struct{}
 	closeOnce sync.Once
@@ -172,6 +175,7 @@ func NewServer(opts Options) (*Server, error) {
 			State: StateStopped,
 		},
 		drainingGates: make(map[*inFlightGate]struct{}),
+		extToolNames:  make(map[string][]string),
 		wake:          make(chan struct{}, 1),
 		loopDone:      make(chan struct{}),
 	}

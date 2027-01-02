@@ -10,6 +10,9 @@ import (
 // EventName 是扩展中心推送给前端的统一事件名。
 const EventName = "extensions:event"
 
+// CustomEventName 是扩展子进程通过 host.events.emit 广播给前端的独立自定义事件名。
+const CustomEventName = "extensions:custom-event"
+
 // AssetRoutePrefix 是只读扩展前端资产的 HTTP 路由前缀。
 const AssetRoutePrefix = "/extensions-assets/"
 
@@ -90,6 +93,13 @@ type ExtensionEvent struct {
 	Action   string `json:"action"`
 	Revision uint64 `json:"revision"`
 	Payload  any    `json:"payload"`
+}
+
+// ExtensionCustomEvent 是通过 extensions:custom-event 推送给前端的扩展自定义事件载荷。
+type ExtensionCustomEvent struct {
+	ExtensionID string `json:"extensionId"`
+	Event       string `json:"event"`
+	Payload     any    `json:"payload"`
 }
 
 // InstallProgressPayload 描述内置扩展从 R2 或 GitHub Releases 下载时的进度事件载荷。

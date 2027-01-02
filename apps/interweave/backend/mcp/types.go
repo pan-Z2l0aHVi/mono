@@ -618,7 +618,7 @@ type UIViewController interface {
 	GetViewState() UIViewState
 	ApplyFilter(targetView string, criteria UIFilterCriteria) bool
 	ClearFilter(targetView string, resetKind bool) bool
-	Navigate(view string, settingsTab string, settingsSubPage string) bool
+	Navigate(view string, settingsTab string, settingsSubPage string, extensionID string) bool
 	OpenDrawer(drawer string, resourceID string, surface string) bool
 	CloseDrawer(drawer string) bool
 }
@@ -914,13 +914,15 @@ type RSSFeedPreviewDTO struct {
 type UINavigateInput struct {
 	View            string `json:"view" jsonschema:"Target view: library, gallery, map, extensions, or settings"`
 	SettingsTab     string `json:"settingsTab,omitempty" jsonschema:"Optional settings tab when view is 'settings': general, appearance, or library"`
-	SettingsSubPage string `json:"settingsSubPage,omitempty" jsonschema:"Optional library settings subpage when view is 'settings': root, sync, or rss (auto-selects settingsTab='library' if omitted)"`
+	SettingsSubPage string `json:"settingsSubPage,omitempty" jsonschema:"Optional library settings subpage when view is 'settings': root, sync, rss, or extension (auto-selects settingsTab='library' if omitted)"`
+	ExtensionID     string `json:"extensionId,omitempty" jsonschema:"Optional extension ID when view is 'settings' and settingsSubPage is 'extension' (auto-selects settingsTab='library' if omitted)"`
 }
 
 type UINavigateOutput struct {
 	View            string `json:"view"`
 	SettingsTab     string `json:"settingsTab,omitempty"`
 	SettingsSubPage string `json:"settingsSubPage,omitempty"`
+	ExtensionID     string `json:"extensionId,omitempty"`
 	SyncedToWindow  bool   `json:"syncedToWindow"`
 }
 

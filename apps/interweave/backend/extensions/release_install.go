@@ -1122,6 +1122,13 @@ func (s *Service) installOrUpdateBuiltin(ctx context.Context, id string, isUpdat
 		return UpdateExtensionResult{}, err
 	}
 
+	rt := s.runtime
+	if rt != nil {
+		if err := rt.Stop(ctx, id); err != nil {
+			log.Printf("interweave: extensions: stop %s before install/update failed: %v", id, err)
+		}
+	}
+
 	s.mu.Lock()
 	current, exists := s.states[id]
 	if !exists || current.Source != SourceBuiltin {
@@ -1148,6 +1155,12 @@ func (s *Service) installOrUpdateBuiltin(ctx context.Context, id string, isUpdat
 	emitter = s.emitter
 	installedCopy := cloneExtensionState(installed)
 	s.mu.Unlock()
+
+	if rt != nil && installedCopy.Enabled && installedCopy.Manifest.Backend != nil && strings.TrimSpace(installedCopy.Manifest.Backend.Entry) != "" {
+		if err := rt.Start(ctx, installedCopy); err != nil {
+			log.Printf("interweave: extensions: start %s after install/update failed: %v", id, err)
+		}
+	}
 
 	if emitter != nil {
 		if isUpdate {

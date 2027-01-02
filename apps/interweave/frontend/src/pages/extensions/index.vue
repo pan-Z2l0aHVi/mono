@@ -6,7 +6,7 @@ import { octiconTrash16 } from '@greypan/icons/octicon'
 import type { WebUiContextMenu } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import aiAssistantIcon from '@/assets/mock-extensions/ai-assistant.svg'
@@ -17,6 +17,7 @@ import textEditorIcon from '@/assets/mock-extensions/text-editor.svg'
 import ConfirmDialog from '@/components/confirm-dialog/index.vue'
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { useDelayedLoading } from '@/composables/use-delayed-loading'
+import { OPEN_EXTENSION_SETTINGS_KEY } from '@/composables/use-extension-settings-nav'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import { useLingering } from '@/composables/use-lingering'
 import { currentLocale } from '@/i18n'
@@ -38,6 +39,7 @@ definePage({
 })
 
 const router = useRouter()
+const openExtensionSettings = inject(OPEN_EXTENSION_SETTINGS_KEY, null)
 const uiStore = useUiStore()
 const { mobile } = storeToRefs(uiStore)
 const extensionsStore = useExtensionsStore()
@@ -731,6 +733,10 @@ function notifyExtensionExport(item: ExtensionState) {
   toast.info(`「${localizedText(item.manifest).name}」导出扩展包功能即将支持`)
 }
 
+function handleOpenExtensionSettings(item: ExtensionState) {
+  openExtensionSettings?.(item.manifest.id)
+}
+
 function handleExtensionUpdate() {
   const target = contextExtension.value
   if (!target) return
@@ -1170,6 +1176,7 @@ const extensionsGridClass = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,32
       @uninstall="handleUninstallExtension"
       @update="handleUpdateExtension"
       @export="notifyExtensionExport"
+      @open-settings="handleOpenExtensionSettings"
       @logo-error="handleLogoError"
     />
 

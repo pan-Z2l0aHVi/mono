@@ -4,6 +4,7 @@ package extensions
 
 import (
 	"archive/zip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -139,6 +140,16 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 
 	targetDir := filepath.Join(s.userDir, manifest.ID)
 	overwritten := exists && existing.Source == SourceThirdParty
+	rt := s.runtime
+	if overwritten && rt != nil {
+		s.installing[manifest.ID] = struct{}{}
+		s.mu.Unlock()
+		if err := rt.Stop(context.Background(), manifest.ID); err != nil {
+			log.Printf("interweave: extensions: stop %s before overwrite failed: %v", manifest.ID, err)
+		}
+		s.mu.Lock()
+		delete(s.installing, manifest.ID)
+	}
 	if err := commitStagingDir(s.userDir, stagingDir, targetDir); err != nil {
 		s.mu.Unlock()
 		return ImportPackageResult{}, err
@@ -158,6 +169,12 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 	emitter := s.emitter
 	installedCopy := cloneExtensionState(installed)
 	s.mu.Unlock()
+
+	if rt != nil && installedCopy.Enabled && installedCopy.Manifest.Backend != nil && strings.TrimSpace(installedCopy.Manifest.Backend.Entry) != "" {
+		if err := rt.Start(context.Background(), installedCopy); err != nil {
+			log.Printf("interweave: extensions: start %s after import failed: %v", manifest.ID, err)
+		}
+	}
 
 	if emitter != nil {
 		emitter(EventName, ExtensionEvent{

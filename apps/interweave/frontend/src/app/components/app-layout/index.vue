@@ -3,7 +3,7 @@ import type { WebUiEvent, WebUiLayout } from '@greypan/web-ui'
 import { toast } from '@greypan/web-ui/components/toast'
 import { System } from '@wailsio/runtime'
 import { storeToRefs } from 'pinia'
-import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, provide, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 import AppNav from '@/app/components/app-layout/components/app-nav/index.vue'
@@ -21,6 +21,7 @@ import {
   insertTextAtFocus,
   readSelectionText
 } from '@/composables/plain-text-clipboard'
+import { OPEN_EXTENSION_SETTINGS_KEY } from '@/composables/use-extension-settings-nav'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
 import {
   useMcpUiFilterSync,
@@ -79,20 +80,32 @@ const isMapRoute = computed(() => router.currentRoute.value.path === '/map')
 const settingsOpen = ref(false)
 const settingsTab = ref<McpSettingsTab>('general')
 const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
+const settingsLibraryExtensionId = ref('')
 
 function openSettingsManually() {
   if (settingsOpen.value) return
   settingsTab.value = 'general'
   settingsLibrarySubPage.value = 'root'
+  settingsLibraryExtensionId.value = ''
   settingsOpen.value = true
 }
+
+function openExtensionSettings(extensionId: string) {
+  settingsTab.value = 'library'
+  settingsLibraryExtensionId.value = extensionId
+  settingsLibrarySubPage.value = 'extension'
+  settingsOpen.value = true
+}
+
+provide(OPEN_EXTENSION_SETTINGS_KEY, openExtensionSettings)
 
 useMcpUiFilterSync({
   router,
   runtime: libraryRuntime,
   settingsOpen,
   settingsTab,
-  settingsLibrarySubPage
+  settingsLibrarySubPage,
+  settingsLibraryExtensionId
 })
 const sidebarMinWidthCss = `${SIDEBAR_MIN_WIDTH}px`
 const sidebarMaxWidthCss = `${SIDEBAR_MAX_WIDTH}px`
@@ -443,6 +456,7 @@ watch(
     v-model:open="settingsOpen"
     v-model:tab="settingsTab"
     v-model:library-sub-page="settingsLibrarySubPage"
+    v-model:library-extension-id="settingsLibraryExtensionId"
   />
   <ReplaceResourceDialog
     :open="replaceHost.open.value"

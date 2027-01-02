@@ -5,6 +5,7 @@ import {
   lucideArrowLeft,
   lucideChevronRight,
   lucideFolderSync,
+  lucidePuzzle,
   lucideRefreshCw,
   lucideRss
 } from '@greypan/icons/lucide'
@@ -20,16 +21,28 @@ import type {
 import { toast } from '@greypan/web-ui/components/toast'
 import { OverlayScrollbarsComponent, type OverlayScrollbarsComponentRef } from 'overlayscrollbars-vue'
 import { storeToRefs } from 'pinia'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 
 import RssSubscriptionsSettings from '@/app/components/app-layout/components/settings-dialog/components/rss-subscriptions-settings/index.vue'
 import SyncFoldersSettings from '@/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/index.vue'
 import CopyIconButton from '@/components/copy-icon-button/index.vue'
+import ExtensionSlot from '@/components/extension-slot/index.vue'
 import HelpTooltip from '@/components/help-tooltip/index.vue'
 import { useCopiedState } from '@/composables/use-copied-state'
-import { webUiCloseLabel } from '@/i18n'
-import { createLibraryRuntime } from '@/services/library'
+import { currentLocale, webUiCloseLabel } from '@/i18n'
 import {
+  createExtensionsRuntime,
+  EXTENSION_THEME_TOKENS,
+  resolveExtensionLogoUrl,
+  resolveExtensionManifestText,
+  type ExtensionHost,
+  type ExtensionState
+} from '@/services/extensions'
+import { createLibraryRuntime } from '@/services/library'
+import { PLACEHOLDER_SNAPSHOT } from '@/services/settings'
+import { useExtensionsStore } from '@/stores/extensions'
+import {
+  onAccentFor,
   useSettingsStore,
   type LocalePreference,
   type SettingsResetSection,
@@ -37,17 +50,19 @@ import {
 } from '@/stores/settings'
 
 type SettingsTab = 'general' | 'appearance' | 'library'
-type LibrarySubPage = 'root' | 'sync' | 'rss'
+type LibrarySubPage = 'root' | 'sync' | 'rss' | 'extension'
 
 const props = withDefaults(
   defineProps<{
     open: boolean
     tab?: SettingsTab
     librarySubPage?: LibrarySubPage
+    libraryExtensionId?: string
   }>(),
   {
     tab: 'general',
-    librarySubPage: 'root'
+    librarySubPage: 'root',
+    libraryExtensionId: ''
   }
 )
 
@@ -55,10 +70,14 @@ const emit = defineEmits<{
   'update:open': [value: boolean]
   'update:tab': [value: SettingsTab]
   'update:librarySubPage': [value: LibrarySubPage]
+  'update:libraryExtensionId': [value: string]
 }>()
 
 const settings = useSettingsStore()
+const extensionsStore = useExtensionsStore()
+const extensionsRuntime = createExtensionsRuntime()
 const libraryRuntime = createLibraryRuntime()
+const failedExtensionLogos = reactive<Record<string, boolean>>({})
 const {
   locale,
   appearance,
@@ -92,6 +111,113 @@ const currentLibrarySubPage = computed<LibrarySubPage>(() =>
   activeTab.value === 'library' ? props.librarySubPage : 'root'
 )
 const isLibrarySubpage = computed(() => activeTab.value === 'library' && currentLibrarySubPage.value !== 'root')
+
+const librarySettingsExtensions = computed<ExtensionState[]>(() =>
+  extensionsStore.items.filter(
+    ext => ext.installed && ext.enabled && ext.manifest.frontend?.settings?.section === 'library'
+  )
+)
+
+const activeSettingsExtension = computed<ExtensionState | null>(() => {
+  if (currentLibrarySubPage.value !== 'extension' || !props.libraryExtensionId) return null
+  return librarySettingsExtensions.value.find(ext => ext.manifest.id === props.libraryExtensionId) ?? null
+})
+
+const activeSettingsExtensionText = computed(() => {
+  const ext = activeSettingsExtension.value
+  if (!ext) return { name: '', summary: '', description: '' }
+  return resolveExtensionManifestText(ext.manifest, currentLocale.value)
+})
+
+function extensionEntryLogoUrl(ext: ExtensionState): string | null {
+  if (failedExtensionLogos[ext.manifest.id]) return null
+  return resolveExtensionLogoUrl(ext.manifest.id, ext.manifest.logo, extensionsStore.assetVersionMap[ext.manifest.id])
+}
+
+function extensionEntryText(ext: ExtensionState) {
+  return resolveExtensionManifestText(ext.manifest, currentLocale.value)
+}
+
+function openExtensionSettingsSubPage(extensionId: string) {
+  emit('update:libraryExtensionId', extensionId)
+  emit('update:librarySubPage', 'extension')
+}
+
+function confirmExtensionAction(options: { title: string; message: string }): Promise<boolean> {
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+    return Promise.resolve(window.confirm(`${options.title}\n\n${options.message}`))
+  }
+  return Promise.resolve(true)
+}
+
+const settingsExtAbortController = shallowRef(new AbortController())
+
+function resetSettingsExtAbortController() {
+  settingsExtAbortController.value.abort()
+  settingsExtAbortController.value = new AbortController()
+}
+
+watch(
+  [
+    () => props.open,
+    currentLibrarySubPage,
+    () => props.libraryExtensionId,
+    () => activeSettingsExtension.value?.manifest.id ?? ''
+  ] as const,
+  ([open, subPage, _extId, activeExtId]) => {
+    resetSettingsExtAbortController()
+    if (open && subPage === 'extension' && !activeExtId) {
+      emit('update:libraryExtensionId', '')
+      emit('update:librarySubPage', 'root')
+    }
+  }
+)
+
+onScopeDispose(() => {
+  settingsExtAbortController.value.abort()
+})
+
+const settingsExtensionHost = computed<ExtensionHost | null>(() => {
+  const ext = activeSettingsExtension.value
+  if (!ext) return null
+  const extId = ext.manifest.id
+  const hasCustomAccent = Boolean(accent.value && accent.value !== PLACEHOLDER_SNAPSHOT.accent)
+  const customAccent = hasCustomAccent ? accent.value : ''
+  const customOnAccent = hasCustomAccent ? onAccentFor(accent.value, presets.value) : ''
+  const signal = settingsExtAbortController.value.signal
+  return {
+    context: {
+      slot: 'settings',
+      locale: currentLocale.value
+    },
+    fs: {
+      readText: () => Promise.reject(new Error('fs.readText is not available in settings slot')),
+      writeText: () => Promise.reject(new Error('fs.writeText is not available in settings slot'))
+    },
+    ui: {
+      toast(message, type = 'info') {
+        if (type === 'success') toast.success(message)
+        else if (type === 'error') toast.error(message)
+        else toast.info(message)
+      },
+      confirm: confirmExtensionAction,
+      theme: {
+        appearance: appearance.value,
+        accent: customAccent,
+        onAccent: customOnAccent,
+        reducedMotion: Boolean(reducedMotion.value),
+        tokens: EXTENSION_THEME_TOKENS
+      }
+    },
+    invoke: (action, payload) => extensionsRuntime.invoke(extId, action, payload),
+    onEvent: handler => extensionsStore.subscribeCustomEvent(extId, handler),
+    setDirty(dirty) {
+      if (activeSettingsExtension.value?.manifest.id !== extId || signal.aborted) return
+      extensionsStore.markExtensionDirty(extId, Boolean(dirty))
+    },
+    signal
+  }
+})
 
 /** MCP 端口数字输入的编辑值；持久化与合法性校验统一归 Go，提交后回落到真实值。 */
 const mcpPortDraft = ref<number>(mcpPort.value)
@@ -224,6 +350,7 @@ function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
   if (!isSettingsTab(next) || next === activeTab.value) return
   emit('update:tab', next)
   emit('update:librarySubPage', 'root')
+  emit('update:libraryExtensionId', '')
 }
 
 /**
@@ -233,6 +360,7 @@ function handleTabChange(event: WebUiEvent<WebUiSegmented, 'change'>) {
 function handleTabTriggerActivate(tab: SettingsTab) {
   if (tab === 'library' && activeTab.value === 'library' && currentLibrarySubPage.value !== 'root') {
     emit('update:librarySubPage', 'root')
+    emit('update:libraryExtensionId', '')
   }
 }
 
@@ -406,7 +534,12 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
         size="28"
         data-settings-library-back
         aria-label="返回上级"
-        @click="emit('update:librarySubPage', 'root')"
+        @click="
+          () => {
+            emit('update:librarySubPage', 'root')
+            emit('update:libraryExtensionId', '')
+          }
+        "
       >
         <web-ui-icon slot="prefix" :icon="lucideArrowLeft" :size="16" />
         返回上级
@@ -811,7 +944,8 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   data-settings-library-entry="rss"
                   :class="[
                     settingsRowClass,
-                    'min-h-14 w-full min-w-0 rounded-b-[18px] border-0 bg-transparent py-2.5 text-left [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)'
+                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)',
+                    librarySettingsExtensions.length === 0 ? 'rounded-b-[18px]' : ''
                   ]"
                   @click="emit('update:librarySubPage', 'rss')"
                 >
@@ -825,6 +959,52 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                       <span class="truncate text-sm font-medium text-(--wui-color-text)">RSS 订阅</span>
                       <span class="text-xs leading-4 text-(--wui-color-text-secondary)">
                         定时拉取 RSS / Atom / JSON Feed 并自动归档与打标签
+                      </span>
+                    </div>
+                  </div>
+                  <web-ui-icon
+                    :icon="lucideChevronRight"
+                    :size="16"
+                    class="shrink-0 text-(--wui-color-text-tertiary)"
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <button
+                  v-for="(ext, idx) in librarySettingsExtensions"
+                  :key="ext.manifest.id"
+                  type="button"
+                  data-settings-library-entry="extension"
+                  :data-settings-library-extension-id="ext.manifest.id"
+                  :class="[
+                    settingsRowClass,
+                    'min-h-14 w-full min-w-0 border-0 bg-transparent py-2.5 text-left [font:inherit] hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)',
+                    idx === librarySettingsExtensions.length - 1 ? 'rounded-b-[18px]' : ''
+                  ]"
+                  @click="openExtensionSettingsSubPage(ext.manifest.id)"
+                >
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span
+                      class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-(--wui-color-surface-secondary) text-(--wui-color-accent)"
+                    >
+                      <img
+                        v-if="extensionEntryLogoUrl(ext)"
+                        :src="extensionEntryLogoUrl(ext)!"
+                        :alt="`${extensionEntryText(ext).name} 图标`"
+                        class="block size-full object-cover"
+                        @error="failedExtensionLogos[ext.manifest.id] = true"
+                      />
+                      <web-ui-icon v-else :icon="lucidePuzzle" :size="16" aria-hidden="true" />
+                    </span>
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                      <span class="truncate text-sm font-medium text-(--wui-color-text)">
+                        {{ extensionEntryText(ext).name }}
+                      </span>
+                      <span
+                        v-if="extensionEntryText(ext).summary"
+                        class="truncate text-xs leading-4 text-(--wui-color-text-secondary)"
+                      >
+                        {{ extensionEntryText(ext).summary }}
                       </span>
                     </div>
                   </div>
@@ -860,6 +1040,20 @@ function handleCodeFontSizeChange(event: WebUiEvent<WebUiInputNumber, 'change'>)
                   </HelpTooltip>
                 </div>
                 <RssSubscriptionsSettings />
+              </template>
+              <template
+                v-else-if="currentLibrarySubPage === 'extension' && activeSettingsExtension && settingsExtensionHost"
+              >
+                <div :class="['flex shrink-0 items-center', settingsCaptionClass]">
+                  <span data-settings-dialog-title>{{ activeSettingsExtensionText.name }}</span>
+                </div>
+                <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                  <ExtensionSlot
+                    slot-name="settings"
+                    :extension="activeSettingsExtension"
+                    :host="settingsExtensionHost"
+                  />
+                </div>
               </template>
             </div>
           </div>
