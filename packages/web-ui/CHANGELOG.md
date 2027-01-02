@@ -1,5 +1,20 @@
 # @greypan/web-ui
 
+## 19.1.0
+
+### Minor Changes
+
+- b83ab6c: Keep image preview placeholders and full images in the same render box when `width` and `height` are omitted. Entries with a `placeholder` but no intrinsic dimensions now fit both the placeholder and the full image to the stage with `contain`, so the preview no longer jumps in size when the full image finishes loading; pan bounds, backdrop close, and double-click zoom continue to follow the visible image content instead of the letterbox area.
+- 4469da5: Keep the `web-ui-button-group` glass track backdrop brightness constant at the calibrated glass hover tier so hovering or pressing a member button only darkens that member's own state layer instead of dimming the entire group track, including in WebKit.
+- b37dac1: Show a centered `variant="box"` spinner in `web-ui-image-preview` while full images with a `placeholder` are still loading (with optional `ariaLabels.loading` override), and enable `user-select: text` on multi-select `.token-label` text in `web-ui-combobox` and `web-ui-multi-select` without triggering accidental dropdown opens or overflow popover dismissal.
+- fae3272: Apply progressive-enhancement CSS `text-wrap: balance` to centered short copy and prop-rendered overlay headings (`web-ui-empty` title and description, `web-ui-spinner` box and imperative overlay descriptions, `web-ui-dialog` `.wui-dialog-heading`, and `web-ui-drawer` `.wui-drawer-heading`) to reduce orphan words on wrapped lines without changing public APIs.
+
+### Patch Changes
+
+- 20f5f8c: Render `image-preview` full image at full opacity directly over its placeholder for progressive top-to-bottom streaming decode (while retaining the centered `box` spinner until load/error), and prevent hovering/selecting multi-select token labels from dimming or highlighting the control.
+- 87cbdcb: Suppress stale focus rings when pointer-opened overlays (`web-ui-dialog`, `web-ui-drawer`, `web-ui-image-preview`, `web-ui-context-menu`, `web-ui-dropdown`, and `web-ui-popover`) close and return focus after exceeding the 1000ms pointer window, and add Light DOM `[data-wui-pointer-focus]:focus-visible` suppression in `@greypan/web-ui/classes.css` while preserving keyboard focus rings and `@media (forced-colors: active)` outlines.
+- 75a75e0: Switch `pointer-focus` `onKeyDown` keyboard-modality detection from a key whitelist to an exclusion list (ignoring pure modifier/lock keys, `Escape`, `Ctrl`/`Meta`/`Alt` shortcuts, and media keys while preserving `Shift+F10` and normal character/edit/function keys).
+
 ## 19.0.0
 
 ### Major Changes
