@@ -625,7 +625,7 @@ defineExpose({
       ref="pillRef"
       type="button"
       data-testid="map-focus-pill"
-      class="absolute left-0 top-0 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--wui-radius-menu,22px)] bg-[var(--wui-color-surface-menu,rgb(250_250_253/0.76))] px-3 py-1.5 text-[13px] font-medium text-(--wui-color-text-secondary) shadow-[var(--wui-shadow-panel,0_0_0_0.5px_rgb(0_0_0/0.08),0_4px_12px_rgb(0_0_0/0.08),0_12px_28px_rgb(0_0_0/0.14))] backdrop-blur-md hover:text-(--wui-color-text)"
+      class="absolute left-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-[var(--wui-radius-menu,22px)] bg-[var(--wui-color-surface-menu,rgb(250_250_253/0.76))] px-3 py-1.5 text-[13px] font-medium text-(--wui-color-text-secondary) shadow-[var(--wui-shadow-panel,0_0_0_0.5px_rgb(0_0_0/0.08),0_4px_12px_rgb(0_0_0/0.08),0_12px_28px_rgb(0_0_0/0.14))] backdrop-blur-md hover:text-(--wui-color-text)"
       @click="handlePillClick"
     >
       {{ pillLabel }}

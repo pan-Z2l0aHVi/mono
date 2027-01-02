@@ -11,7 +11,9 @@ const props = withDefaults(
     description?: string
     icon: WebUiIcon['icon']
     actionLabel?: string | null
+    actionPointer?: boolean
     secondaryActionLabel?: string | null
+    secondaryActionPointer?: boolean
     fill?: 'full' | 'min-full' | 'document'
   }>(),
   {
@@ -39,7 +41,7 @@ const containerSizeClass = computed(() => {
         v-if="actionLabel && !secondaryActionLabel"
         slot="action"
         variant="primary"
-        class="[--wui-button-cursor:pointer]"
+        :class="actionPointer ? '[--wui-button-cursor:pointer]' : undefined"
         @click="emit('action')"
       >
         <template #suffix>
@@ -55,7 +57,7 @@ const containerSizeClass = computed(() => {
         <ConvergeButton
           v-if="actionLabel"
           variant="primary"
-          class="[--wui-button-cursor:pointer]"
+          :class="actionPointer ? '[--wui-button-cursor:pointer]' : undefined"
           @click="emit('action')"
         >
           <template #suffix>
@@ -66,7 +68,7 @@ const containerSizeClass = computed(() => {
         <ConvergeButton
           v-if="secondaryActionLabel"
           variant="secondary"
-          class="[--wui-button-cursor:pointer]"
+          :class="secondaryActionPointer ? '[--wui-button-cursor:pointer]' : undefined"
           @click="emit('secondaryAction')"
         >
           {{ secondaryActionLabel }}

@@ -446,8 +446,6 @@ defineExpose({
 }
 
 .iw-rte-retry-btn {
-  cursor: pointer;
-
   padding: 6px 14px;
   border: 1px solid var(--wui-color-border, rgb(128 128 128 / 0.3));
   border-radius: 6px;
