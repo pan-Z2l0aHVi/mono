@@ -61,13 +61,34 @@ describe('demoUpstreamPublicAssetsPlugin', () => {
     }
   })
 
+  it('rewrites CSS in transform pre-hook during absolute-base builds so asset content hashes update', async () => {
+    const fixtureDir = createFixturePublicDir()
+    const plugin = demoUpstreamPublicAssetsPlugin({ upstreamPublicDir: fixtureDir })
+    const configResolved = invokeHook(plugin.configResolved)
+    const transform = invokeHook(plugin.transform)
+
+    const cssSource = "@font-face { src: url('/fonts/interweave-digits.woff2') format('woff2'); }"
+
+    await configResolved.call({} as never, { base: '/mono/interweave-demo/', command: 'build' } as never)
+    expect(await transform.call({} as never, cssSource, '/repo/global.css?direct', undefined as never)).toEqual({
+      code: "@font-face { src: url('/mono/interweave-demo/fonts/interweave-digits.woff2') format('woff2'); }",
+      map: null
+    })
+    expect(await transform.call({} as never, cssSource, '/repo/main.ts', undefined as never)).toBeNull()
+
+    await configResolved.call({} as never, { base: './', command: 'build' } as never)
+    expect(await transform.call({} as never, cssSource, '/repo/global.css', undefined as never)).toBeNull()
+
+    await configResolved.call({} as never, { base: '/mono/interweave-demo/', command: 'serve' } as never)
+    expect(await transform.call({} as never, cssSource, '/repo/global.css', undefined as never)).toBeNull()
+  })
+
   it('emits upstream font and license assets and rewrites both string and Uint8Array CSS sources', async () => {
     const fixtureDir = createFixturePublicDir()
     const plugin = demoUpstreamPublicAssetsPlugin({ upstreamPublicDir: fixtureDir })
-    expect(plugin.enforce).toBe('post')
 
     const configResolved = invokeHook(plugin.configResolved)
-    await configResolved.call({} as never, { base: '/mono/interweave-demo/' } as never)
+    await configResolved.call({} as never, { base: '/mono/interweave-demo/', command: 'build' } as never)
 
     const emitted: Array<{ fileName: string; source: unknown }> = []
     const bundle: Record<string, { type: 'asset'; fileName: string; source: string | Uint8Array }> = {
@@ -109,7 +130,7 @@ describe('demoUpstreamPublicAssetsPlugin', () => {
     const plugin = demoUpstreamPublicAssetsPlugin({ upstreamPublicDir: fixtureDir })
 
     const configResolved = invokeHook(plugin.configResolved)
-    await configResolved.call({} as never, { base: './' } as never)
+    await configResolved.call({} as never, { base: './', command: 'serve' } as never)
 
     type Middleware = (
       req: { method?: string; url?: string },
