@@ -363,6 +363,13 @@ func TestProtectTagForExtensionAndReconcile(t *testing.T) {
 	lib := core.NewLibrary(db, remote.NewFetcher())
 	ctx := context.Background()
 
+	var tagEvents []core.LibraryChangeEvent
+	lib.SetLibraryChangedHandler(func(ev core.LibraryChangeEvent) {
+		if ev.Scope == core.LibraryChangeScopeTags {
+			tagEvents = append(tagEvents, ev)
+		}
+	})
+
 	tag1, err := lib.ProtectTagForExtension(ctx, "ext-1", "scope-1", "ScopeOne")
 	if err != nil {
 		t.Fatalf("ProtectTagForExtension failed: %v", err)
@@ -370,14 +377,20 @@ func TestProtectTagForExtensionAndReconcile(t *testing.T) {
 	if !tag1.Protected {
 		t.Fatalf("expected tag1 to be protected")
 	}
+	if len(tagEvents) != 1 {
+		t.Fatalf("expected 1 tag change event after ProtectTagForExtension, got %d", len(tagEvents))
+	}
 
-	// 同归属幂等返回。
+	// 同归属幂等返回，不重复发通知。
 	tag1Again, err := lib.ProtectTagForExtension(ctx, "ext-1", "scope-1", "ScopeOne")
 	if err != nil {
 		t.Fatalf("idempotent ProtectTagForExtension failed: %v", err)
 	}
 	if tag1Again.ID != tag1.ID || !tag1Again.Protected {
 		t.Fatalf("unexpected idempotent tag: %+v vs %+v", tag1Again, tag1)
+	}
+	if len(tagEvents) != 1 {
+		t.Fatalf("expected no duplicate tag change event on idempotent call, got %d", len(tagEvents))
 	}
 
 	// 不同 scope / 不同 extension 冲突返回 ErrProtectedTag。

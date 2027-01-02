@@ -787,7 +787,10 @@ func (s *Library) tombstoneAndUnbindRSSSourceTx(ctx context.Context, tx *sql.Tx,
 			return err
 		}
 	}
-	return s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID)
+	if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+		return err
+	}
+	return s.extStore.MarkUserEditedIfExtension(ctx, tx, resourceID)
 }
 
 // RestoreSourceInput 描述批量找回失效来源的单项输入：

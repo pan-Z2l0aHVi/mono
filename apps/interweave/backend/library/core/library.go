@@ -374,13 +374,13 @@ func (s *Library) probeForOrigin(
 	srcType storage.SourceType,
 	origin MutationOrigin,
 ) (probeOutcome, error) {
-	if srcType == storage.SourceTypeURL && (origin == MutationOriginMCP || origin == MutationOriginRSS) {
+	if srcType == storage.SourceTypeURL && (origin == MutationOriginMCP || origin == MutationOriginRSS || origin == MutationOriginExtension) {
 		fetcher := s.safeFetcher
 		if fetcher == nil {
 			fetcher = remote.NewSSRFSafeFetcher(8 * time.Second)
 		}
 		budget := 8 * time.Second
-		if origin == MutationOriginRSS {
+		if origin == MutationOriginRSS || origin == MutationOriginExtension {
 			budget = 5 * time.Second
 		}
 		return s.ingest.probe(ctx, location, srcType, fetcher, budget)

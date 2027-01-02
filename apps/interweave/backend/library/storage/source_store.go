@@ -143,7 +143,7 @@ func (SourceStore) ListSourcesByLocations(ctx context.Context, q Queryer, srcTyp
 			args = append(args, location)
 		}
 		scanned, err := func() ([]SourceModel, error) {
-			rows, qErr := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location != '' AND s.location IN (`+placeholders(len(chunk))+`)`, args...)
+			rows, qErr := q.QueryContext(ctx, sourceSelectFrom+`WHERE s.type = ? AND s.location != '' AND s.location IN (`+placeholders(len(chunk))+`) ORDER BY s.created_at ASC, s.id ASC`, args...)
 			if qErr != nil {
 				return nil, qErr
 			}

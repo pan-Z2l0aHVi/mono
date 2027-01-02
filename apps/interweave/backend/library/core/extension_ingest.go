@@ -263,6 +263,7 @@ func (s *Library) ProtectTagForExtension(ctx context.Context, extensionID, scope
 
 	now := time.Now().UnixMilli()
 	var tag Tag
+	var changed bool
 	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		stored, err := resolveOrCreateTag(ctx, tx, s.tags, stdName, now)
 		if err != nil {
@@ -292,12 +293,16 @@ func (s *Library) ProtectTagForExtension(ctx context.Context, extensionID, scope
 			}
 			return err
 		}
+		changed = true
 		stored.Protected = true
 		tag = stored
 		return nil
 	})
 	if err != nil {
 		return Tag{}, err
+	}
+	if changed {
+		s.NotifyExtensionLibraryChanged(LibraryChangeScopeTags, nil)
 	}
 	return tag, nil
 }
@@ -312,13 +317,36 @@ func (s *Library) UnprotectTagsForExtensionScope(ctx context.Context, extensionI
 	if scope == "" {
 		return fmt.Errorf("scopeId is required")
 	}
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	var changed bool
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		entries, err := s.tags.ListProtectedByOwner(ctx, tx, ProtectedTagOwnerExtension, extID)
+		if err != nil {
+			return err
+		}
+		hasMatch := false
+		for _, entry := range entries {
+			if entry.OwnerScope == scope {
+				hasMatch = true
+				break
+			}
+		}
 		if err := s.tags.UnprotectByOwnerScope(ctx, tx, ProtectedTagOwnerExtension, extID, scope); err != nil {
 			return err
 		}
-		_, err := s.tags.PruneOrphans(ctx, tx)
-		return err
+		pruned, err := s.tags.PruneOrphans(ctx, tx)
+		if err != nil {
+			return err
+		}
+		changed = hasMatch || pruned > 0
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if changed {
+		s.NotifyExtensionLibraryChanged(LibraryChangeScopeTags, nil)
+	}
+	return nil
 }
 
 // UnprotectAllTagsForExtension 解除指定扩展名下的全部受保护标签并清理孤儿标签。
@@ -327,13 +355,29 @@ func (s *Library) UnprotectAllTagsForExtension(ctx context.Context, extensionID 
 	if extID == "" {
 		return fmt.Errorf("extensionId is required")
 	}
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+	var changed bool
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		entries, err := s.tags.ListProtectedByOwner(ctx, tx, ProtectedTagOwnerExtension, extID)
+		if err != nil {
+			return err
+		}
 		if err := s.tags.UnprotectByOwner(ctx, tx, ProtectedTagOwnerExtension, extID); err != nil {
 			return err
 		}
-		_, err := s.tags.PruneOrphans(ctx, tx)
-		return err
+		pruned, err := s.tags.PruneOrphans(ctx, tx)
+		if err != nil {
+			return err
+		}
+		changed = len(entries) > 0 || pruned > 0
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if changed {
+		s.NotifyExtensionLibraryChanged(LibraryChangeScopeTags, nil)
+	}
+	return nil
 }
 
 // ReconcileExtensionProtectedTags 按 activeScopes 对账扩展受保护标签，解除不在活跃集合内的作用域保护并清理孤儿标签。
@@ -376,6 +420,9 @@ func (s *Library) ReconcileExtensionProtectedTags(ctx context.Context, extension
 	})
 	if err != nil {
 		return 0, err
+	}
+	if unprotectedCount > 0 {
+		s.NotifyExtensionLibraryChanged(LibraryChangeScopeTags, nil)
 	}
 	return unprotectedCount, nil
 }
