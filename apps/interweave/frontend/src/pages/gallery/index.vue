@@ -277,13 +277,26 @@ watch(
 
 // 记住画廊整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
 // 离开前锁定位置（早于 KeepAlive 摘除 DOM 导致短页把 scrollY 归零），再次激活或重挂后恢复。
+const SCROLL_RECORD_THROTTLE_MS = 120
 let isGalleryActive = true
 let restoreScrollFrame = 0
 let restoreScrollToken = 0
+let recordScrollTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRecordGalleryScrollTimer() {
+  if (recordScrollTimer !== null) {
+    clearTimeout(recordScrollTimer)
+    recordScrollTimer = null
+  }
+}
 
 function recordGalleryScroll() {
-  if (!isGalleryActive) return
-  galleryStore.scrollY = window.scrollY
+  if (!isGalleryActive || recordScrollTimer !== null) return
+  recordScrollTimer = setTimeout(() => {
+    recordScrollTimer = null
+    if (!isGalleryActive) return
+    galleryStore.scrollY = window.scrollY
+  }, SCROLL_RECORD_THROTTLE_MS)
 }
 
 function scheduleRestoreGalleryScroll() {
@@ -318,12 +331,15 @@ function resetOnPageLeave() {
 }
 
 onBeforeRouteLeave(() => {
+  clearRecordGalleryScrollTimer()
   if (isGalleryActive) galleryStore.scrollY = window.scrollY
   isGalleryActive = false
   resetOnPageLeave()
 })
 
 onDeactivated(() => {
+  clearRecordGalleryScrollTimer()
+  if (isGalleryActive) galleryStore.scrollY = window.scrollY
   isGalleryActive = false
   restoreScrollToken++
   resetOnPageLeave()
@@ -339,6 +355,7 @@ onActivated(() => {
 })
 
 onScopeDispose(() => {
+  clearRecordGalleryScrollTimer()
   window.removeEventListener('scroll', recordGalleryScroll)
   restoreScrollToken++
   if (restoreScrollFrame) {

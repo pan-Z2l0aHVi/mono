@@ -87,6 +87,7 @@ const adaptive = useAdaptiveThumbnailUrl({
   sourceHeight: () => props.source?.height,
   version: thumbVersion,
   skip: skipServerThumb,
+  observeResize: Boolean(props.detail),
   onLoad: loaded => {
     if (props.source?.id) {
       if (slotSourceEpochs[loaded.slotIdx] !== sourceEpoch) return
