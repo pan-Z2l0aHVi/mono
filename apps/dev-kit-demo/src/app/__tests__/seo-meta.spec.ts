@@ -12,7 +12,7 @@ describe('dev-kit-demo runtime SEO meta sync', () => {
   it('derives synchronous English and Chinese titles and descriptions without reading document.title', () => {
     const enHome = resolveDevKitRouteSeoMeta({ path: '/home', locale: 'en' })
     expect(enHome.title).toBe('Overview · Dev Kit')
-    expect(enHome.description).not.toMatch(/[\u4e00-\u9fff]/)
+    expect(enHome.description).toBe('Front-end development engineering toolkit.')
 
     const enModule = resolveDevKitRouteSeoMeta({
       path: '/browser-kit/dom',

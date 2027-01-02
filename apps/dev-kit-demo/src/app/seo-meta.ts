@@ -61,9 +61,7 @@ export function resolveDevKitRouteSeoMeta(input: DevKitRouteSeoMetaInput): DevKi
   if (!normalizedPath || normalizedPath === 'home') {
     return {
       title: isEn ? 'Overview · Dev Kit' : '总览 · Dev Kit',
-      description: isEn
-        ? 'GreyPan Dev Kit documentation for zero-dependency TypeScript libraries and Vite plugins: @greypan/js-kit, @greypan/browser-kit, deps-reload, unplugin-web-components, and codeblock-sandbox.'
-        : '前端开发工程套件。'
+      description: isEn ? 'Front-end development engineering toolkit.' : '前端开发工程套件。'
     }
   }
 
