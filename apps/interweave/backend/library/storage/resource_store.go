@@ -19,6 +19,10 @@ const resourceSelect = `
 				SELECT 1 FROM rss_resource_meta rm
 				WHERE rm.resource_id = r.id
 			) THEN 'rss'
+			WHEN EXISTS (
+				SELECT 1 FROM extension_resource_origins eo
+				WHERE eo.resource_id = r.id
+			) THEN 'extension'
 			ELSE 'manual'
 		END,
 		r.created_at, r.updated_at

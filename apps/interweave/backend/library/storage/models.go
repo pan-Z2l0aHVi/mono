@@ -17,6 +17,7 @@ const (
 	IngestionOriginManual     IngestionOrigin = "manual"
 	IngestionOriginSyncFolder IngestionOrigin = "sync_folder"
 	IngestionOriginRSS        IngestionOrigin = "rss"
+	IngestionOriginExtension  IngestionOrigin = "extension"
 )
 
 // allIngestionOrigins 是入库方式闭集的全集；多选覆盖全集时等价于不过滤。
@@ -24,6 +25,7 @@ var allIngestionOrigins = [...]IngestionOrigin{
 	IngestionOriginManual,
 	IngestionOriginSyncFolder,
 	IngestionOriginRSS,
+	IngestionOriginExtension,
 }
 
 // IsValidIngestionOrigin 校验入库方式是否在闭集枚举内。
@@ -237,8 +239,26 @@ type RSSResourceMetaModel struct {
 
 // ProtectedTagModel 记录受保护标签的归属者。
 type ProtectedTagModel struct {
-	TagID     string
-	OwnerKind string
-	OwnerID   string
-	CreatedAt int64
+	TagID      string
+	OwnerKind  string
+	OwnerID    string
+	OwnerScope string
+	CreatedAt  int64
+}
+
+// ExtensionResourceOriginModel 记录扩展新建资源的归属与用户编辑标记。
+type ExtensionResourceOriginModel struct {
+	ResourceID  string
+	ExtensionID string
+	UserEdited  bool
+	CreatedAt   int64
+}
+
+// ExtensionResourceScopeModel 记录扩展作用域与资源/来源的归属关联。
+type ExtensionResourceScopeModel struct {
+	ExtensionID string
+	ScopeID     string
+	SourceID    string
+	ResourceID  string
+	CreatedAt   int64
 }

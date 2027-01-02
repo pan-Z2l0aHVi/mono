@@ -134,8 +134,9 @@ type SearchResourcesInput struct {
 	Kinds        []string `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument): image, video, audio, document, json, archive, web, or file"`
 	Formats      []string `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string   `json:"sourceType,omitempty" jsonschema:"Optional filter by source type (any source): file or url"`
-	Origin       string   `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, or rss"`
-	Origins      []string `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, or rss"`
+	Origin       string   `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, rss, or extension"`
+	Origins      []string `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, rss, or extension"`
+	ExtensionID  string   `json:"extensionId,omitempty" jsonschema:"Optional extension ID filter for extension-ingested resources"`
 	Available    *bool    `json:"available,omitempty" jsonschema:"Optional filter by aggregate resource availability (true if at least one source is available)"`
 	ResourceIDs  []string `json:"resourceIds,omitempty" jsonschema:"Optional list of resource IDs to restrict the search to (max 200 items, deduplicated)"`
 	SortBy       string   `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O, missing/URL ranked as -1)"`
@@ -743,8 +744,8 @@ type UIApplyFilterInput struct {
 	Kinds        []string         `json:"kinds,omitempty" jsonschema:"Optional list of resource kinds (combined and deduplicated with kind; empty or unsupported entries return invalid_argument; gallery only supports a single media kind: image, video, or audio)"`
 	Formats      []string         `json:"formats,omitempty" jsonschema:"Optional lowercase file extensions without leading dot (e.g. png, jpg, pdf)"`
 	SourceType   string           `json:"sourceType,omitempty" jsonschema:"Optional filter by source type: file or url (matches any source in library, preferred source in gallery)"`
-	Origin       string           `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, or rss"`
-	Origins      []string         `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, or rss"`
+	Origin       string           `json:"origin,omitempty" jsonschema:"Optional single ingestion origin filter (backward-compatible; combined and deduplicated with origins): manual, sync_folder, rss, or extension"`
+	Origins      []string         `json:"origins,omitempty" jsonschema:"Optional list of ingestion origins (union semantics, combined and deduplicated with origin): manual, sync_folder, rss, or extension"`
 	Available    *bool            `json:"available,omitempty" jsonschema:"Optional filter by aggregate availability (available=false is not supported in gallery)"`
 	AIFilter     *UIAIFilterInput `json:"aiFilter,omitempty" jsonschema:"Optional AI Filter specifying an ordered list of resourceIds (1..1000) and label; intersected with any other criteria. Preserves resourceIds order unless sortBy or sortOrder is explicitly set."`
 	SortBy       string           `json:"sortBy,omitempty" jsonschema:"Optional sort field: created_at (default), updated_at, title, tag_name, or size_bytes (indexed file fingerprint size, zero disk I/O)"`

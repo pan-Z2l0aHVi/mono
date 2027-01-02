@@ -64,6 +64,9 @@ func (s *Library) AddTagToResource(ctx context.Context, resourceID string, input
 			if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
 				return err
 			}
+			if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, resourceID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -135,6 +138,9 @@ func (s *Library) RemoveTagFromResource(ctx context.Context, resourceID string, 
 			return err
 		}
 		if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+			return err
+		}
+		if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, resourceID); err != nil {
 			return err
 		}
 		_, err = s.tags.PruneOrphans(ctx, tx)

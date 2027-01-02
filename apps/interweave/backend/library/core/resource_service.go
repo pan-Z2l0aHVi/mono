@@ -459,6 +459,9 @@ func (s *Library) UpdateResource(ctx context.Context, resourceID string, input U
 			if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
 				return err
 			}
+			if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, resourceID); err != nil {
+				return err
+			}
 		}
 
 		if input.Tags != nil || len(removeTags) > 0 {
@@ -497,6 +500,7 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 	now := time.Now().UnixMilli()
 	affectedFolders := make([]string, 0)
 	var sourceIDs []string
+	var extScopes []storage.ExtensionResourceScopeModel
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		links, err := s.sync.ListSourceLinksByResource(ctx, tx, resourceID)
 		if err != nil {
@@ -530,6 +534,10 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 				return err
 			}
 		}
+		extScopes, err = s.extStore.ListScopesByResource(ctx, tx, resourceID)
+		if err != nil {
+			return err
+		}
 		if err := mapNotFound(s.resources.Delete(ctx, tx, resourceID)); err != nil {
 			return err
 		}
@@ -554,6 +562,13 @@ func (s *Library) DeleteResource(ctx context.Context, resourceID string, opts ..
 		ResourceIDs: []string{resourceID},
 		Origin:      resolveMutationOrigin(opts),
 	})
+	if len(extScopes) > 0 {
+		s.emitResourceDeleted(ctx, ResourceDeletedHookEvent{
+			ResourceID: resourceID,
+			SourceIDs:  sourceIDs,
+			Scopes:     extScopes,
+		})
+	}
 	return nil
 }
 

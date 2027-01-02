@@ -228,17 +228,41 @@ func (d *DB) initSchema() error {
 
 	CREATE TABLE IF NOT EXISTS protected_tags (
 		tag_id TEXT PRIMARY KEY REFERENCES tags(id) ON DELETE CASCADE,
-		owner_kind TEXT NOT NULL CHECK(owner_kind IN ('rss_feed')),
+		owner_kind TEXT NOT NULL CHECK(owner_kind IN ('rss_feed', 'extension', 'system')),
 		owner_id TEXT NOT NULL,
+		owner_scope TEXT NOT NULL DEFAULT '',
 		created_at INTEGER NOT NULL
 	);
-	CREATE INDEX IF NOT EXISTS idx_protected_tags_owner ON protected_tags(owner_kind, owner_id);
+
+	-- 扩展资源来源与作用域伴生表：沿用零迁移伴生表约定，不修改 resources 既有列。
+	CREATE TABLE IF NOT EXISTS extension_resource_origins (
+		resource_id TEXT PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+		extension_id TEXT NOT NULL,
+		user_edited INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_ext_res_origins_ext ON extension_resource_origins(extension_id);
+
+	CREATE TABLE IF NOT EXISTS extension_resource_scopes (
+		extension_id TEXT NOT NULL,
+		scope_id TEXT NOT NULL,
+		source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+		resource_id TEXT NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY(extension_id, scope_id, source_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_ext_res_scopes_source ON extension_resource_scopes(source_id);
+	CREATE INDEX IF NOT EXISTS idx_ext_res_scopes_resource ON extension_resource_scopes(resource_id);
+	CREATE INDEX IF NOT EXISTS idx_ext_res_scopes_ext_scope ON extension_resource_scopes(extension_id, scope_id);
 	`
 	_, err := d.db.Exec(schema)
 	if err != nil {
 		return err
 	}
 	if err := migrateSyncFolderExclusionsCheck(d.db); err != nil {
+		return err
+	}
+	if err := migrateProtectedTags(d.db); err != nil {
 		return err
 	}
 	// 建表语句对新库和存量库同样生效，因此补色放在这里而不是某个启动钩子：
@@ -332,6 +356,46 @@ func migrateSyncFolderExclusionsCheck(db *sql.DB) error {
 		 SELECT id, folder_id, pattern, kind, created_at FROM sync_folder_exclusions`,
 		`DROP TABLE sync_folder_exclusions`,
 		`ALTER TABLE sync_folder_exclusions_new RENAME TO sync_folder_exclusions`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// migrateProtectedTags 为存量数据库补齐 owner_kind CHECK 约束中的 'extension'/'system' 与 owner_scope 列，
+// 并确保 idx_protected_tags_owner 覆盖三列。
+func migrateProtectedTags(db *sql.DB) error {
+	var ddl sql.NullString
+	err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'protected_tags'`).Scan(&ddl)
+	if err != nil || !ddl.Valid {
+		return err
+	}
+	if strings.Contains(ddl.String, "'extension'") && strings.Contains(ddl.String, "owner_scope") {
+		_, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_protected_tags_owner ON protected_tags(owner_kind, owner_id, owner_scope)`)
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmts := []string{
+		`CREATE TABLE protected_tags_new (
+			tag_id TEXT PRIMARY KEY REFERENCES tags(id) ON DELETE CASCADE,
+			owner_kind TEXT NOT NULL CHECK(owner_kind IN ('rss_feed', 'extension', 'system')),
+			owner_id TEXT NOT NULL,
+			owner_scope TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL
+		)`,
+		`INSERT INTO protected_tags_new (tag_id, owner_kind, owner_id, owner_scope, created_at)
+		 SELECT tag_id, owner_kind, owner_id, '', created_at FROM protected_tags`,
+		`DROP TABLE protected_tags`,
+		`ALTER TABLE protected_tags_new RENAME TO protected_tags`,
+		`DROP INDEX IF EXISTS idx_protected_tags_owner`,
+		`CREATE INDEX IF NOT EXISTS idx_protected_tags_owner ON protected_tags(owner_kind, owner_id, owner_scope)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.Exec(stmt); err != nil {

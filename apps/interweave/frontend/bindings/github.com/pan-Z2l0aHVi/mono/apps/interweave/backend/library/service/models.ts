@@ -1157,7 +1157,7 @@ export class ResourceDTO {
     "manual": boolean;
 
     /**
-     * IngestionOrigin 标识资源入库方式：manual | sync_folder | rss。
+     * IngestionOrigin 标识资源入库方式：manual | sync_folder | rss | extension。
      */
     "ingestion_origin": IngestionOrigin;
     "note": string;

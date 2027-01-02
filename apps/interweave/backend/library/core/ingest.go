@@ -303,6 +303,9 @@ func (ing *ingestion) write(ctx context.Context, w ingestWrite) (ingestResult, e
 			if err := writeMediaMeta(ctx, ing.sources, tx, src.ID, w.probe.media, mediaMetaMerge, now); err != nil {
 				return err
 			}
+			if w.afterTx != nil {
+				return w.afterTx(tx, now)
+			}
 			return nil
 		case ingestReplaceSource:
 			// Replace 不触碰 order_index 与 is_preferred，顺位与首选角色原样保留；先清除旧媒体尺寸避免跨文件残留。

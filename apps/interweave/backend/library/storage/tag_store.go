@@ -61,21 +61,65 @@ func (TagStore) EnsureColor(ctx context.Context, q Queryer, name string, color T
 	return err
 }
 
-// Protect 为标签注册系统级只读保护（如 RSS 订阅专属标签）。
+// Protect 为标签注册系统级只读保护（如 RSS 订阅或扩展专属标签）。
 func (TagStore) Protect(ctx context.Context, q Queryer, p ProtectedTagModel) error {
 	_, err := q.ExecContext(ctx, `
-		INSERT INTO protected_tags (tag_id, owner_kind, owner_id, created_at)
-		VALUES (?, ?, ?, ?)
-	`, p.TagID, p.OwnerKind, p.OwnerID, p.CreatedAt)
+		INSERT INTO protected_tags (tag_id, owner_kind, owner_id, owner_scope, created_at)
+		VALUES (?, ?, ?, ?, ?)
+	`, p.TagID, p.OwnerKind, p.OwnerID, p.OwnerScope, p.CreatedAt)
 	return err
 }
 
-// UnprotectByOwner 移除指定归属者下的全部标签保护记录（系统退订时调用）。
+// GetProtection 查询指定标签的保护元数据；未受保护时返回 false。
+func (TagStore) GetProtection(ctx context.Context, q Queryer, tagID string) (ProtectedTagModel, bool, error) {
+	var p ProtectedTagModel
+	err := q.QueryRowContext(ctx, `
+		SELECT tag_id, owner_kind, owner_id, owner_scope, created_at
+		FROM protected_tags
+		WHERE tag_id = ?
+	`, tagID).Scan(&p.TagID, &p.OwnerKind, &p.OwnerID, &p.OwnerScope, &p.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ProtectedTagModel{}, false, nil
+	}
+	if err != nil {
+		return ProtectedTagModel{}, false, err
+	}
+	return p, true, nil
+}
+
+// UnprotectByOwner 移除指定归属者下的全部标签保护记录（系统退订或卸载时调用）。
 func (TagStore) UnprotectByOwner(ctx context.Context, q Queryer, ownerKind string, ownerID string) error {
 	_, err := q.ExecContext(ctx, `
 		DELETE FROM protected_tags WHERE owner_kind = ? AND owner_id = ?
 	`, ownerKind, ownerID)
 	return err
+}
+
+// UnprotectByOwnerScope 移除指定归属者与作用域下的标签保护记录。
+func (TagStore) UnprotectByOwnerScope(ctx context.Context, q Queryer, ownerKind string, ownerID string, ownerScope string) error {
+	_, err := q.ExecContext(ctx, `
+		DELETE FROM protected_tags WHERE owner_kind = ? AND owner_id = ? AND owner_scope = ?
+	`, ownerKind, ownerID, ownerScope)
+	return err
+}
+
+// ListProtectedByOwner 列出指定归属者下的全部受保护标签记录。
+func (TagStore) ListProtectedByOwner(ctx context.Context, q Queryer, ownerKind string, ownerID string) ([]ProtectedTagModel, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT tag_id, owner_kind, owner_id, owner_scope, created_at
+		FROM protected_tags
+		WHERE owner_kind = ? AND owner_id = ?
+		ORDER BY created_at ASC, tag_id ASC
+	`, ownerKind, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return collectRows(rows, func(sc rowScanner) (ProtectedTagModel, error) {
+		var p ProtectedTagModel
+		err := sc.Scan(&p.TagID, &p.OwnerKind, &p.OwnerID, &p.OwnerScope, &p.CreatedAt)
+		return p, err
+	})
 }
 
 // IsProtected 查询指定标签是否处于受保护状态。
