@@ -64,6 +64,8 @@ describe('demoUpstreamPublicAssetsPlugin', () => {
   it('rewrites CSS in transform pre-hook during absolute-base builds so asset content hashes update', async () => {
     const fixtureDir = createFixturePublicDir()
     const plugin = demoUpstreamPublicAssetsPlugin({ upstreamPublicDir: fixtureDir })
+    expect(plugin.transform).toMatchObject({ order: 'pre' })
+    expect(plugin.generateBundle).toMatchObject({ order: 'post' })
     const configResolved = invokeHook(plugin.configResolved)
     const transform = invokeHook(plugin.transform)
 
