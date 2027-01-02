@@ -24,6 +24,7 @@ import PreviewDrawer from '@/components/preview-drawer/index.vue'
 import ResourceAdvancedFilterDrawer from '@/components/resource-advanced-filter-drawer/index.vue'
 import { createLibraryEventSync } from '@/composables/library-event-sync'
 import { useBatchTagsDialog } from '@/composables/use-batch-tags-dialog'
+import { useDebouncedSearchQuery } from '@/composables/use-debounced-search-query'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { useDelayedLoading } from '@/composables/use-delayed-loading'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
@@ -64,6 +65,13 @@ const ui = useUiStore()
 const { mobile } = storeToRefs(ui)
 const libraryStore = useLibraryStore()
 const galleryStore = useGalleryStore()
+const { searchInput, updateSearchInput } = useDebouncedSearchQuery(
+  () => galleryStore.searchQuery,
+  value => {
+    galleryStore.markUserFilterChange()
+    galleryStore.searchQuery = value
+  }
+)
 const runtime = props.runtime ?? createLibraryRuntime()
 
 const {
@@ -528,7 +536,7 @@ function goForward() {
   <header ref="headerRef" slot="header" class="w-full">
     <GalleryToolbar
       :selected-kind="galleryStore.selectedKind"
-      :search-query="galleryStore.searchQuery"
+      :search-query="searchInput"
       :include-tags="galleryStore.includeTags"
       :exclude-tags="galleryStore.excludeTags"
       :untagged-only="galleryStore.untaggedOnly"
@@ -554,7 +562,7 @@ function goForward() {
       :protected-tag-names="libraryStore.protectedTagNames"
       :filter-origin="galleryStore.filterOrigin"
       @update:selected-kind="galleryStore.setKind($event)"
-      @update:search-query="(galleryStore.markUserFilterChange(), (galleryStore.searchQuery = $event))"
+      @update:search-query="updateSearchInput($event)"
       @toggle-include-tag="galleryStore.toggleIncludeTag($event)"
       @toggle-exclude-tag="galleryStore.toggleExcludeTag($event)"
       @update:untagged-only="galleryStore.setUntaggedOnly($event)"

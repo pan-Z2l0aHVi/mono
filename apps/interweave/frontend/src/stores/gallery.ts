@@ -4,7 +4,13 @@ import { computed, ref, watch } from 'vue'
 
 import { extractSourceFormat } from '@/utils/library/format'
 import type { GalleryMcpFilterPatch } from '@/utils/library/mcp-filter'
-import { applyAiFilterAndSort, cloneAiFilter, type AiFilterState } from '@/utils/library/resource-filter'
+import {
+  applyAiFilterAndSort,
+  cloneAiFilter,
+  getResourceFormat,
+  matchesResourceSearchQuery,
+  type AiFilterState
+} from '@/utils/library/resource-filter'
 
 import {
   useLibraryStore,
@@ -87,57 +93,80 @@ export function formatMediaDuration(durationMs: number): string {
   return `${pad(minutes)}:${pad(seconds)}`
 }
 
-export function filterAndSortGallery(resources: ResourceView[], criteria: GalleryCriteria): ResourceView[] {
+function filterAndSortGalleryInternal(
+  resources: ResourceView[],
+  criteria: GalleryCriteria,
+  assumeRenderable: boolean
+): ResourceView[] {
   const query = criteria.searchQuery.trim().toLowerCase()
   const formatSet =
     criteria.selectedFormats.length > 0 ? new Set(criteria.selectedFormats.map(item => item.toLowerCase())) : null
   const excludeSet = criteria.excludeTags.length > 0 ? new Set(criteria.excludeTags) : null
   const originSet = criteria.filterIngestionOrigins?.length ? new Set(criteria.filterIngestionOrigins) : null
+  const hasIncludeTags = !criteria.untaggedOnly && criteria.includeTags.length > 0
 
-  const filtered = resources.filter(resource => {
-    if (!isGalleryRenderableResource(resource)) return false
-    if (criteria.selectedKind !== 'all' && resource.kind !== criteria.selectedKind) return false
+  const hasRegularFilter =
+    !assumeRenderable ||
+    criteria.selectedKind !== 'all' ||
+    criteria.filterSource !== 'all' ||
+    originSet !== null ||
+    formatSet !== null ||
+    criteria.untaggedOnly ||
+    hasIncludeTags ||
+    excludeSet !== null ||
+    query !== ''
 
-    if (criteria.filterSource !== 'all') {
-      if ((resource.preferred?.type ?? null) !== criteria.filterSource) return false
-    }
+  let candidates: ResourceView[]
+  let ownsCandidates = false
 
-    if (originSet && (!resource.ingestionOrigin || !originSet.has(resource.ingestionOrigin))) return false
+  if (!hasRegularFilter) {
+    candidates = resources
+  } else {
+    ownsCandidates = true
+    candidates = resources.filter(resource => {
+      if (!assumeRenderable && !isGalleryRenderableResource(resource)) return false
+      if (criteria.selectedKind !== 'all' && resource.kind !== criteria.selectedKind) return false
 
-    if (formatSet) {
-      const fmt = extractSourceFormat(resource)
-      if (!fmt || !formatSet.has(fmt)) return false
-    }
-
-    if (criteria.untaggedOnly) {
-      if (resource.tagNames.length > 0) return false
-    } else if (criteria.includeTags.length > 0) {
-      if (criteria.tagMatchMode === 'and') {
-        if (!criteria.includeTags.every(tag => resource.tagNames.includes(tag))) return false
-      } else {
-        if (!criteria.includeTags.some(tag => resource.tagNames.includes(tag))) return false
+      if (criteria.filterSource !== 'all') {
+        if ((resource.preferred?.type ?? null) !== criteria.filterSource) return false
       }
-    }
 
-    if (excludeSet && resource.tagNames.some(tag => excludeSet.has(tag))) return false
+      if (originSet && (!resource.ingestionOrigin || !originSet.has(resource.ingestionOrigin))) return false
 
-    if (query) {
-      const inTitle = resource.title.toLowerCase().includes(query)
-      const inNote = resource.note.toLowerCase().includes(query)
-      const inTags = resource.tagNames.some(tag => tag.toLowerCase().includes(query))
-      const inLocation = resource.sources.some(source => source.location.toLowerCase().includes(query))
-      if (!inTitle && !inNote && !inTags && !inLocation) return false
-    }
+      if (formatSet) {
+        const fmt = getResourceFormat(resource)
+        if (!fmt || !formatSet.has(fmt)) return false
+      }
 
-    return true
-  })
+      if (criteria.untaggedOnly) {
+        if (resource.tagNames.length > 0) return false
+      } else if (hasIncludeTags) {
+        if (criteria.tagMatchMode === 'and') {
+          if (!criteria.includeTags.every(tag => resource.tagNames.includes(tag))) return false
+        } else {
+          if (!criteria.includeTags.some(tag => resource.tagNames.includes(tag))) return false
+        }
+      }
 
-  return applyAiFilterAndSort(filtered, {
+      if (excludeSet && resource.tagNames.some(tag => excludeSet.has(tag))) return false
+
+      if (query && !matchesResourceSearchQuery(resource, query)) return false
+
+      return true
+    })
+  }
+
+  return applyAiFilterAndSort(candidates, {
     aiFilter: criteria.aiFilter,
     useAiOrder: criteria.useAiOrder,
     sort: criteria.sort,
-    sortDirection: criteria.sortDirection
+    sortDirection: criteria.sortDirection,
+    mutateInput: ownsCandidates
   })
+}
+
+export function filterAndSortGallery(resources: ResourceView[], criteria: GalleryCriteria): ResourceView[] {
+  return filterAndSortGalleryInternal(resources, criteria, false)
 }
 
 export const useGalleryStore = defineStore('gallery', () => {
@@ -172,22 +201,26 @@ export const useGalleryStore = defineStore('gallery', () => {
     library.activeResources.filter(isGalleryRenderableResource)
   )
 
-  const allMediaTagNames = computed<string[]>(() => {
+  /** 单遍扫描画廊有效媒体，合并标签与格式集合计算。 */
+  const derivedGalleryFacets = computed(() => {
     const names = new Set<string>()
-    for (const resource of allGalleryResources.value) {
-      for (const tag of resource.tagNames) names.add(tag)
-    }
-    return [...names].sort()
-  })
-
-  const availableFormats = computed<string[]>(() => {
     const formats = new Set<string>()
-    for (const resource of allGalleryResources.value) {
-      const fmt = extractSourceFormat(resource)
+    const list = allGalleryResources.value
+    for (let i = 0; i < list.length; i += 1) {
+      const resource = list[i]!
+      const tagNames = resource.tagNames
+      for (let j = 0; j < tagNames.length; j += 1) names.add(tagNames[j]!)
+      const fmt = getResourceFormat(resource)
       if (fmt) formats.add(fmt)
     }
-    return [...formats].sort()
+    return {
+      allMediaTagNames: [...names].sort(),
+      availableFormats: [...formats].sort()
+    }
   })
+
+  const allMediaTagNames = computed<string[]>(() => derivedGalleryFacets.value.allMediaTagNames)
+  const availableFormats = computed<string[]>(() => derivedGalleryFacets.value.availableFormats)
 
   // 标注 ⑤：图像/视频/音频切换不进入已激活筛选列表，也不受「清空筛选」影响
   const hasActiveFilter = computed<boolean>(
@@ -203,21 +236,25 @@ export const useGalleryStore = defineStore('gallery', () => {
   )
 
   const filteredResources = computed<ResourceView[]>(() =>
-    filterAndSortGallery(allGalleryResources.value, {
-      selectedKind: selectedKind.value,
-      searchQuery: searchQuery.value,
-      includeTags: includeTags.value,
-      tagMatchMode: tagMatchMode.value,
-      excludeTags: excludeTags.value,
-      untaggedOnly: untaggedOnly.value,
-      filterSource: filterSource.value,
-      filterIngestionOrigins: filterIngestionOrigins.value,
-      selectedFormats: selectedFormats.value,
-      aiFilter: aiFilter.value,
-      useAiOrder: useAiOrder.value,
-      sort: sort.value,
-      sortDirection: sortDirection.value
-    })
+    filterAndSortGalleryInternal(
+      allGalleryResources.value,
+      {
+        selectedKind: selectedKind.value,
+        searchQuery: searchQuery.value,
+        includeTags: includeTags.value,
+        tagMatchMode: tagMatchMode.value,
+        excludeTags: excludeTags.value,
+        untaggedOnly: untaggedOnly.value,
+        filterSource: filterSource.value,
+        filterIngestionOrigins: filterIngestionOrigins.value,
+        selectedFormats: selectedFormats.value,
+        aiFilter: aiFilter.value,
+        useAiOrder: useAiOrder.value,
+        sort: sort.value,
+        sortDirection: sortDirection.value
+      },
+      true
+    )
   )
 
   function markUserFilterChange() {

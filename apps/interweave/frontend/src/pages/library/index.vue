@@ -31,6 +31,7 @@ import {
 } from '@/composables/menu-actions'
 import { useBatchTagsDialog } from '@/composables/use-batch-tags-dialog'
 import { useConfirmQueue } from '@/composables/use-confirm-queue'
+import { useDebouncedSearchQuery } from '@/composables/use-debounced-search-query'
 import { useDeferredResourceDelete } from '@/composables/use-deferred-resource-delete'
 import { selectLitEditor } from '@/composables/use-editor-focus-restore'
 import { canGoBack, canGoForward } from '@/composables/use-history-nav'
@@ -64,6 +65,13 @@ definePage({
 const router = useRouter()
 const ui = useUiStore()
 const store = useLibraryStore()
+const { searchInput, updateSearchInput } = useDebouncedSearchQuery(
+  () => store.searchQuery,
+  value => {
+    store.markUserFilterChange()
+    store.searchQuery = value
+  }
+)
 
 // 记住整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
 // 离开前锁定位置（早于 KeepAlive 摘除 DOM 导致短页把 scrollY 归零），再次激活或重挂后恢复。
@@ -674,7 +682,7 @@ onMounted(() => {
   -->
   <header ref="headerRef" slot="header" class="w-full">
     <Toolbar
-      :search-query="store.searchQuery"
+      :search-query="searchInput"
       :filter-source="store.filterSource"
       :filter-kinds="store.filterKinds"
       :filter-availability="store.filterAvailability"
@@ -702,7 +710,7 @@ onMounted(() => {
       :can-go-forward="canGoForward"
       :can-restore="canRestore"
       :unavailable="!runtime.isAvailable || loadFailed"
-      @update:search-query="(store.markUserFilterChange(), (store.searchQuery = $event))"
+      @update:search-query="updateSearchInput($event)"
       @update:filter-source="(store.markUserFilterChange(), (store.filterSource = $event))"
       @update:filter-kinds="store.setFilterKinds($event)"
       @update:filter-availability="(store.markUserFilterChange(), (store.filterAvailability = $event))"
