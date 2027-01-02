@@ -160,7 +160,7 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     }
   })
 
-  it('multi-select：自身悬停/展开与内部 clear、token-remove、token-overflow 交互均收敛', async () => {
+  it('multi-select：自身悬停/展开收敛，悬停内部 clear、token-remove、token-overflow 不加重外层容器', async () => {
     const theme = await mountTheme()
     const el = document.createElement('web-ui-multi-select') as WebUiMultiSelect
     el.clearable = true
@@ -173,6 +173,7 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     theme.append(el)
     await waitForUpdate(el)
     const control = query<HTMLElement>(el.shadowRoot, '.multi-select-control')
+    const restBg = getComputedStyle(control).backgroundColor
     expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS, 2)
 
     await userEvent.hover(control)
@@ -194,16 +195,17 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     await waitForUpdate(clear)
     const remove = query<HTMLButtonElement>(el.shadowRoot, '.token-list .token-remove')
     const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
 
-    for (const target of [clear, remove, overflow]) {
+    for (const target of [clear, remove, overflow, label]) {
       await userEvent.hover(target)
-      expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
-      await userEvent.unhover(target)
       expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS, 2)
+      expect(getComputedStyle(control).backgroundColor).toBe(restBg)
+      await userEvent.unhover(target)
     }
   })
 
-  it('combobox：内部 clear、token-remove、token-overflow 交互收敛，disabled 不误触发', async () => {
+  it('combobox：悬停内部 clear、token-remove、token-overflow、token-label 均不加重外层容器', async () => {
     const theme = await mountTheme()
     const el = document.createElement('web-ui-combobox') as WebUiCombobox
     el.clearable = true
@@ -220,24 +222,21 @@ describe('.wui-glass 状态态 backdrop 提亮收敛（浏览器）', () => {
     await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
     const control = query<HTMLElement>(el.shadowRoot, '.combobox-control')
+    const restBg = getComputedStyle(control).backgroundColor
     const clear = query<TestableElement>(el.shadowRoot, '.clear-button')
     await waitForUpdate(clear)
     const remove = query<HTMLButtonElement>(el.shadowRoot, '.token-list .token-remove')
     const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
 
     expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS, 2)
 
-    for (const target of [clear, remove, overflow]) {
+    for (const target of [clear, remove, overflow, label]) {
       await userEvent.hover(target)
-      expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS * STATE_SCALE, 3)
-      await userEvent.unhover(target)
       expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS, 2)
+      expect(getComputedStyle(control).backgroundColor).toBe(restBg)
+      await userEvent.unhover(target)
     }
-
-    el.disabled = true
-    await waitForUpdate(el)
-    await userEvent.hover(remove)
-    expect(readBrightness(control)).toBeCloseTo(REST_BRIGHTNESS, 2)
   })
 
   it.each([

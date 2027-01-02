@@ -117,50 +117,30 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :host(:not([disabled], [data-form-disabled])) .multi-select-control:hover:not(:has(:where(.token-label:hover))) {
+  :host(:not([disabled], [data-form-disabled]))
+    .multi-select-control:hover:not(:has(:where(.token-pill:hover, .token-overflow:hover, .clear-button:hover))) {
     background-color: var(--wui-multi-select-bg-hover);
   }
 
   :host(:not([disabled], [data-form-disabled]))
-    .multi-select-control.wui-glass:hover:not(:has(:where(.token-label:hover))) {
+    .multi-select-control.wui-glass:hover:not(
+      :has(:where(.token-pill:hover, .token-overflow:hover, .clear-button:hover))
+    ) {
     backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
       brightness(var(--wui-internal-glass-brightness-hover));
   }
 }
 
 :host([open]:not([disabled], [data-form-disabled])) .multi-select-control,
-:host(:not([disabled], [data-form-disabled])) .multi-select-control:active:not(:has(:where(.token-label:active))) {
+:host(:not([disabled], [data-form-disabled]))
+  .multi-select-control:active:not(:has(:where(.token-pill:active, .token-overflow:active, .clear-button:active))) {
   background-color: var(--wui-multi-select-bg-active);
 }
 
 :host([open]:not([disabled], [data-form-disabled])) .multi-select-control.wui-glass,
 :host(:not([disabled], [data-form-disabled]))
-  .multi-select-control.wui-glass:active:not(:has(:where(.token-label:active))) {
-  backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-    brightness(var(--wui-internal-glass-brightness-active));
-}
-
-/*
- * 内部透明控件（清除 / 删除 token / 溢出胶囊）的 hover/active 状态层同样会透过玻璃底，
- * 交互期间把容器提亮收敛，原因与系数见 classes/glass.css。
- */
-@media (hover: hover) and (pointer: fine) {
-  :host(:not([disabled], [data-form-disabled]))
-    .multi-select-control.wui-glass:has(
-      .clear-button:not([disabled]):hover,
-      .token-remove:not(:disabled):hover,
-      .token-overflow:not(:disabled):hover
-    ) {
-    backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
-      brightness(var(--wui-internal-glass-brightness-active));
-  }
-}
-
-:host(:not([disabled], [data-form-disabled]))
-  .multi-select-control.wui-glass:has(
-    .clear-button:not([disabled]):active,
-    .token-remove:not(:disabled):active,
-    .token-overflow:not(:disabled):active
+  .multi-select-control.wui-glass:active:not(
+    :has(:where(.token-pill:active, .token-overflow:active, .clear-button:active))
   ) {
   backdrop-filter: blur(var(--wui-glass-blur, 8px)) saturate(var(--wui-glass-saturation, 160%))
     brightness(var(--wui-internal-glass-brightness-active));

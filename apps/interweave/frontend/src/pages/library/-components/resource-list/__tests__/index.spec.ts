@@ -998,11 +998,13 @@ describe('ResourceList：触屏长按 menu', () => {
   it('触摸扫选收尾后 context menu 照常弹出，且讲的是右键那一行', async () => {
     vi.useFakeTimers()
     const setChecked = vi.fn<SetChecked>()
+    const onActivate = vi.fn<RowHandler>()
+    const r2 = resource({ id: 'r2', available: false, sources: [missingSource()] })
     const mounted = await mountList(
-      [resource({ id: 'r1' }), resource({ id: 'r2', available: false, sources: [missingSource()] })],
+      [resource({ id: 'r1' }), r2],
       ['r2'],
       { selectionMode: true },
-      { onSetChecked: setChecked }
+      { onSetChecked: setChecked, onActivate }
     )
     try {
       // 在 r1 上长按到扫选武装：这一步把 suppressContextMenu 置上
@@ -1013,15 +1015,15 @@ describe('ResourceList：触屏长按 menu', () => {
       // 抬手收尾。endSweep 必须在这里把 suppressContextMenu 清掉。
       window.dispatchEvent(pointer('pointerup', { clientX: 100, clientY: 100 }, 'touch'))
 
-      // 之后右键另一行：menu item 必须换成 r2 的
+      // 之后右键另一行：suppressContextMenu 已清掉，openFromRow 正常放行并切到 r2
       mounted.rows[1].dispatchEvent(
         new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 4, clientY: 4 })
       )
       await nextTick()
 
+      expect(onActivate).toHaveBeenCalledExactlyOnceWith(r2)
       const labels = labelsOf(mounted.host)
-      expect(labels).toContain('找回资源')
-      expect(labels).not.toContain('预览')
+      expect(labels).toEqual(['批量删除'])
     } finally {
       vi.useRealTimers()
       mounted.unmount()
@@ -2437,13 +2439,13 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
     }
   })
 
-  it('选择态下未勾选项禁用右键菜单，仅勾选 1 项时勾选项右键仅启用批量删除', async () => {
+  it('选择态下未勾选项禁用右键菜单，仅勾选 1 项时勾选项右键隐藏非批量项、仅展示批量操作', async () => {
     const onDeleteSelected = vi.fn<() => void>()
     const onDelete = vi.fn<() => void>()
     const mounted = await mountList(
       [resource({ id: 'r1' }), resource({ id: 'r2' })],
       ['r1'],
-      { selectionMode: true },
+      { selectionMode: true, batchAvailableCount: 1 },
       { onDeleteSelected, onDelete }
     )
     try {
@@ -2458,19 +2460,19 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       await nextTick()
       expect(openSpy).not.toHaveBeenCalled()
 
-      // 已勾选的 r1 打开右键菜单：仅「批量删除」可用，其余全部禁用
+      // 已勾选的 r1 打开右键菜单：非批量项隐藏，仅展示「标签」二级菜单与「批量删除」
       mounted.rows[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
       await nextTick()
 
       const items = [
         ...mounted.host.querySelectorAll<HTMLElement>('web-ui-context-menu > .contents > web-ui-dropdown-item')
       ]
-      const deleteItem = items.at(-1)!
+      expect(items).toHaveLength(2)
+      expect(items[0].dataset.testid).toBe('ctx-batch-tags')
+      expect(items[0].hasAttribute('submenu')).toBe(true)
+      const deleteItem = items[1]
       expect(deleteItem.textContent?.trim()).toBe('批量删除')
       expect(deleteItem.hasAttribute('disabled')).toBe(false)
-      for (const item of items.slice(0, -1)) {
-        expect(item.hasAttribute('disabled')).toBe(true)
-      }
 
       deleteItem.click()
       await nextTick()
@@ -2481,13 +2483,13 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
     }
   })
 
-  it('选择态多选时右键菜单显示批量删除且其余选项全部禁用', async () => {
+  it('选择态多选时右键菜单隐藏非批量项，仅展示「标签」二级菜单与「批量删除」', async () => {
     const onDeleteSelected = vi.fn<() => void>()
     const onDelete = vi.fn<() => void>()
     const mounted = await mountList(
       [resource({ id: 'r1' }), resource({ id: 'r2' })],
       ['r1', 'r2'],
-      { selectionMode: true },
+      { selectionMode: true, batchAvailableCount: 2 },
       { onDeleteSelected, onDelete }
     )
     try {
@@ -2497,13 +2499,12 @@ describe('ResourceList：设为桌面壁纸菜单', () => {
       const items = [
         ...mounted.host.querySelectorAll<HTMLElement>('web-ui-context-menu > .contents > web-ui-dropdown-item')
       ]
-      const deleteItem = items.at(-1)!
+      expect(items).toHaveLength(2)
+      expect(items[0].dataset.testid).toBe('ctx-batch-tags')
+      expect(items[0].hasAttribute('submenu')).toBe(true)
+      const deleteItem = items[1]
       expect(deleteItem.textContent?.trim()).toBe('批量删除')
       expect(deleteItem.hasAttribute('disabled')).toBe(false)
-
-      for (const item of items.slice(0, -1)) {
-        expect(item.hasAttribute('disabled')).toBe(true)
-      }
 
       deleteItem.click()
       await nextTick()

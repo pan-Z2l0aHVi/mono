@@ -11,6 +11,7 @@ msgstr ""
 #: src/app/components/app-layout/components/settings-dialog/components/sync-folders-settings/utils/index.ts
 #: src/composables/use-confirm-queue.ts
 #: src/composables/use-resource-actions.ts
+#: src/composables/use-resource-drawer-host.ts
 msgid "操作失败，请稍后重试"
 msgstr "操作失败，请稍后重试"
 
@@ -804,6 +805,7 @@ msgstr "复制 {0}"
 
 #: src/components/detail-drawer/index.vue
 #: src/components/edit-tags-dialog/index.vue
+#: src/components/resource-context-menu-items/index.vue
 #: src/components/resource-context-menu-items/index.vue
 #: src/components/resource-filter-panel/index.vue
 #: src/components/resource-filter-panel/index.vue
@@ -3743,12 +3745,10 @@ msgid "所选资源未包含这些标签"
 msgstr "所选资源未包含这些标签"
 
 #: src/components/batch-tags-dialog/index.vue
-#: src/components/resource-context-menu-items/index.vue
 msgid "批量添加标签"
 msgstr "批量添加标签"
 
 #: src/components/batch-tags-dialog/index.vue
-#: src/components/resource-context-menu-items/index.vue
 msgid "批量移除标签"
 msgstr "批量移除标签"
 
@@ -3840,3 +3840,11 @@ msgstr "文字大小"
 #: src/app/components/app-layout/components/settings-dialog/index.vue
 msgid "代码大小"
 msgstr "代码大小"
+
+#: src/components/resource-context-menu-items/index.vue
+msgid "批量添加"
+msgstr "批量添加"
+
+#: src/components/resource-context-menu-items/index.vue
+msgid "批量移除"
+msgstr "批量移除"
