@@ -115,7 +115,7 @@ function handlePointerLeave() {
     <div ref="visualRef" :class="visualClass">
       <div class="flex flex-col gap-2">
         <div
-          class="text-[15px] font-semibold tracking-tight text-(--wui-color-text) transition-colors group-hover:text-(--wui-color-accent)"
+          class="text-[15px] font-semibold tracking-tight text-(--wui-color-text) group-hover:text-(--wui-color-accent)"
         >
           {{ label }}
         </div>

@@ -308,7 +308,7 @@ defineExpose({
                   role="option"
                   :aria-selected="idx === activeIndex"
                   :data-testid="`map-search-option-${item.id}`"
-                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs transition-colors"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs"
                   :class="
                     idx === activeIndex
                       ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'
@@ -342,7 +342,7 @@ defineExpose({
                   role="option"
                   :aria-selected="starCandidates.length + rIdx === activeIndex"
                   :data-testid="`map-search-option-${item.id}`"
-                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs transition-colors"
+                  class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-(--map-search-radius) px-3 py-2 text-left text-xs"
                   :class="
                     starCandidates.length + rIdx === activeIndex
                       ? 'bg-(--wui-color-state-layer-active) text-(--wui-color-text)'

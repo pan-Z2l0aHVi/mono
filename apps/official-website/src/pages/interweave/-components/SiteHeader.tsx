@@ -43,37 +43,37 @@ export function SiteHeader() {
         <nav aria-label="主导航" className="hidden items-center lg:flex lg:gap-6 xl:gap-7">
           <a
             href="#demo"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             体验
           </a>
           <a
             href="#why"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             理念
           </a>
           <a
             href="#highlights"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             特性
           </a>
           <a
             href="#roadmap"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             路线
           </a>
           <a
             href="#download"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             下载
           </a>
           <a
             href="#faq"
-            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline transition-colors duration-150 hover:text-[var(--site-ink)]`}
+            className={`${SITE_FOCUS_RING_CLASS} shrink-0 whitespace-nowrap rounded-md text-sm font-medium text-[var(--site-ink-secondary)] no-underline hover:text-[var(--site-ink)]`}
           >
             问答
           </a>

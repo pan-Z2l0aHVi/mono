@@ -473,10 +473,6 @@ onBeforeUnmount(() => {
   border: none;
 
   background: var(--wui-color-surface-secondary, rgb(128 128 128 / 0.14));
-
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
 }
 
 /* 扩大透明命中热区覆盖条与表格之间的缝隙，提升悬停/点击灵敏度 */

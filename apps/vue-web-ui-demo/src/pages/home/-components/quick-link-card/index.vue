@@ -117,7 +117,7 @@ function handlePointerLeave() {
         <div class="flex items-center justify-between gap-3">
           <RouterLink
             :to="path"
-            class="rounded-md text-[15px] font-semibold tracking-tight text-(--wui-color-text) transition-colors hover:text-(--wui-color-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
+            class="rounded-md text-[15px] font-semibold tracking-tight text-(--wui-color-text) hover:text-(--wui-color-accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent)"
             >{{ label }}</RouterLink
           >
           <RouterLink

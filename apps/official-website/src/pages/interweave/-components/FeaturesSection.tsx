@@ -366,7 +366,7 @@ export function FeaturesSection() {
                     href={agent.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`${SITE_FOCUS_RING_CLASS} inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] no-underline shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] transition-colors duration-150 hover:bg-[var(--site-bg)] hover:ring-[var(--site-accent)]/40 dark:shadow-none`}
+                    className={`${SITE_FOCUS_RING_CLASS} inline-flex h-8 items-center gap-2 rounded-full bg-[var(--site-bg-subtle)] px-3 text-xs font-medium text-[var(--site-ink)] no-underline shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-[var(--site-border)] hover:bg-[var(--site-bg)] hover:ring-[var(--site-accent)]/40 dark:shadow-none`}
                   >
                     <span className="flex shrink-0 items-center">{agent.icon}</span>
                     <span>{localizedAgentNames[agent.id] ?? agent.name}</span>

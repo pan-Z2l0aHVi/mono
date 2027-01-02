@@ -287,7 +287,7 @@ async function handleConfirmRemove(payload: { feedId: string; removeUnedited: bo
             data-rss-feed-row
             :data-active="selectedFeedId === feed.id ? '' : undefined"
             :aria-selected="selectedFeedId === feed.id"
-            class="relative box-border flex cursor-default items-center justify-between gap-3 px-4 py-3 transition-colors not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--interweave-divider) not-first:before:content-['']"
+            class="relative box-border flex cursor-default items-center justify-between gap-3 px-4 py-3 not-first:before:absolute not-first:before:inset-x-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-(--interweave-divider) not-first:before:content-['']"
             :class="selectedFeedId === feed.id ? 'bg-(--wui-color-state-layer-active)' : ''"
             @click="selectFeed(feed)"
             @focusin="selectFeed(feed)"

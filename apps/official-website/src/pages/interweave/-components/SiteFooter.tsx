@@ -37,7 +37,7 @@ export function SiteFooter() {
             href={demoUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>在线演示</span>
             <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
@@ -46,7 +46,7 @@ export function SiteFooter() {
             href={RELEASES_FALLBACK_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>Release</span>
             <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
@@ -55,7 +55,7 @@ export function SiteFooter() {
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline transition-colors duration-150 hover:text-[var(--site-ink)] hover:underline`}
+            className={`${SITE_FOCUS_RING_CLASS} inline-flex items-center gap-1 rounded-md no-underline hover:text-[var(--site-ink)] hover:underline`}
           >
             <span>GitHub 源码</span>
             <web-ui-icon icon={lucideArrowUpRight} size={14} aria-hidden="true"></web-ui-icon>
