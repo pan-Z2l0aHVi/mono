@@ -158,10 +158,15 @@ function resetSettingsExtAbortController() {
 }
 
 watch(
-  [() => props.open, currentLibrarySubPage, () => props.libraryExtensionId, activeSettingsExtension] as const,
-  ([open, subPage, _extId, activeExt]) => {
+  [
+    () => props.open,
+    currentLibrarySubPage,
+    () => props.libraryExtensionId,
+    () => activeSettingsExtension.value?.manifest.id ?? ''
+  ] as const,
+  ([open, subPage, _extId, activeExtId]) => {
     resetSettingsExtAbortController()
-    if (open && subPage === 'extension' && !activeExt) {
+    if (open && subPage === 'extension' && !activeExtId) {
       emit('update:libraryExtensionId', '')
       emit('update:librarySubPage', 'root')
     }

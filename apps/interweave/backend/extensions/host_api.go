@@ -28,14 +28,12 @@ type HostProbeResult struct {
 // HostUpsertInput 描述 host.library.upsertUrlResource 的写入参数。
 // ExtensionID 由宿主 dispatcher 自动注入，不信任子进程传入值。
 type HostUpsertInput struct {
-	ExtensionID string            `json:"extensionId"`
-	ScopeID     string            `json:"scopeId"`
-	ExternalID  string            `json:"externalId,omitempty"`
-	URL         string            `json:"url"`
-	Title       string            `json:"title,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Tags        []string          `json:"tags,omitempty"`
-	Metadata    map[string]string `json:"metadata,omitempty"`
+	ExtensionID string   `json:"extensionId"`
+	ScopeID     string   `json:"scopeId"`
+	URL         string   `json:"url"`
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
 }
 
 // HostUpsertOutcome 描述 host.library.upsertUrlResource 的结果。
@@ -54,19 +52,16 @@ type HostTag struct {
 
 // HostSearchQuery 描述 host.library.searchResources 的查询条件。
 type HostSearchQuery struct {
-	ScopeID string `json:"scopeId,omitempty"`
-	Query   string `json:"query,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-	Offset  int    `json:"offset,omitempty"`
+	Query  string `json:"query,omitempty"`
+	Limit  int    `json:"limit,omitempty"`
+	Offset int    `json:"offset,omitempty"`
 }
 
 // HostSearchResultItem 描述单条检索结果。
 type HostSearchResultItem struct {
-	ID         string `json:"id"`
-	ScopeID    string `json:"scopeId,omitempty"`
-	ExternalID string `json:"externalId,omitempty"`
-	URL        string `json:"url,omitempty"`
-	Title      string `json:"title,omitempty"`
+	ID    string `json:"id"`
+	URL   string `json:"url,omitempty"`
+	Title string `json:"title,omitempty"`
 }
 
 // HostSearchResult 描述 host.library.searchResources 的返回结果。

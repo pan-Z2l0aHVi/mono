@@ -124,10 +124,9 @@ func (a coreExtensionLibraryAdapter) SearchExtensionResources(ctx context.Contex
 			}
 		}
 		items = append(items, extensions.HostSearchResultItem{
-			ID:      rv.Resource.ID,
-			ScopeID: query.ScopeID,
-			URL:     urlVal,
-			Title:   rv.Resource.Title,
+			ID:    rv.Resource.ID,
+			URL:   urlVal,
+			Title: rv.Resource.Title,
 		})
 	}
 	return extensions.HostSearchResult{

@@ -1,5 +1,7 @@
 package extensions
 
+// cspell:ignore nolint gosec
+
 import (
 	"context"
 	"encoding/json"
@@ -54,6 +56,7 @@ type runtimeManager struct {
 	mu        sync.Mutex
 	processes map[string]*extensionProcess
 	starting  map[string]*startInFlight
+	stopping  map[string]*extensionProcess
 
 	userDir           string
 	dataDir           string
@@ -84,6 +87,7 @@ func newRuntimeManager(opts runtimeManagerOptions) *runtimeManager {
 	return &runtimeManager{
 		processes:         make(map[string]*extensionProcess),
 		starting:          make(map[string]*startInFlight),
+		stopping:          make(map[string]*extensionProcess),
 		userDir:           opts.userDir,
 		dataDir:           dataDir,
 		goos:              goos,
@@ -135,7 +139,7 @@ func (m *runtimeManager) stageWindowsBinary(extID, entry, srcPath string) (strin
 		return destPath, nil
 	}
 
-	srcFile, err := os.Open(srcPath)
+	srcFile, err := os.Open(srcPath) //nolint:gosec // srcPath is resolved from validated extension manifest inside userDir
 	if err != nil {
 		return "", fmt.Errorf("open extension binary %s: %w", srcPath, err)
 	}
@@ -192,23 +196,36 @@ func (m *runtimeManager) Start(ctx context.Context, st ExtensionState) error {
 		return fmt.Errorf("%w: %s", ErrBackendNotFound, extID)
 	}
 
-	m.mu.Lock()
-	if _, running := m.processes[extID]; running {
-		m.mu.Unlock()
-		return nil
-	}
-	if flight, busy := m.starting[extID]; busy {
-		m.mu.Unlock()
-		select {
-		case <-flight.done:
-			return flight.err
-		case <-ctx.Done():
-			return ctx.Err()
+	var flight *startInFlight
+	for {
+		m.mu.Lock()
+		if stoppingProc, busy := m.stopping[extID]; busy {
+			m.mu.Unlock()
+			select {
+			case <-stoppingProc.exited:
+				continue
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		}
+		if _, running := m.processes[extID]; running {
+			m.mu.Unlock()
+			return nil
+		}
+		if inFlight, busy := m.starting[extID]; busy {
+			m.mu.Unlock()
+			select {
+			case <-inFlight.done:
+				return inFlight.err
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		flight = &startInFlight{done: make(chan struct{})}
+		m.starting[extID] = flight
+		m.mu.Unlock()
+		break
 	}
-	flight := &startInFlight{done: make(chan struct{})}
-	m.starting[extID] = flight
-	m.mu.Unlock()
 
 	err := m.startUnlocked(ctx, st)
 
@@ -250,7 +267,7 @@ func (m *runtimeManager) startUnlocked(ctx context.Context, st ExtensionState) e
 	if m.commandBuilder != nil {
 		cmd = m.commandBuilder(binPath, extID)
 	} else {
-		cmd = exec.Command(binPath)
+		cmd = exec.Command(binPath) //nolint:gosec // binPath is a validated executable inside userDir or staged runtimeDir
 	}
 	cmd.Dir = extDataDir
 	baseEnv := cmd.Env
@@ -379,6 +396,7 @@ func (m *runtimeManager) Stop(ctx context.Context, extID string) error {
 		if ok {
 			delete(m.processes, extID)
 			proc.stopping.Store(true)
+			m.stopping[extID] = proc
 		}
 		cb = m.onMCPToolsChanged
 		m.mu.Unlock()
@@ -405,7 +423,14 @@ func (m *runtimeManager) Stop(ctx context.Context, extID string) error {
 		<-proc.exited
 	}
 
-	if cb != nil {
+	m.mu.Lock()
+	if cur, exists := m.stopping[extID]; exists && cur == proc {
+		delete(m.stopping, extID)
+	}
+	_, hasReplacement := m.processes[extID]
+	m.mu.Unlock()
+
+	if !hasReplacement && cb != nil {
 		cb(extID, nil)
 	}
 	return nil
