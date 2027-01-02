@@ -247,11 +247,28 @@ ssl_protocols TLSv1.2 TLSv1.3;
 ssl_prefer_server_ciphers off;
 EOF
 : > "$NGINX_WORK/conf.d/default.conf"
-# Both files are used exactly as installed: api-greypan.conf picks up
-# api-greypan-tls*.conf through its glob include when the file exists.
+# The rehearsal must not bind 80/443 on the shared runner (those ports are not
+# reliably free there), so the vhost copies get high ports. Everything else is
+# used exactly as installed: api-greypan.conf picks up api-greypan-tls*.conf
+# through its glob include when the file exists.
+NGINX_HTTP_PORT=18080
+NGINX_HTTPS_PORT=18443
+remap_listen() {
+  sed -e "s/listen 80;/listen ${NGINX_HTTP_PORT};/" -e "s/listen \[::\]:80;/listen [::]:${NGINX_HTTP_PORT};/" \
+    -e "s/listen 443 ssl;/listen ${NGINX_HTTPS_PORT} ssl;/" -e "s/listen \[::\]:443 ssl;/listen [::]:${NGINX_HTTPS_PORT} ssl;/" "$1" > "$2"
+}
 grep -qF 'include /etc/nginx/sites-available/api-greypan-tls*.conf;' deploy/nginx/api-greypan.conf ||
   fail "api-greypan.conf must include the phase-2 glob api-greypan-tls*.conf"
-cp deploy/nginx/api-greypan.conf "$NGINX_WORK/conf.d/api-greypan.conf"
+grep -qF 'listen 80;' deploy/nginx/api-greypan.conf && grep -qF 'listen [::]:80;' deploy/nginx/api-greypan.conf ||
+  fail "api-greypan.conf no longer has the expected :80 listen directives"
+grep -qF 'listen 443 ssl;' deploy/nginx/api-greypan-tls.conf && grep -qF 'listen [::]:443 ssl;' deploy/nginx/api-greypan-tls.conf ||
+  fail "api-greypan-tls.conf no longer has the expected :443 listen directives"
+remap_listen deploy/nginx/api-greypan.conf "$NGINX_WORK/conf.d/api-greypan.conf"
+mkdir -p "$NGINX_WORK/sites-available"
+remap_listen deploy/nginx/api-greypan-tls.conf "$NGINX_WORK/sites-available/api-greypan-tls.conf"
+if grep -Eq 'listen[[:space:]]+(\[::\]:)?(80|443)[[:space:];]' "$NGINX_WORK/conf.d/api-greypan.conf" "$NGINX_WORK/sites-available/api-greypan-tls.conf"; then
+  fail "the rehearsal copies must not listen on the privileged ports"
+fi
 # Phase 1 of the host install: sites-available exists but holds no tls file, so
 # the glob include matches nothing and api-greypan.conf alone must be valid.
 mkdir -p "$NGINX_WORK/sites-available-empty"
@@ -260,12 +277,14 @@ docker run --rm -v "$NGINX_WORK/conf.d:/etc/nginx/conf.d" \
   nginx:1.26-alpine nginx -t >/dev/null 2>&1 || fail "nginx -t failed for phase 1 (api-greypan.conf without the tls file)"
 docker run -d --name "$NGINX_CONTAINER" --network host \
   -v "$NGINX_WORK/conf.d:/etc/nginx/conf.d" \
-  -v "$PWD/deploy/nginx/api-greypan-tls.conf:/etc/nginx/sites-available/api-greypan-tls.conf:ro" \
+  -v "$NGINX_WORK/sites-available:/etc/nginx/sites-available:ro" \
   -v "$NGINX_WORK/letsencrypt:/etc/letsencrypt:ro" \
   nginx:1.26-alpine >/dev/null
-NGINX_CURL=(curl -sk --max-time 10 --resolve api.greypan.com:443:127.0.0.1 --resolve api.greypan.com:80:127.0.0.1)
+NGINX_BASE_HTTPS="https://api.greypan.com:${NGINX_HTTPS_PORT}"
+NGINX_BASE_HTTP="http://api.greypan.com:${NGINX_HTTP_PORT}"
+NGINX_CURL=(curl -sk --max-time 10 --resolve "api.greypan.com:${NGINX_HTTPS_PORT}:127.0.0.1" --resolve "api.greypan.com:${NGINX_HTTP_PORT}:127.0.0.1")
 for _ in $(seq 1 30); do
-  code="$("${NGINX_CURL[@]}" -o /dev/null -w '%{http_code}' https://api.greypan.com/health/live || true)"
+  code="$("${NGINX_CURL[@]}" -o /dev/null -w '%{http_code}' "${NGINX_BASE_HTTPS}/health/live" || true)"
   [ "$code" = "200" ] && break
   [ "$(docker inspect -f '{{.State.Running}}' "$NGINX_CONTAINER" 2>/dev/null || true)" = "true" ] || break
   sleep 1
@@ -279,28 +298,28 @@ probe() {
   PROBE_CODE="$("${NGINX_CURL[@]}" -D "${WORK}/probe-headers.txt" -o "${WORK}/probe-body.json" -w '%{http_code}' "$@" || true)"
 }
 assert_eq "$code" "200" "GET /health/live through the vhost"
-probe https://api.greypan.com/health/ready
+probe "${NGINX_BASE_HTTPS}/health/ready"
 assert_eq "$PROBE_CODE" "404" "GET /health/ready must be hidden"
 grep -q '"code":"not_found"' "${WORK}/probe-body.json" || fail "the hidden /health/ready must answer with the ADR-0018 envelope"
-probe -X OPTIONS https://api.greypan.com/v1/ingest
+probe -X OPTIONS "${NGINX_BASE_HTTPS}/v1/ingest"
 assert_eq "$PROBE_CODE" "204" "OPTIONS /v1/ingest must route to analytics-server"
-probe -X POST -H 'content-type: text/html' --data '{}' https://api.greypan.com/v1/ingest
+probe -X POST -H 'content-type: text/html' --data '{}' "${NGINX_BASE_HTTPS}/v1/ingest"
 assert_eq "$PROBE_CODE" "415" "POST /v1/ingest must reach the analytics-server handler"
 grep -q '"code":"unsupported_media_type"' "${WORK}/probe-body.json" || fail "the ingest 415 must come from analytics-server, not Nginx"
-probe http://api.greypan.com/health/live
+probe "${NGINX_BASE_HTTP}/health/live"
 assert_eq "$PROBE_CODE" "301" "HTTP must redirect"
 # curl -D writes CRLF line endings; strip the CR before anchoring with $.
 tr -d '\r' < "${WORK}/probe-headers.txt" | grep -Ei '^location: https://api\.greypan\.com/health/live$' >/dev/null || fail "the HTTP redirect must stay on the same host"
 # 413：超过 64k 的请求体由 Nginx 拒绝并以 ADR-0018 信封回应。
 head -c 70000 /dev/zero | tr '\0' 'a' > "${WORK}/big-body.txt"
-probe -H 'content-type: application/json' --data-binary "@${WORK}/big-body.txt" https://api.greypan.com/v1/auth/login
+probe -H 'content-type: application/json' --data-binary "@${WORK}/big-body.txt" "${NGINX_BASE_HTTPS}/v1/auth/login"
 assert_eq "$PROBE_CODE" "413" "oversized /v1/auth body"
 grep -q '"code":"payload_too_large"' "${WORK}/probe-body.json" || fail "413 must use the ADR-0018 envelope"
 # 429：/v1/auth/* 的 2r/s 限速；命中时保存响应体与头。
 RATE_LIMITED="false"
 : > "${WORK}/rate-codes.txt"
 for _ in $(seq 1 40); do
-  probe -X POST -H 'content-type: application/json' --data '{}' https://api.greypan.com/v1/auth/login
+  probe -X POST -H 'content-type: application/json' --data '{}' "${NGINX_BASE_HTTPS}/v1/auth/login"
   echo "$PROBE_CODE" >> "${WORK}/rate-codes.txt"
   if [ "$PROBE_CODE" = "429" ] && [ "$RATE_LIMITED" = "false" ]; then
     cp "${WORK}/probe-body.json" "${WORK}/rate-body.json"
@@ -312,7 +331,7 @@ assert_eq "$RATE_LIMITED" "true" "40 rapid /v1/auth/login requests must hit the 
 grep -q '"code":"rate_limited"' "${WORK}/rate-body.json" || fail "429 must use the ADR-0018 envelope"
 tr -d '\r' < "${WORK}/rate-headers.txt" | grep -Ei '^retry-after: 1$' >/dev/null || fail "429 must carry Retry-After: 1"
 # 访问日志不得含 query string。
-"${NGINX_CURL[@]}" -o /dev/null 'https://api.greypan.com/health/live?token=should-not-be-logged'
+"${NGINX_CURL[@]}" -o /dev/null "${NGINX_BASE_HTTPS}/health/live?token=should-not-be-logged"
 sleep 1
 LOGGED="$(docker exec "$NGINX_CONTAINER" sh -c "grep -c 'should-not-be-logged' /var/log/nginx/api-greypan.access.log || true")"
 assert_eq "$LOGGED" "0" "the access log must not record query strings"
