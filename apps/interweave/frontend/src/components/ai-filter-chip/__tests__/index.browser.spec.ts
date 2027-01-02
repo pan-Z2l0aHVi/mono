@@ -66,8 +66,8 @@ async function mount(options: MountOptions = {}) {
   }
 }
 
-function readAnimationNames(element: Element, pseudo?: string): string {
-  return getComputedStyle(element, pseudo).animationName
+function readAnimationNames(element: Element): string {
+  return getComputedStyle(element).animationName
 }
 
 function createCdpClient() {
@@ -83,60 +83,61 @@ async function emulateMediaFeature(name: string, value: string) {
 }
 
 describe('AiFilterChip 浏览器行为', () => {
-  it('装饰层与圆角/层级契约成立，AI 徽标与条件文本视觉分层清晰', async () => {
+  it('液态光团装饰层与 TagPill 对齐的排版/层级契约成立', async () => {
     const view = await mount({ condition: 'GitHub 链接', count: 18 })
     try {
-      const { chip } = view
-      const surface = query<HTMLElement>(chip, '.ai-filter-chip-surface')
-      const aura = query<HTMLElement>(chip, '.ai-filter-chip-aura')
-      const ripples = [...chip.querySelectorAll<HTMLElement>('.ai-filter-chip-ripple')]
+      const { chip, theme } = view
+      const waves = [...chip.querySelectorAll<HTMLElement>('.ai-filter-chip-wave')]
       const badge = query<HTMLElement>(chip, '[data-ai-filter-badge]')
       const condition = query<HTMLElement>(chip, '[data-ai-filter-condition]')
       const count = query<HTMLElement>(chip, '[data-ai-filter-count]')
       const content = badge.parentElement
       expect(content).toBeTruthy()
 
-      expect(ripples).toHaveLength(2)
-      const chipRadius = getComputedStyle(chip).borderRadius
-      expect(parseFloat(chipRadius)).toBeGreaterThan(0)
+      expect(waves).toHaveLength(3)
+      const backdrop = query<HTMLElement>(chip, '.ai-filter-chip-backdrop')
+      const chipStyle = getComputedStyle(chip)
+      expect(parseFloat(chipStyle.borderRadius)).toBeGreaterThan(0)
+      expect(getComputedStyle(backdrop).overflow).toBe('hidden')
+      expect(chipStyle.isolation).toBe('isolate')
+      expect(chip.getBoundingClientRect().height).toBeCloseTo(26, 0.5)
 
-      const chipRect = chip.getBoundingClientRect()
-      for (const layer of [surface, aura, ...ripples]) {
-        const layerRect = layer.getBoundingClientRect()
-        expect(layerRect.left).toBeCloseTo(chipRect.left, 1)
-        expect(layerRect.top).toBeCloseTo(chipRect.top, 1)
-        expect(layerRect.width).toBeCloseTo(chipRect.width, 1)
-        expect(layerRect.height).toBeCloseTo(chipRect.height, 1)
-        expect(getComputedStyle(layer).borderRadius).toBe(chipRadius)
-        expect(getComputedStyle(layer).pointerEvents).toBe('none')
-        expect(layer.getAttribute('aria-hidden')).toBe('true')
+      for (const wave of waves) {
+        expect(getComputedStyle(wave).pointerEvents).toBe('none')
+        expect(wave.getAttribute('aria-hidden')).toBe('true')
+        expect(getComputedStyle(wave).backgroundImage).toContain('radial-gradient')
       }
 
       expect(getComputedStyle(content!).position).not.toBe('static')
-      expect(Number(getComputedStyle(content!).zIndex)).toBeGreaterThan(Number(getComputedStyle(surface).zIndex))
-      expect(getComputedStyle(surface).zIndex).toBe('1')
+      expect(Number(getComputedStyle(content!).zIndex)).toBeGreaterThan(Number(getComputedStyle(waves[0]!).zIndex))
 
       const conditionRect = condition.getBoundingClientRect()
       const hit = document.elementFromPoint(
         conditionRect.left + conditionRect.width / 2,
         conditionRect.top + conditionRect.height / 2
       )
-      expect(hit).not.toBe(surface)
+      expect(waves).not.toContain(hit)
       expect(chip.contains(hit)).toBe(true)
+
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--wui-color-text)'
+      theme.append(probe)
+      const primaryColor = getComputedStyle(probe).color
+      probe.style.color = 'var(--wui-color-text-secondary)'
+      const secondaryColor = getComputedStyle(probe).color
+      probe.remove()
 
       const badgeStyle = getComputedStyle(badge)
       const conditionStyle = getComputedStyle(condition)
-      expect(badgeStyle.backgroundImage).toContain('linear-gradient')
-      expect(conditionStyle.backgroundImage).toBe('none')
-      expect(conditionStyle.color).not.toBe('rgba(0, 0, 0, 0)')
-      expect(conditionStyle.color).not.toBe(badgeStyle.color)
-      const probe = document.createElement('span')
-      probe.style.color = 'var(--wui-color-text)'
-      chip.append(probe)
-      const themeTextColor = getComputedStyle(probe).color
-      probe.remove()
-      expect(conditionStyle.color).toBe(themeTextColor)
-      expect(badgeStyle.color).toBe('rgb(255, 255, 255)')
+      const countStyle = getComputedStyle(count)
+
+      // AI 筛选前缀与裸数字对齐普通 TagPill 次要灰字（12px），无内嵌底槽
+      expect(badgeStyle.backgroundImage).toBe('none')
+      expect(badgeStyle.color).toBe(secondaryColor)
+      expect(conditionStyle.color).toBe(primaryColor)
+      expect(countStyle.color).toBe(secondaryColor)
+      expect(countStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+      expect(countStyle.fontSize).toBe('12px')
       expect(count.textContent?.trim()).toBe('18')
 
       const closeButton = query<HTMLElement & { updateComplete?: Promise<unknown> }>(
@@ -152,38 +153,40 @@ describe('AiFilterChip 浏览器行为', () => {
     }
   })
 
-  it('dark 外观下徽标与条件仍按主题令牌保持可读分层', async () => {
+  it('dark 外观下光团切换为 screen 滤色混合且文字与裸数字按主题令牌保持可读', async () => {
     const view = await mount({ condition: 'GitHub 链接', count: 18, appearance: 'dark' })
     try {
       const { chip, theme } = view
+      const waves = [...chip.querySelectorAll<HTMLElement>('.ai-filter-chip-wave')]
       const badge = query<HTMLElement>(chip, '[data-ai-filter-badge]')
       const condition = query<HTMLElement>(chip, '[data-ai-filter-condition]')
       const count = query<HTMLElement>(chip, '[data-ai-filter-count]')
-      const surface = query<HTMLElement>(chip, '.ai-filter-chip-surface')
 
-      const badgeStyle = getComputedStyle(badge)
-      const conditionStyle = getComputedStyle(condition)
-      expect(badgeStyle.backgroundImage).toContain('linear-gradient')
-      expect(badgeStyle.color).toBe('rgb(255, 255, 255)')
-      expect(conditionStyle.backgroundImage).toBe('none')
-      expect(conditionStyle.color).not.toBe(badgeStyle.color)
-      expect(conditionStyle.color).not.toBe('rgba(0, 0, 0, 0)')
-      expect(getComputedStyle(count).color).not.toBe('rgba(0, 0, 0, 0)')
-      expect(getComputedStyle(surface).backgroundImage).toContain('gradient')
+      expect(waves).toHaveLength(3)
+      expect(getComputedStyle(chip).backgroundColor).toBe('rgb(22, 23, 32)')
+      expect(getComputedStyle(waves[0]!).backgroundImage).toContain('255, 112, 72')
+      for (const wave of waves) {
+        expect(getComputedStyle(wave).mixBlendMode).toBe('screen')
+        expect(getComputedStyle(wave).backgroundImage).toContain('radial-gradient')
+      }
 
       const probe = document.createElement('span')
       probe.style.color = 'var(--wui-color-text)'
       theme.append(probe)
-      expect(conditionStyle.color).toBe(getComputedStyle(probe).color)
+      const primaryColor = getComputedStyle(probe).color
       probe.style.color = 'var(--wui-color-text-secondary)'
-      expect(getComputedStyle(count).color).toBe(getComputedStyle(probe).color)
+      const secondaryColor = getComputedStyle(probe).color
       probe.remove()
+
+      expect(getComputedStyle(condition).color).toBe(primaryColor)
+      expect(getComputedStyle(badge).color).toBe(secondaryColor)
+      expect(getComputedStyle(count).color).toBe(secondaryColor)
     } finally {
       view.unmount()
     }
   })
 
-  it('超长条件在 max-w-72 + 窄视口下截断且不溢出，徽标宽度不变', async () => {
+  it('超长条件在 max-w-72 + 窄视口下截断且不溢出，前缀宽度不变', async () => {
     const initialViewport = { width: window.innerWidth, height: window.innerHeight }
     await page.viewport(320, 640)
 
@@ -224,88 +227,88 @@ describe('AiFilterChip 浏览器行为', () => {
       } finally {
         longView.unmount()
       }
+      const narrowHost = document.createElement('div')
+      narrowHost.style.width = '220px'
+      document.body.append(narrowHost)
+      hosts.push(narrowHost)
+      const narrowApp = createApp({
+        render: () =>
+          h('web-ui-theme', { appearance: 'light' }, [h(AiFilterChip, { condition: LONG_CONDITION, count: 128 })])
+      })
+      narrowApp.mount(narrowHost)
+      await nextTick()
+      try {
+        const narrowChip = query<HTMLElement>(narrowHost, '[data-ai-filter-pill]')
+        expect(narrowChip.getBoundingClientRect().width).toBeLessThanOrEqual(220.5)
+        expect(narrowChip.scrollWidth).toBeLessThanOrEqual(narrowChip.clientWidth + 1)
+      } finally {
+        narrowApp.unmount()
+        narrowHost.remove()
+      }
     } finally {
       await page.viewport(initialViewport.width, initialViewport.height)
     }
   })
 
-  it('动效层存在，应用内 reduced-motion 下停止动画并隐藏涟漪但保留静态边框', async () => {
+  it('应用内 reduced-motion 下停止全部光团动画并保留静态色彩层次', async () => {
     const view = await mount({ condition: 'GitHub 链接', count: 18 })
     try {
       const { chip, theme } = view
-      const surface = query<HTMLElement>(chip, '.ai-filter-chip-surface')
-      const aura = query<HTMLElement>(chip, '.ai-filter-chip-aura')
-      const ripple = query<HTMLElement>(chip, '.ai-filter-chip-ripple')
-      const badge = query<HTMLElement>(chip, '[data-ai-filter-badge]')
-      const core = query<HTMLElement>(chip, '.ai-filter-chip-core')
+      const waves = [...chip.querySelectorAll<HTMLElement>('.ai-filter-chip-wave')]
+      expect(waves).toHaveLength(3)
 
-      expect(readAnimationNames(chip)).not.toBe('none')
-      expect(readAnimationNames(aura)).not.toBe('none')
-      expect(readAnimationNames(ripple)).not.toBe('none')
-      expect(readAnimationNames(badge, '::after')).not.toBe('none')
-      expect(readAnimationNames(core)).not.toBe('none')
-      expect(getComputedStyle(surface).backgroundImage).toContain('gradient')
+      for (const wave of waves) {
+        expect(readAnimationNames(wave)).not.toBe('none')
+      }
 
       theme.setAttribute('motion', 'reduced')
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
-      expect(readAnimationNames(chip)).toBe('none')
-      expect(readAnimationNames(aura)).toBe('none')
-      expect(readAnimationNames(ripple)).toBe('none')
-      expect(readAnimationNames(badge, '::after')).toBe('none')
-      expect(readAnimationNames(core)).toBe('none')
-      expect(getComputedStyle(ripple).display).toBe('none')
-      expect(getComputedStyle(surface).display).not.toBe('none')
-      expect(getComputedStyle(surface).backgroundImage).toContain('gradient')
+      for (const wave of waves) {
+        expect(readAnimationNames(wave)).toBe('none')
+        expect(getComputedStyle(wave).willChange).toBe('auto')
+        expect(getComputedStyle(wave).display).not.toBe('none')
+        expect(getComputedStyle(wave).backgroundImage).toContain('radial-gradient')
+      }
     } finally {
       view.unmount()
     }
   })
 
-  it('系统 prefers-reduced-motion 下同样停止动画并隐藏涟漪', async () => {
+  it('系统 prefers-reduced-motion 下同样停止全部光团动画', async () => {
     const resetMedia = await emulateMediaFeature('prefers-reduced-motion', 'reduce')
     const view = await mount({ condition: 'GitHub 链接', count: 18 })
     try {
       expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true)
-      const { chip } = view
-      const surface = query<HTMLElement>(chip, '.ai-filter-chip-surface')
-      const aura = query<HTMLElement>(chip, '.ai-filter-chip-aura')
-      const ripple = query<HTMLElement>(chip, '.ai-filter-chip-ripple')
-      const badge = query<HTMLElement>(chip, '[data-ai-filter-badge]')
-      const core = query<HTMLElement>(chip, '.ai-filter-chip-core')
+      const waves = [...view.chip.querySelectorAll<HTMLElement>('.ai-filter-chip-wave')]
+      expect(waves).toHaveLength(3)
 
-      expect(readAnimationNames(chip)).toBe('none')
-      expect(readAnimationNames(aura)).toBe('none')
-      expect(readAnimationNames(ripple)).toBe('none')
-      expect(readAnimationNames(badge, '::after')).toBe('none')
-      expect(readAnimationNames(core)).toBe('none')
-      expect(getComputedStyle(ripple).display).toBe('none')
-      expect(getComputedStyle(surface).backgroundImage).toContain('gradient')
+      for (const wave of waves) {
+        expect(readAnimationNames(wave)).toBe('none')
+        expect(getComputedStyle(wave).willChange).toBe('auto')
+        expect(getComputedStyle(wave).backgroundImage).toContain('radial-gradient')
+      }
     } finally {
       view.unmount()
       await resetMedia()
     }
   })
 
-  it('forced-colors 下隐藏装饰层并用系统色保留徽标与条件可读性', async () => {
+  it('forced-colors 下隐藏光团装饰层并用系统边框与系统文字色保持可读', async () => {
     const resetMedia = await emulateMediaFeature('forced-colors', 'active')
     const view = await mount({ condition: 'GitHub 链接', count: 18 })
     try {
       expect(window.matchMedia('(forced-colors: active)').matches).toBe(true)
       const { chip } = view
-      const aura = query<HTMLElement>(chip, '.ai-filter-chip-aura')
-      const ripple = query<HTMLElement>(chip, '.ai-filter-chip-ripple')
-      const surface = query<HTMLElement>(chip, '.ai-filter-chip-surface')
+      const waves = [...chip.querySelectorAll<HTMLElement>('.ai-filter-chip-wave')]
       const badge = query<HTMLElement>(chip, '[data-ai-filter-badge]')
       const condition = query<HTMLElement>(chip, '[data-ai-filter-condition]')
 
-      for (const layer of [aura, ripple, surface]) {
-        expect(getComputedStyle(layer).display).toBe('none')
-      }
-      expect(getComputedStyle(badge, '::after').display).toBe('none')
+      expect(waves).toHaveLength(3)
+      const backdrop = query<HTMLElement>(chip, '.ai-filter-chip-backdrop')
+      expect(getComputedStyle(backdrop).display).toBe('none')
       expect(getComputedStyle(chip).borderStyle).toBe('solid')
       expect(getComputedStyle(badge).color).not.toBe('rgba(0, 0, 0, 0)')
-      expect(getComputedStyle(badge).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
       expect(getComputedStyle(condition).color).not.toBe('rgba(0, 0, 0, 0)')
     } finally {
       view.unmount()
