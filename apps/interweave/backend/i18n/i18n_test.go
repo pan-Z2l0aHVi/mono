@@ -62,19 +62,6 @@ func TestResolveWithSystem(t *testing.T) {
 	}
 }
 
-func TestParseAppleLanguagesOutput(t *testing.T) {
-	raw := "(\n    \"zh-Hans-CN\",\n    \"en-US\"\n)\n"
-	if got := parseAppleLanguagesOutput(raw); got != "zh-Hans-CN" {
-		t.Fatalf("parseAppleLanguagesOutput = %q, want zh-Hans-CN", got)
-	}
-	if got := parseAppleLanguagesOutput("(\n    en\n)\n"); got != "en" {
-		t.Fatalf("parseAppleLanguagesOutput = %q, want en", got)
-	}
-	if got := parseAppleLanguagesOutput(""); got != "" {
-		t.Fatalf("parseAppleLanguagesOutput empty = %q, want empty", got)
-	}
-}
-
 func TestDetectUnixLocaleFromEnv(t *testing.T) {
 	env := map[string]string{
 		"LANG":        "en_US.UTF-8",
@@ -92,6 +79,31 @@ func TestDetectUnixLocaleFromEnv(t *testing.T) {
 	got = detectUnixLocaleFromEnv(func(k string) string { return cEnv[k] })
 	if got != "zh_CN.UTF-8" {
 		t.Fatalf("detectUnixLocaleFromEnv should skip C.UTF-8, got %q", got)
+	}
+}
+
+func TestDetectDarwinLocale(t *testing.T) {
+	terminalEnv := map[string]string{
+		"LC_ALL": "en_US.UTF-8",
+		"LANG":   "en_US.UTF-8",
+	}
+	got := detectDarwinLocale(
+		func() string { return "zh-Hans-CN" },
+		func(k string) string { return terminalEnv[k] },
+	)
+	if got != "zh-Hans-CN" {
+		t.Fatalf("detectDarwinLocale should prefer global AppleLanguages over terminal env, got %q", got)
+	}
+	if resolved := ResolveTag(got); resolved != ZhCN {
+		t.Fatalf("ResolveTag(%q) = %q, want %q", got, resolved, ZhCN)
+	}
+
+	fallback := detectDarwinLocale(
+		func() string { return "" },
+		func(k string) string { return terminalEnv[k] },
+	)
+	if fallback != "en_US.UTF-8" {
+		t.Fatalf("detectDarwinLocale should fallback to Unix env when AppleLanguages is empty, got %q", fallback)
 	}
 }
 

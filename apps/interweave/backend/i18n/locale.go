@@ -83,6 +83,15 @@ func Resolve(pref Preference) Locale {
 	}
 }
 
+// detectDarwinLocale 按 macOS 桌面约定优先读取系统全局首选语言（AppleLanguages），
+// 仅在系统偏好缺失时回退到 POSIX 环境变量，避免从终端启动 dev 应用时被终端的 LANG=en_US.UTF-8 覆盖。
+func detectDarwinLocale(readGlobalAppleLanguage func() string, getenv func(string) string) string {
+	if lang := strings.TrimSpace(readGlobalAppleLanguage()); lang != "" {
+		return lang
+	}
+	return detectUnixLocaleFromEnv(getenv)
+}
+
 // detectUnixLocaleFromEnv 按 POSIX 优先级读取语言环境变量，供 Unix 与单测共用。
 func detectUnixLocaleFromEnv(getenv func(string) string) string {
 	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"} {
@@ -95,29 +104,6 @@ func detectUnixLocaleFromEnv(getenv func(string) string) string {
 			continue
 		}
 		return val
-	}
-	return ""
-}
-
-// parseAppleLanguagesOutput 解析 `defaults read -g AppleLanguages` 的输出，返回首个语言标签。
-// 典型输出形如：
-//
-//	(
-//	    "zh-Hans-CN",
-//	    "en-US"
-//	)
-func parseAppleLanguagesOutput(raw string) string {
-	for _, line := range strings.Split(raw, "\n") {
-		s := strings.TrimSpace(line)
-		if s == "" || s == "(" || s == ")" {
-			continue
-		}
-		s = strings.TrimSuffix(s, ",")
-		s = strings.Trim(s, `"`)
-		s = strings.TrimSpace(s)
-		if s != "" {
-			return s
-		}
 	}
 	return ""
 }

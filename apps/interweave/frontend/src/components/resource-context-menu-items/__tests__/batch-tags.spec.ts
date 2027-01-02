@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@greypan/web-ui'
 
+import { lucideTagCog } from '@greypan/icons/lucide'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 
@@ -59,12 +60,16 @@ describe('ResourceContextMenuItems 批量标签菜单项', () => {
     cleanup = () => app.unmount()
     await nextTick()
 
-    expect(host.querySelector('[data-testid="ctx-edit-tags"]')).not.toBeNull()
+    const editTagsItem = host.querySelector('[data-testid="ctx-edit-tags"]')
+    expect(editTagsItem).not.toBeNull()
+    const editTagsIcon = editTagsItem?.querySelector('web-ui-icon') as (HTMLElement & { icon?: unknown }) | null
+    expect(editTagsIcon?.icon).toEqual(lucideTagCog)
+    expect(host.querySelector('[data-testid="ctx-batch-tags"]')).toBeNull()
     expect(host.querySelector('[data-testid="ctx-batch-add-tags"]')).toBeNull()
     expect(host.querySelector('[data-testid="ctx-batch-remove-tags"]')).toBeNull()
   })
 
-  it('多选且存在可用资源时隐藏单项「标签」，展示可点击的「批量添加标签」和「批量移除标签」', async () => {
+  it('多选且存在可用资源时隐藏不可批量操作的选项，展示「标签」二级菜单（批量添加/批量移除）与「批量删除」', async () => {
     const onBatchAddTags = vi.fn<() => void>()
     const onBatchRemoveTags = vi.fn<() => void>()
 
@@ -90,12 +95,37 @@ describe('ResourceContextMenuItems 批量标签菜单项', () => {
     await nextTick()
 
     expect(host.querySelector('[data-testid="ctx-edit-tags"]')).toBeNull()
-    const addItem = host.querySelector<HTMLElement>('[data-testid="ctx-batch-add-tags"]')
-    const removeItem = host.querySelector<HTMLElement>('[data-testid="ctx-batch-remove-tags"]')
+
+    const topItems = [...host.querySelectorAll<HTMLElement>('.contents > web-ui-dropdown-item')]
+    expect(topItems).toHaveLength(2)
+
+    const batchTagsItem = host.querySelector<HTMLElement>('[data-testid="ctx-batch-tags"]')
+    expect(batchTagsItem).not.toBeNull()
+    expect(batchTagsItem?.hasAttribute('submenu')).toBe(true)
+    const batchTagsOwnText = [...batchTagsItem!.childNodes]
+      .filter(node => node.nodeType === Node.TEXT_NODE)
+      .map(node => node.textContent?.trim() ?? '')
+      .join('')
+    expect(batchTagsOwnText).toBe('标签')
+    const batchTagsIcon = batchTagsItem?.querySelector(':scope > web-ui-icon') as
+      | (HTMLElement & { icon?: unknown })
+      | null
+    expect(batchTagsIcon?.icon).toEqual(lucideTagCog)
+
+    const addItem = batchTagsItem?.querySelector<HTMLElement>('[data-testid="ctx-batch-add-tags"]')
+    const removeItem = batchTagsItem?.querySelector<HTMLElement>('[data-testid="ctx-batch-remove-tags"]')
     expect(addItem).not.toBeNull()
     expect(removeItem).not.toBeNull()
+    expect(addItem?.querySelector('web-ui-icon')).toBeNull()
+    expect(removeItem?.querySelector('web-ui-icon')).toBeNull()
+    expect(addItem?.textContent?.trim()).toBe('批量添加')
+    expect(removeItem?.textContent?.trim()).toBe('批量移除')
     expect(addItem?.hasAttribute('disabled')).toBe(false)
     expect(removeItem?.hasAttribute('disabled')).toBe(false)
+
+    // 确认仅有一条分割线（在「标签」与「批量删除」之间）
+    expect(host.querySelectorAll('web-ui-dropdown-divider')).toHaveLength(1)
+    expect(topItems[1].textContent?.trim()).toBe('批量删除')
 
     addItem!.click()
     removeItem!.click()
@@ -103,7 +133,7 @@ describe('ResourceContextMenuItems 批量标签菜单项', () => {
     expect(onBatchRemoveTags).toHaveBeenCalledTimes(1)
   })
 
-  it('多选但全部资源不可用时隐藏两个批量标签项，保留「批量删除」', async () => {
+  it('多选但全部资源不可用时隐藏非批量项与「标签」二级菜单及多余分割线，仅保留「批量删除」', async () => {
     host = document.createElement('div')
     document.body.append(host)
 
@@ -124,9 +154,12 @@ describe('ResourceContextMenuItems 批量标签菜单项', () => {
     await nextTick()
 
     expect(host.querySelector('[data-testid="ctx-edit-tags"]')).toBeNull()
+    expect(host.querySelector('[data-testid="ctx-batch-tags"]')).toBeNull()
     expect(host.querySelector('[data-testid="ctx-batch-add-tags"]')).toBeNull()
     expect(host.querySelector('[data-testid="ctx-batch-remove-tags"]')).toBeNull()
+    expect(host.querySelectorAll('web-ui-dropdown-divider')).toHaveLength(0)
     const items = [...host.querySelectorAll('web-ui-dropdown-item')]
-    expect(items.some(el => el.textContent?.includes('批量删除'))).toBe(true)
+    expect(items).toHaveLength(1)
+    expect(items[0].textContent?.trim()).toBe('批量删除')
   })
 })

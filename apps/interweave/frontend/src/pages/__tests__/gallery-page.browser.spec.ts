@@ -587,24 +587,25 @@ describe('GalleryPage 浏览器冒烟测试', () => {
         Array.from(document.querySelectorAll('web-ui-dropdown-item')).some(el => el.textContent?.includes('批量删除')),
       '右键菜单展示批量删除'
     )
-    await waitFor(() => {
-      const batchDelete = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item')).find(el =>
-        el.textContent?.includes('批量删除')
-      )
-      const container = batchDelete?.parentElement
-      const detail = Array.from(
-        container?.querySelectorAll<HTMLElement & { disabled?: boolean }>('web-ui-dropdown-item') ?? []
-      ).find(el => el.textContent?.includes('详情'))
-      return Boolean(detail?.disabled || detail?.hasAttribute('disabled'))
-    }, '多选状态下其余右键菜单项（如详情）被禁用')
-    const menuItems = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item'))
-    const batchAddTagsItem = menuItems.find(el => el.dataset.testid === 'ctx-batch-add-tags')
-    const batchRemoveTagsItem = menuItems.find(el => el.dataset.testid === 'ctx-batch-remove-tags')
-    expect(batchAddTagsItem).toBeDefined()
-    expect(batchRemoveTagsItem).toBeDefined()
+    const batchDeleteItem = Array.from(document.querySelectorAll<HTMLElement>('web-ui-dropdown-item')).find(el =>
+      el.textContent?.includes('批量删除')
+    )!
+    const container = batchDeleteItem.parentElement!
+    const topItems = Array.from(container.querySelectorAll<HTMLElement>(':scope > web-ui-dropdown-item'))
+    expect(topItems.some(el => el.textContent?.includes('详情'))).toBe(false)
+    expect(topItems.some(el => el.textContent?.includes('重命名'))).toBe(false)
+
+    const batchTagsItem = topItems.find(el => el.dataset.testid === 'ctx-batch-tags')
+    expect(batchTagsItem).toBeDefined()
+    expect(batchTagsItem!.hasAttribute('submenu')).toBe(true)
+    const batchAddTagsItem = batchTagsItem!.querySelector<HTMLElement>('[data-testid="ctx-batch-add-tags"]')
+    const batchRemoveTagsItem = batchTagsItem!.querySelector<HTMLElement>('[data-testid="ctx-batch-remove-tags"]')
+    expect(batchAddTagsItem).not.toBeNull()
+    expect(batchRemoveTagsItem).not.toBeNull()
+    expect(batchAddTagsItem!.textContent?.trim()).toBe('批量添加')
+    expect(batchRemoveTagsItem!.textContent?.trim()).toBe('批量移除')
     expect(batchAddTagsItem!.hasAttribute('disabled')).toBe(false)
     expect(batchRemoveTagsItem!.hasAttribute('disabled')).toBe(false)
-    const batchDeleteItem = menuItems.find(el => el.textContent?.includes('批量删除'))!
     expect(batchDeleteItem.hasAttribute('disabled')).toBe(false)
   })
 

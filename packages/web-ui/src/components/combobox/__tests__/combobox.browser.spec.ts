@@ -340,34 +340,50 @@ describe('WebUiCombobox 组件（浏览器）', () => {
     )
   })
 
-  it('多选 hover .token-label 时不变暗整个组件，且 label 与胶囊自身无视觉反应', async () => {
+  it('多选 hover 内部 +N、label、label close、clear 时均不加重外层容器，且 label 与胶囊自身无视觉反应', async () => {
     const el = document.createElement('web-ui-combobox')
+    el.clearable = true
+    el.maxTags = 1
+    el.style.setProperty('--wui-input-width', '220px')
     el.innerHTML = `
       <web-ui-option value="a" label="Alpha">Alpha</web-ui-option>
       <web-ui-option value="b" label="Beta">Beta</web-ui-option>
     `
-    el.value = ['a']
+    el.value = ['a', 'b']
     document.body.append(el)
     await el.updateComplete
+    await pollUntil(() => Boolean(queryA11y(el, '.token-overflow')), '+N 折叠胶囊未出现')
 
     const control = query<HTMLElement>(el.shadowRoot, '.combobox-control')
     const pill = query<HTMLElement>(el.shadowRoot, '.token-pill')
     const label = query<HTMLElement>(el.shadowRoot, '.token-list .token-label')
+    const remove = query<HTMLButtonElement>(el.shadowRoot, '.token-list .token-remove')
+    const overflow = query<HTMLButtonElement>(el.shadowRoot, '.token-overflow')
+    const clear = query<HTMLElement>(el.shadowRoot, '.clear-button')
 
-    const readStyles = () => ({
+    const readControlStyles = () => ({
       controlBg: getComputedStyle(control).backgroundColor,
-      controlBackdrop: getComputedStyle(control).backdropFilter,
+      controlBackdrop: getComputedStyle(control).backdropFilter
+    })
+    const readLabelStyles = () => ({
       pillBg: getComputedStyle(pill).backgroundColor,
       labelColor: getComputedStyle(label).color,
       labelBg: getComputedStyle(label).backgroundColor,
       labelOpacity: getComputedStyle(label).opacity
     })
 
-    const baseline = readStyles()
+    const baselineControl = readControlStyles()
+    const baselineLabel = readLabelStyles()
 
     await userEvent.hover(label)
-    expect(readStyles()).toEqual(baseline)
-
+    expect(readControlStyles()).toEqual(baselineControl)
+    expect(readLabelStyles()).toEqual(baselineLabel)
     await userEvent.unhover(label)
+
+    for (const target of [remove, overflow, clear]) {
+      await userEvent.hover(target)
+      expect(readControlStyles()).toEqual(baselineControl)
+      await userEvent.unhover(target)
+    }
   })
 })
