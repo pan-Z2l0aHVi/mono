@@ -31,6 +31,7 @@ go build -o bin/rss-gateway-server ./cmd/server
 ```yaml
 services:
   gateway:
+    container_name: gateway
     image: ghcr.io/pan-z2l0ahvi/mono/rss-gateway-server:0.1.0
     restart: unless-stopped
     networks:
@@ -64,6 +65,11 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
 ```
 
 可选独立 Redis L2 服务（**禁止复用 `rsshub-redis`**）：

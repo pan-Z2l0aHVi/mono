@@ -201,6 +201,7 @@ func run() error {
 	proxyHandler, err := feedproxy.New(feedproxy.Options{
 		Normalizer:     normalizer,
 		RSSHubBaseURL:  cfg.RSSHubBaseURL,
+		PublicBaseURL:  cfg.PublicBaseURL,
 		AccessKey:      cfg.RSSHubAccessKey,
 		BasicToken:     cfg.FeedProxyToken,
 		Timeout:        cfg.FeedProxyTimeout,

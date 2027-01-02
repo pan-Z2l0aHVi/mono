@@ -49,6 +49,7 @@ var (
 type Options struct {
 	Normalizer     *source.Normalizer
 	RSSHubBaseURL  string
+	PublicBaseURL  string
 	AccessKey      string
 	BasicToken     string
 	Timeout        time.Duration
@@ -62,8 +63,10 @@ type Options struct {
 type Proxy struct {
 	normalizer     *source.Normalizer
 	rsshubBase     *url.URL
+	rsshubPrefixes []string
 	accessKey      string
 	accessKeyForms [][]byte
+	accessKeySet   map[string]struct{}
 	userDigest     [32]byte
 	tokenDigest    [32]byte
 	maxBodyBytes   int64
@@ -125,11 +128,27 @@ func New(opts Options) (*Proxy, error) {
 		},
 	}
 
+	rsshubBase := &url.URL{Scheme: strings.ToLower(base.Scheme), Host: strings.ToLower(base.Host)}
+	prefixes := buildOriginPrefixes(rsshubBase)
+	if rawPub := strings.TrimSpace(opts.PublicBaseURL); rawPub != "" {
+		if pub, pErr := url.Parse(rawPub); pErr == nil && pub.Scheme != "" && pub.Host != "" && pub.User == nil && (pub.Path == "" || pub.Path == "/") && pub.RawQuery == "" && pub.Fragment == "" {
+			pubBase := &url.URL{Scheme: strings.ToLower(pub.Scheme), Host: strings.ToLower(pub.Host)}
+			prefixes = append(prefixes, buildOriginPrefixes(pubBase)...)
+		}
+	}
+	secretForms := buildSecretForms(opts.AccessKey)
+	secretSet := make(map[string]struct{}, len(secretForms))
+	for _, f := range secretForms {
+		secretSet[string(f)] = struct{}{}
+	}
+
 	return &Proxy{
 		normalizer:     opts.Normalizer,
-		rsshubBase:     &url.URL{Scheme: strings.ToLower(base.Scheme), Host: base.Host},
+		rsshubBase:     rsshubBase,
+		rsshubPrefixes: prefixes,
 		accessKey:      opts.AccessKey,
-		accessKeyForms: buildSecretForms(opts.AccessKey),
+		accessKeyForms: secretForms,
+		accessKeySet:   secretSet,
 		userDigest:     sha256.Sum256([]byte(BasicAuthUsername)),
 		tokenDigest:    sha256.Sum256([]byte(opts.BasicToken)),
 		maxBodyBytes:   opts.MaxBodyBytes,
@@ -332,14 +351,21 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if containsAnyBytes(body, p.accessKeyForms) {
-		p.logger.Warn("upstream_secret_echo_blocked",
-			"request_id", reqID,
-			"path", logPath,
-			"upstream_status", upstreamStatus,
-		)
-		w.Header().Set("Cache-Control", "no-store")
-		writeStatus(http.StatusBadGateway)
-		return
+		// RSSHub echoes the requested self-link (including ?key=...) in RSS/Atom/JSON
+		// feeds (e.g. <atom:link href="http://rsshub:1200/route?key=..." rel="self"/>).
+		// Strip only the access key query parameter from RSSHUB_BASE_URL URLs, then
+		// re-run the full fail-closed secret scan so any unexpected leak still fails 502.
+		body = stripRSSHubSelfLinkKey(body, p.rsshubPrefixes, p.accessKeySet)
+		if containsAnyBytes(body, p.accessKeyForms) {
+			p.logger.Warn("upstream_secret_echo_blocked",
+				"request_id", reqID,
+				"path", logPath,
+				"upstream_status", upstreamStatus,
+			)
+			w.Header().Set("Cache-Control", "no-store")
+			writeStatus(http.StatusBadGateway)
+			return
+		}
 	}
 
 	copyAllowedHeaders(w.Header(), resp.Header)
@@ -427,9 +453,11 @@ func buildSecretForms(secret string) [][]byte {
 		out = append(out, []byte(candidate))
 	}
 	add(secret)
-	add(url.QueryEscape(secret))
+	qEsc := url.QueryEscape(secret)
+	add(qEsc)
 	add(url.PathEscape(secret))
 	add(html.EscapeString(secret))
+	add(html.EscapeString(qEsc))
 	if encoded, err := json.Marshal(secret); err == nil && len(encoded) >= 2 {
 		add(string(encoded[1 : len(encoded)-1]))
 	}
@@ -443,6 +471,214 @@ func buildSecretForms(secret string) [][]byte {
 		}
 	}
 	return out
+}
+
+func buildOriginPrefixes(base *url.URL) []string {
+	scheme := strings.ToLower(base.Scheme)
+	host := strings.ToLower(base.Host)
+	hosts := []string{host}
+	if base.Port() == "" {
+		if scheme == "http" {
+			hosts = append(hosts, host+":80")
+		} else if scheme == "https" {
+			hosts = append(hosts, host+":443")
+		}
+	}
+	out := make([]string, 0, len(hosts)*2)
+	for _, h := range hosts {
+		out = append(out, scheme+"://"+h+"/")
+		out = append(out, scheme+`:\/\/`+h+`\/`)
+	}
+	return out
+}
+
+// stripRSSHubSelfLinkKey removes key=<accessKey> query parameters exclusively from URLs
+// targeting RSSHUB_BASE_URL (supporting plain '&', HTML '&amp;', and JSON '\u0026'
+// delimiters as well as JSON-escaped '\/' slashes). Non-RSSHub URLs and body text are
+// untouched so the subsequent containsAnyBytes scan remains fail-closed.
+func stripRSSHubSelfLinkKey(body []byte, prefixes []string, keySet map[string]struct{}) []byte {
+	var out bytes.Buffer
+	scan := 0
+	lastWritten := 0
+	n := len(body)
+	modified := false
+
+	for scan < n {
+		matchStart, prefixLen := findNextPrefixASCIIFold(body, scan, prefixes)
+		if matchStart < 0 {
+			break
+		}
+
+		urlEnd := scanURLEnd(body, matchStart+prefixLen)
+		rawURL := body[matchStart:urlEnd]
+		cleaned, changed := stripKeyParamFromURL(rawURL, keySet)
+		if changed {
+			if !modified {
+				out.Grow(len(body))
+				modified = true
+			}
+			out.Write(body[lastWritten:matchStart])
+			out.Write(cleaned)
+			lastWritten = urlEnd
+		}
+		scan = urlEnd
+	}
+	if !modified {
+		return body
+	}
+	out.Write(body[lastWritten:])
+	return out.Bytes()
+}
+
+func findNextPrefixASCIIFold(body []byte, from int, prefixes []string) (int, int) {
+	bestIdx := -1
+	bestLen := 0
+	n := len(body)
+	for i := from; i < n; i++ {
+		b := body[i]
+		if b != 'h' && b != 'H' {
+			continue
+		}
+		if i > 0 {
+			prev := body[i-1]
+			if (prev >= 'a' && prev <= 'z') || (prev >= 'A' && prev <= 'Z') || (prev >= '0' && prev <= '9') || prev == '/' || prev == '.' || prev == '_' || prev == '-' {
+				continue
+			}
+		}
+		for _, p := range prefixes {
+			if i+len(p) <= n && equalFoldASCII(body[i:i+len(p)], p) {
+				if bestIdx < 0 || i < bestIdx {
+					bestIdx = i
+					bestLen = len(p)
+				}
+				break
+			}
+		}
+		if bestIdx >= 0 {
+			return bestIdx, bestLen
+		}
+	}
+	return -1, 0
+}
+
+func equalFoldASCII(b []byte, lowerPrefix string) bool {
+	if len(b) != len(lowerPrefix) {
+		return false
+	}
+	for i := 0; i < len(lowerPrefix); i++ {
+		c := b[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lowerPrefix[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func scanURLEnd(body []byte, start int) int {
+	i := start
+	for i < len(body) {
+		switch body[i] {
+		case '"', '\'', '<', '>', ' ', '\t', '\r', '\n', ')', ']', '}':
+			return i
+		}
+		i++
+	}
+	return i
+}
+
+func stripKeyParamFromURL(rawURL []byte, keySet map[string]struct{}) ([]byte, bool) {
+	qIdx := bytes.IndexByte(rawURL, '?')
+	if qIdx < 0 {
+		return rawURL, false
+	}
+
+	prefix := rawURL[:qIdx]
+	rest := rawURL[qIdx+1:]
+	var frag []byte
+	if fIdx := bytes.IndexByte(rest, '#'); fIdx >= 0 {
+		frag = rest[fIdx:]
+		rest = rest[:fIdx]
+	}
+
+	type queryPart struct {
+		sep  []byte // delimiter that preceded this param (nil for first)
+		pair []byte
+	}
+	var parts []queryPart
+	var curSep []byte
+	i := 0
+	segStart := 0
+	for i < len(rest) {
+		if sepLen := matchQueryDelimiter(rest[i:]); sepLen > 0 {
+			parts = append(parts, queryPart{sep: curSep, pair: rest[segStart:i]})
+			curSep = rest[i : i+sepLen]
+			i += sepLen
+			segStart = i
+			continue
+		}
+		i++
+	}
+	parts = append(parts, queryPart{sep: curSep, pair: rest[segStart:]})
+
+	kept := make([]queryPart, 0, len(parts))
+	changed := false
+	for _, pt := range parts {
+		if isSecretKeyParam(pt.pair, keySet) {
+			changed = true
+			continue
+		}
+		kept = append(kept, pt)
+	}
+	if !changed {
+		return rawURL, false
+	}
+
+	var buf bytes.Buffer
+	buf.Grow(len(rawURL))
+	buf.Write(prefix)
+	if len(kept) > 0 {
+		buf.WriteByte('?')
+		for idx, pt := range kept {
+			if idx > 0 {
+				sep := pt.sep
+				if len(sep) == 0 {
+					sep = []byte("&")
+				}
+				buf.Write(sep)
+			}
+			buf.Write(pt.pair)
+		}
+	}
+	buf.Write(frag)
+	return buf.Bytes(), true
+}
+
+func matchQueryDelimiter(s []byte) int {
+	if len(s) >= 5 && equalFoldASCII(s[:5], "&amp;") {
+		return 5
+	}
+	if len(s) >= 6 && equalFoldASCII(s[:6], `\u0026`) {
+		return 6
+	}
+	if len(s) >= 1 && s[0] == '&' {
+		return 1
+	}
+	return 0
+}
+
+func isSecretKeyParam(pair []byte, keySet map[string]struct{}) bool {
+	eq := bytes.IndexByte(pair, '=')
+	if eq <= 0 {
+		return false
+	}
+	if !equalFoldASCII(pair[:eq], "key") {
+		return false
+	}
+	_, ok := keySet[string(pair[eq+1:])]
+	return ok
 }
 
 func containsAnyBytes(body []byte, forms [][]byte) bool {
