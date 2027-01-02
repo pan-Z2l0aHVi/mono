@@ -653,6 +653,7 @@ const emptyStateAction = computed(() => {
     const source = current.source
     return {
       label: replaceResourceLabel.value,
+      pointer: false,
       run: () => emit('replaceSource', source)
     }
   }
@@ -660,6 +661,7 @@ const emptyStateAction = computed(() => {
     const source = current.source
     return {
       label: recoverResourceLabel.value,
+      pointer: false,
       run: () => emit('recover', source)
     }
   }
@@ -667,6 +669,7 @@ const emptyStateAction = computed(() => {
     const target = current.externalTarget
     return {
       label: openInDefaultAppLabel.value,
+      pointer: true,
       run: () => props.openExternal(target)
     }
   }
@@ -679,12 +682,14 @@ const failedPreviewAction = computed(() => {
   if (!resource.available && source.type === 'file' && props.showRecover !== false) {
     return {
       label: recoverResourceLabel.value,
+      pointer: false,
       run: () => emit('recover', source)
     }
   }
   if (!source.location) return null
   return {
     label: openInDefaultAppLabel.value,
+    pointer: true,
     run: () => props.openExternal(source.location)
   }
 })
@@ -717,6 +722,7 @@ const documentFailedView = computed(() => {
         : '尚未安装对应的预览扩展，请前往扩展中心安装，或使用系统默认应用打开。',
       action: {
         label: openExtensionsLabel.value,
+        pointer: true,
         run: () => emit('openExtensions')
       },
       secondaryAction: failedPreviewAction.value
@@ -1001,6 +1007,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
               : resourceIcon(committedResource.kind)
           "
           :action-label="emptyStateAction?.label"
+          :action-pointer="emptyStateAction?.pointer"
           @action="emptyStateAction?.run()"
         />
       </OverlayScrollbarsComponent>
@@ -1012,6 +1019,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :description="imageFailedDescription"
           :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
+          :action-pointer="failedPreviewAction?.pointer"
           @action="failedPreviewAction?.run()"
         />
         <PreviewImage
@@ -1060,6 +1068,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :description="mediaFailedDescription"
           :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
+          :action-pointer="failedPreviewAction?.pointer"
           @action="failedPreviewAction?.run()"
         />
         <!--
@@ -1132,6 +1141,7 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
           :description="mediaFailedDescription"
           :icon="unavailableResourceIcon(committedResource.kind)"
           :action-label="failedPreviewAction?.label"
+          :action-pointer="failedPreviewAction?.pointer"
           @action="failedPreviewAction?.run()"
         />
         <div
@@ -1210,7 +1220,9 @@ function handleVideoMetadata(mediaKey: string, event: Event) {
             :description="documentFailedView?.description ?? rawEditorFailure?.error ?? ''"
             :icon="unavailableResourceIcon(committedResource.kind)"
             :action-label="documentFailedView?.action?.label"
+            :action-pointer="documentFailedView?.action?.pointer"
             :secondary-action-label="documentFailedView?.secondaryAction?.label"
+            :secondary-action-pointer="documentFailedView?.secondaryAction?.pointer"
             @action="documentFailedView?.action?.run()"
             @secondary-action="documentFailedView?.secondaryAction?.run()"
           />

@@ -106,7 +106,7 @@ describe('MapResourceDrawer 布局与可点击态（真实浏览器）', () => {
     }
   })
 
-  it('「在资源库中查看」使用 pointer 光标与新多图形图标，关联标签交互项同为 pointer', async () => {
+  it('「在资源库中查看」使用 pointer 光标与新多图形图标，非页面跳转的关联标签保持默认光标', async () => {
     const { host, cleanup } = await mountDrawer()
     try {
       const openLibrary = query<WebUiButton>(host, '[data-testid="map-drawer-open-library"]')
@@ -118,7 +118,7 @@ describe('MapResourceDrawer 布局与可点击态（真实浏览器）', () => {
 
       const tag = host.querySelector<HTMLElement>('button[data-tag-pill="tag"]')!
       expect(tag).not.toBeNull()
-      expect(getComputedStyle(tag).cursor).toBe('pointer')
+      expect(getComputedStyle(tag).cursor).toBe('default')
     } finally {
       cleanup()
     }
