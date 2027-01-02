@@ -13,9 +13,12 @@ import {
   type ExtensionState,
   type ExtensionTheme,
   type ExtensionThemeTokens,
-  type FrontendSlotConfig,
+  type FrontendSlots,
+  type PreviewSlotConfig,
   type ResolvedExtensionManifestText,
   type ResourceTextDocument,
+  type SettingsSlotConfig,
+  type SettingsSlotSection,
   type WriteResourceTextInput,
   type WriteResourceTextResult,
   resolveExtensionManifestText
@@ -48,9 +51,12 @@ export {
   type ExtensionState,
   type ExtensionTheme,
   type ExtensionThemeTokens,
-  type FrontendSlotConfig,
+  type FrontendSlots,
+  type PreviewSlotConfig,
   type ResolvedExtensionManifestText,
   type ResourceTextDocument,
+  type SettingsSlotConfig,
+  type SettingsSlotSection,
   type WriteResourceTextInput,
   type WriteResourceTextResult,
   resolveExtensionManifestText
@@ -116,42 +122,55 @@ export interface ExtensionsRuntime {
 
 function normalizeManifestLocales(
   raw?: Record<string, { name?: string; summary?: string; description?: string } | undefined>
-): Record<string, ExtensionManifestLocale> | undefined {
-  if (!raw) return undefined
-  const entries = Object.entries(raw).filter(
-    (entry): entry is [string, { name?: string; summary?: string; description?: string }] => Boolean(entry[1])
-  )
-  if (entries.length === 0) return undefined
-  return Object.fromEntries(
-    entries.map(([locale, value]) => [
-      locale,
-      {
-        name: value.name || undefined,
-        summary: value.summary || undefined,
-        description: value.description || undefined
-      }
-    ])
-  )
+): Record<string, ExtensionManifestLocale> {
+  if (!raw) return {}
+  const result: Record<string, ExtensionManifestLocale> = {}
+  for (const [locale, value] of Object.entries(raw)) {
+    if (!value) continue
+    result[locale] = {
+      name: value.name ?? '',
+      summary: value.summary || undefined,
+      description: value.description ?? ''
+    }
+  }
+  return result
+}
+
+function normalizeFrontendSlots(dto: ManifestDTO['frontend']): FrontendSlots | undefined {
+  if (!dto) return undefined
+  const slots: FrontendSlots = {}
+  if (dto.preview && typeof dto.preview.entry === 'string' && dto.preview.entry.trim()) {
+    slots.preview = {
+      entry: dto.preview.entry.trim(),
+      fileExtensions: Array.isArray(dto.preview.fileExtensions)
+        ? dto.preview.fileExtensions.filter((ext): ext is string => typeof ext === 'string' && ext.trim().length > 0)
+        : []
+    }
+  }
+  if (dto.settings && typeof dto.settings.entry === 'string' && dto.settings.entry.trim()) {
+    slots.settings = {
+      entry: dto.settings.entry.trim(),
+      section: dto.settings.section as SettingsSlotSection
+    }
+  }
+  return slots.preview || slots.settings ? slots : undefined
 }
 
 function normalizeManifest(dto: ManifestDTO): ExtensionManifest {
   const connectivity: ExtensionConnectivity = dto.connectivity === 'online' ? 'online' : 'offline'
+  const backend =
+    dto.backend && typeof dto.backend.entry === 'string' && dto.backend.entry.trim()
+      ? { entry: dto.backend.entry.trim() }
+      : undefined
   return {
     schemaVersion: dto.schemaVersion,
     id: dto.id,
-    name: dto.name,
     version: dto.version,
-    summary: dto.summary || undefined,
-    description: dto.description,
     locales: normalizeManifestLocales(dto.locales),
     logo: dto.logo || undefined,
     connectivity,
-    frontend: dto.frontend
-      ? Object.fromEntries(
-          Object.entries(dto.frontend).filter((entry): entry is [string, FrontendSlotConfig] => Boolean(entry[1]))
-        )
-      : undefined,
-    backend: dto.backend ?? null
+    frontend: normalizeFrontendSlots(dto.frontend),
+    backend
   }
 }
 
@@ -180,13 +199,18 @@ export function buildExtensionAssetUrl(extensionId: string, entry: string, versi
 }
 
 /**
- * 解析扩展 manifest.logo：支持 http(s)/data 绝对 URL 或扩展目录内相对路径。
- * 仅对相对路径附带 version 查询参数，避免破坏 data:/http(s): 绝对地址。
+ * 解析扩展 manifest.logo：支持 https:// 绝对 URL、受限 data:image/(png|jpeg|webp|svg+xml) 或扩展目录内相对路径。
+ * 禁用 http://；data: 长度上限 65536；仅对相对路径附带 version 查询参数，避免破坏绝对地址。
  */
 export function resolveExtensionLogoUrl(extensionId: string, logo?: string, version?: string): string | null {
   const trimmed = logo?.trim()
   if (!trimmed) return null
-  if (/^(?:https?:|data:)/i.test(trimmed)) return trimmed
+  if (/^https:\/\//i.test(trimmed)) return trimmed
+  if (/^http:/i.test(trimmed)) return null
+  if (/^data:/i.test(trimmed)) {
+    if (new TextEncoder().encode(trimmed).byteLength > 65536) return null
+    return /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:[;,])/i.test(trimmed) ? trimmed : null
+  }
   if (trimmed.startsWith('/')) return null
   const normalized = trimmed.replace(/^\.\/+/, '')
   if (!normalized || normalized.startsWith('..') || normalized.includes('/../')) return null
@@ -344,7 +368,8 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
 
   async loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule> {
     const url = buildExtensionAssetUrl(extensionId, entry, version)
-    return (await import(/* @vite-ignore */ url)) as ExtensionModule
+    const resolvedUrl = typeof document !== 'undefined' ? new URL(url, document.baseURI).href : url
+    return (await import(/* @vite-ignore */ resolvedUrl)) as ExtensionModule
   }
 }
 

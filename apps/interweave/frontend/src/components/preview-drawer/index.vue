@@ -509,10 +509,7 @@ const previewExtensionHost = computed<ExtensionHost | null>(() => {
         path: source.location,
         mediaUrl: source.mediaUrl ?? '',
         available: Boolean(source.available)
-      },
-      arg1: active.slot.arg1,
-      arg2: active.slot.arg2,
-      arg3: active.slot.arg3
+      }
     },
     fs: {
       readText: async (resourceId, sourceId) => {

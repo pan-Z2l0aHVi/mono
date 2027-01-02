@@ -33,12 +33,22 @@ const (
 	ConnectivityOnline  Connectivity = "online"
 )
 
-// FrontendSlotConfig 描述扩展在某个前端接入点的入口与通用参数。
-type FrontendSlotConfig struct {
-	Entry string `json:"entry"`
-	Arg1  any    `json:"arg1,omitempty"`
-	Arg2  any    `json:"arg2,omitempty"`
-	Arg3  any    `json:"arg3,omitempty"`
+// PreviewSlotConfig 描述扩展在 preview 槽位的入口与支持的文件后缀。
+type PreviewSlotConfig struct {
+	Entry          string   `json:"entry"`
+	FileExtensions []string `json:"fileExtensions"`
+}
+
+// SettingsSlotConfig 描述扩展在 settings 槽位的入口与宿主设置分区。
+type SettingsSlotConfig struct {
+	Entry   string `json:"entry"`
+	Section string `json:"section"`
+}
+
+// FrontendSlots 描述扩展声明的前端接入槽位集合。
+type FrontendSlots struct {
+	Preview  *PreviewSlotConfig  `json:"preview,omitempty"`
+	Settings *SettingsSlotConfig `json:"settings,omitempty"`
 }
 
 // BackendConfig 预留给自带独立后端进程的扩展。
@@ -48,24 +58,21 @@ type BackendConfig struct {
 
 // ManifestLocale 描述单个语种下的扩展清单本地化文案，由扩展自行提供。
 type ManifestLocale struct {
-	Name        string `json:"name,omitempty"`
+	Name        string `json:"name"`
 	Summary     string `json:"summary,omitempty"`
-	Description string `json:"description,omitempty"`
+	Description string `json:"description"`
 }
 
 // Manifest 是扩展根目录 manifest.json 的强类型表示。
 type Manifest struct {
-	SchemaVersion int                           `json:"schemaVersion"`
-	ID            string                        `json:"id"`
-	Name          string                        `json:"name"`
-	Version       string                        `json:"version"`
-	Summary       string                        `json:"summary,omitempty"`
-	Description   string                        `json:"description"`
-	Locales       map[string]ManifestLocale     `json:"locales,omitempty"`
-	Logo          string                        `json:"logo,omitempty"`
-	Connectivity  Connectivity                  `json:"connectivity"`
-	Frontend      map[string]FrontendSlotConfig `json:"frontend,omitempty"`
-	Backend       *BackendConfig                `json:"backend,omitempty"`
+	SchemaVersion int                       `json:"schemaVersion"`
+	ID            string                    `json:"id"`
+	Version       string                    `json:"version"`
+	Locales       map[string]ManifestLocale `json:"locales"`
+	Logo          string                    `json:"logo,omitempty"`
+	Connectivity  Connectivity              `json:"connectivity"`
+	Frontend      *FrontendSlots            `json:"frontend,omitempty"`
+	Backend       *BackendConfig            `json:"backend,omitempty"`
 }
 
 // ExtensionState 是暴露给前端的单个扩展完整运行态。

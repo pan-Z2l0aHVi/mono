@@ -86,22 +86,34 @@ interface CapabilitySlotView {
 
 function slotDisplayLabel(slot: string): string {
   if (slot === 'preview') return '文件预览与编辑'
+  if (slot === 'settings') return '设置页面'
   return slot
 }
 
 const capabilitySlots = computed<CapabilitySlotView[]>(() => {
   const frontend = renderedExtension.value?.manifest.frontend
   if (!frontend) return []
-  return Object.entries(frontend).map(([slot, cfg]) => {
-    const formats = Array.isArray(cfg.arg1)
-      ? cfg.arg1.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+  const result: CapabilitySlotView[] = []
+  if (frontend.preview) {
+    const formats = Array.isArray(frontend.preview.fileExtensions)
+      ? frontend.preview.fileExtensions.filter(
+          (item): item is string => typeof item === 'string' && item.trim().length > 0
+        )
       : []
-    return {
-      slot,
-      label: slotDisplayLabel(slot),
+    result.push({
+      slot: 'preview',
+      label: slotDisplayLabel('preview'),
       formats
-    }
-  })
+    })
+  }
+  if (frontend.settings) {
+    result.push({
+      slot: 'settings',
+      label: slotDisplayLabel('settings'),
+      formats: []
+    })
+  }
+  return result
 })
 
 const { copiedKey: copiedId, markCopied } = useCopiedState(1200)

@@ -1,8 +1,5 @@
-// 预热 CodeMirror 预览扩展的动态导入模块图，避免并发负载下冷态编译耗时触及 vi.waitFor 默认等待。
-import '@greypan/interweave-ext-code-editor/preview'
-
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 
 import ExtensionSlot from '@/components/extension-slot/index.vue'
@@ -19,14 +16,18 @@ function makeExtensionState(id = 'third.test'): ExtensionState {
     manifest: {
       schemaVersion: 1,
       id,
-      name: '测试扩展',
       version: '0.2.0',
-      description: '用于 ExtensionSlot 单测的占位扩展',
+      locales: {
+        'zh-CN': {
+          name: '测试扩展',
+          description: '用于 ExtensionSlot 单测的占位扩展'
+        }
+      },
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: ['.txt', '.text', '.log', '.csv', '.tsv', '.tex', '.srt', '.vtt', '.sub', '.nfo', '.asc']
+          entry: 'dist/index.mjs',
+          fileExtensions: ['.txt', '.text', '.log', '.csv', '.tsv', '.tex', '.srt', '.vtt', '.sub', '.nfo', '.asc']
         }
       }
     },
@@ -253,7 +254,8 @@ describe('ExtensionSlot', () => {
     app2.unmount()
   })
 
-  it('loads builtin.code-editor via defineAsyncComponent without runtime override and exposes flush()', async () => {
+  it('loads builtin.code-editor via dynamic ESM runtime.loadModule and exposes flush()', async () => {
+    const flushSpy = vi.fn<() => Promise<void>>(async () => {})
     const host = makeHost({
       context: {
         slot: 'preview',
@@ -268,6 +270,17 @@ describe('ExtensionSlot', () => {
         }
       }
     })
+    const loadModule = vi.fn<ExtensionsRuntime['loadModule']>(async () => ({
+      default: defineComponent({
+        props: { host: { type: Object, required: true } },
+        setup(props, { expose }) {
+          void (props.host as ExtensionHost).fs.readText('res-code-1', 'src-code-1')
+          expose({ flush: flushSpy })
+          return () => h('div', { class: 'cm-editor' }, 'code-editor-esm')
+        }
+      })
+    }))
+    const runtime = makeRuntime(loadModule)
     const slotRef = ref<InstanceType<typeof ExtensionSlot> | null>(null)
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -277,7 +290,8 @@ describe('ExtensionSlot', () => {
           ref: slotRef,
           extension: makeExtensionState('builtin.code-editor'),
           slotName: 'preview',
-          host
+          host,
+          runtime
         })
     })
     app.mount(container)
@@ -285,7 +299,9 @@ describe('ExtensionSlot', () => {
     await vi.waitFor(() => {
       expect(container!.querySelector('[data-extension-id="builtin.code-editor"] .cm-editor')).not.toBeNull()
     })
+    expect(loadModule).toHaveBeenCalledWith('builtin.code-editor', 'dist/index.mjs', '0.2.0')
     await (slotRef.value as { flush?: () => Promise<void> } | null)?.flush?.()
+    expect(flushSpy).toHaveBeenCalledTimes(1)
     expect(host.fs.readText).toHaveBeenCalledWith('res-code-1', 'src-code-1')
     app.unmount()
   })
@@ -352,7 +368,7 @@ describe('ExtensionSlot', () => {
     await flush()
 
     expect(loadModule).toHaveBeenCalledTimes(1)
-    expect(loadModule).toHaveBeenLastCalledWith('third.reloadable', 'builtin:preview', '0.2.0')
+    expect(loadModule).toHaveBeenLastCalledWith('third.reloadable', 'dist/index.mjs', '0.2.0')
 
     await store.importPackage('/tmp/reloadable.zip', true, 'third.reloadable')
     await flush()
@@ -363,15 +379,11 @@ describe('ExtensionSlot', () => {
   })
 })
 
-describe('builtin.rich-text-editor integration', () => {
-  beforeAll(async () => {
-    // 预热模块图，避免并行测试负载下首次动态加载 Lexical Core 占用单测执行时间预算
-    await import('@greypan/interweave-ext-rich-text-editor/preview')
-  })
-
-  it('mounts builtin.rich-text-editor for .md resources via ExtensionSlot and exposes flush()', async () => {
+describe('builtin.rich-text-editor dynamic ESM integration', () => {
+  it('mounts builtin.rich-text-editor for .md resources via dynamic ESM runtime.loadModule and exposes flush()', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
+    const flushSpy = vi.fn<() => Promise<void>>(async () => {})
     const host = makeHost({
       context: {
         slot: 'preview',
@@ -402,14 +414,18 @@ describe('builtin.rich-text-editor integration', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.rich-text-editor',
-        name: '富文本编辑',
         version: '0.1.0',
-        description: '基于 Lexical Core 的无顶栏 Markdown 富文本编辑器',
+        locales: {
+          'zh-CN': {
+            name: '富文本编辑',
+            description: '基于 Lexical Core 的无顶栏 Markdown 富文本编辑器'
+          }
+        },
         connectivity: 'offline',
         frontend: {
           preview: {
-            entry: 'builtin:preview',
-            arg1: ['.md']
+            entry: 'dist/index.mjs',
+            fileExtensions: ['.md']
           }
         }
       },
@@ -417,6 +433,16 @@ describe('builtin.rich-text-editor integration', () => {
       installed: true,
       enabled: true
     }
+    const loadModule = vi.fn<ExtensionsRuntime['loadModule']>(async () => ({
+      default: defineComponent({
+        props: { host: { type: Object, required: true } },
+        setup(_props, { expose }) {
+          expose({ flush: flushSpy })
+          return () => h('div', { 'data-testid': 'rich-text-editor-surface' }, '富文本测试')
+        }
+      })
+    }))
+    const runtime = makeRuntime(loadModule)
 
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -428,6 +454,7 @@ describe('builtin.rich-text-editor integration', () => {
           extension: extState,
           slotName: 'preview',
           host,
+          runtime,
           onError: (err: Error) => {
             throw err
           }
@@ -439,8 +466,10 @@ describe('builtin.rich-text-editor integration', () => {
       const surface = container?.querySelector('[data-testid="rich-text-editor-surface"]')
       expect(surface?.textContent).toContain('富文本测试')
     })
+    expect(loadModule).toHaveBeenCalledWith('builtin.rich-text-editor', 'dist/index.mjs', '0.1.0')
     expect(typeof slotRef.value?.flush).toBe('function')
     await slotRef.value?.flush?.()
+    expect(flushSpy).toHaveBeenCalledTimes(1)
     app.unmount()
   })
 })

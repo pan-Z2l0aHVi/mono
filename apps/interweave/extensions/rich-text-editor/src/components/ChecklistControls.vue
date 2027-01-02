@@ -3,6 +3,10 @@ import { $getTaskListItemChecked, $isListItemNode, $setTaskListItemChecked } fro
 import { $getNearestNodeFromDOMNode, $getNodeByKey, type LexicalEditor } from 'lexical'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
+
 const props = defineProps<{
   editor: LexicalEditor | null
   scrollContainer: HTMLElement | null
@@ -169,7 +173,7 @@ onBeforeUnmount(() => {
         @change="toggleItem(item.key)"
       >
         <span class="iw-rte-checklist-accessible-label">
-          {{ item.checked ? '取消勾选待办事项' : '勾选待办事项' }}
+          {{ item.checked ? t('uncheckTodo') : t('checkTodo') }}
         </span>
       </web-ui-checkbox>
     </span>

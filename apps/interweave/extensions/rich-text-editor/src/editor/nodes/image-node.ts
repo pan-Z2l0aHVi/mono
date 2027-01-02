@@ -3,6 +3,7 @@ import {
   $getNodeByKey,
   $getSelection,
   $isNodeSelection,
+  $nodesOfType,
   $setSelection,
   createCommand,
   DecoratorNode,
@@ -17,7 +18,29 @@ import {
   type Spread
 } from 'lexical'
 
+import { resolveLocale, translate, type ExtensionLocale } from '../../i18n'
 import { sanitizeUrl } from '../security'
+
+const editorImageLocales = new WeakMap<LexicalEditor, ExtensionLocale>()
+
+function getImageNodeLocale(editor: LexicalEditor): ExtensionLocale {
+  return editorImageLocales.get(editor) ?? 'zh-CN'
+}
+
+export function setEditorImageLocale(editor: LexicalEditor, locale: string | null | undefined) {
+  const resolved = resolveLocale(locale)
+  const prev = editorImageLocales.get(editor)
+  editorImageLocales.set(editor, resolved)
+  if (prev === resolved) return
+  editor.update(
+    () => {
+      for (const node of $nodesOfType(ImageNode)) {
+        node.markDirty()
+      }
+    },
+    { discrete: true, tag: 'history-merge' }
+  )
+}
 
 export type ImageAlignment = 'left' | 'center' | 'right'
 
@@ -256,15 +279,12 @@ export class ImageNode extends DecoratorNode<null> {
       const toolbar = document.createElement('web-ui-button-group')
       toolbar.className = 'iw-rte-img-toolbar wui-no-select'
       toolbar.setAttribute('role', 'toolbar')
-      toolbar.setAttribute('aria-label', '图片排版工具栏')
 
       const leftHandle = document.createElement('div')
       leftHandle.className = 'iw-rte-img-handle iw-rte-img-handle-left'
-      leftHandle.setAttribute('aria-label', '向左拖拽调整图片宽度')
 
       const rightHandle = document.createElement('div')
       rightHandle.className = 'iw-rte-img-handle iw-rte-img-handle-right'
-      rightHandle.setAttribute('aria-label', '向右拖拽调整图片宽度')
 
       const bindResize = (handle: HTMLElement, side: 'left' | 'right') => {
         handle.addEventListener('pointerdown', event => {
@@ -317,31 +337,38 @@ export class ImageNode extends DecoratorNode<null> {
       frame.style.width = ''
     }
 
+    const nodeLocale = getImageNodeLocale(editor)
+    const leftHandle = frame.querySelector<HTMLElement>('.iw-rte-img-handle-left')
+    if (leftHandle) leftHandle.setAttribute('aria-label', translate(nodeLocale, 'imageResizeLeft'))
+    const rightHandle = frame.querySelector<HTMLElement>('.iw-rte-img-handle-right')
+    if (rightHandle) rightHandle.setAttribute('aria-label', translate(nodeLocale, 'imageResizeRight'))
+
     const toolbar = frame.querySelector<HTMLElement>('.iw-rte-img-toolbar')!
+    toolbar.setAttribute('aria-label', translate(nodeLocale, 'imageToolbar'))
     toolbar.replaceChildren()
     const nodeKey = this.__key
 
     toolbar.append(
       createToolbarButton(
-        '左对齐',
-        '左',
+        translate(nodeLocale, 'alignLeft'),
+        translate(nodeLocale, 'alignLeftShort'),
         () => updateImageNodeAttrs(editor, nodeKey, { align: 'left' }),
         this.__align === 'left'
       ),
       createToolbarButton(
-        '居中',
-        '中',
+        translate(nodeLocale, 'alignCenter'),
+        translate(nodeLocale, 'alignCenterShort'),
         () => updateImageNodeAttrs(editor, nodeKey, { align: 'center' }),
         this.__align === 'center'
       ),
       createToolbarButton(
-        '右对齐',
-        '右',
+        translate(nodeLocale, 'alignRight'),
+        translate(nodeLocale, 'alignRightShort'),
         () => updateImageNodeAttrs(editor, nodeKey, { align: 'right' }),
         this.__align === 'right'
       ),
       createToolbarButton(
-        '宽度 50%',
+        translate(nodeLocale, 'width50'),
         '50%',
         () => {
           const containerWidth = wrapper.getBoundingClientRect().width || 720
@@ -350,7 +377,7 @@ export class ImageNode extends DecoratorNode<null> {
         false
       ),
       createToolbarButton(
-        '宽度 75%',
+        translate(nodeLocale, 'width75'),
         '75%',
         () => {
           const containerWidth = wrapper.getBoundingClientRect().width || 720
@@ -359,12 +386,18 @@ export class ImageNode extends DecoratorNode<null> {
         false
       ),
       createToolbarButton(
-        '自适应 100%',
+        translate(nodeLocale, 'widthAuto100'),
         '100%',
         () => updateImageNodeAttrs(editor, nodeKey, { width: null }),
         this.__width === null
       ),
-      createToolbarButton('删除图片', '删除', () => removeImageNode(editor, nodeKey), false, true)
+      createToolbarButton(
+        translate(nodeLocale, 'deleteImage'),
+        translate(nodeLocale, 'deleteImageShort'),
+        () => removeImageNode(editor, nodeKey),
+        false,
+        true
+      )
     )
 
     // Sync selection highlight

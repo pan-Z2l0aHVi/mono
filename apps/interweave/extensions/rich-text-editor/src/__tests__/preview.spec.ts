@@ -354,4 +354,58 @@ describe('RichTextEditorPreview lifecycle & protection', () => {
     expect(r2.writeText).not.toHaveBeenCalled()
     expect(container.querySelector('[data-testid="rich-text-editor-surface"]')?.textContent).toContain('R2 原文')
   })
+
+  it('switches UI copy reactively when host.context.locale is en and changes back to zh-CN', async () => {
+    const mock = createMockHost()
+    mock.host.context.locale = 'en'
+    mock.readText.mockResolvedValueOnce({
+      content: '---\ntitle: Test\n---\n\nBody with ![img](./a.png)',
+      revision: 'rev-i18n',
+      lineEnding: '\n',
+      hasBOM: false
+    })
+
+    const { container: el } = mountPreview(mock.host)
+    await flushMicrotasks()
+
+    const surface = el.querySelector('[data-testid="rich-text-editor-surface"]')
+    expect(surface?.getAttribute('aria-label')).toBe('Rich Text Editor')
+    const pill = el.querySelector('[data-testid="status-protected"]')
+    expect(pill?.textContent?.replace(/\s+/g, ' ')).toContain('Detected 2 extended Markdown syntax type(s)')
+    expect(el.querySelector('[data-testid="btn-unlock-protected"]')?.textContent?.trim()).toBe('Continue editing')
+
+    mock.host.context.locale = 'zh-CN'
+    await flushMicrotasks()
+
+    expect(surface?.getAttribute('aria-label')).toBe('富文本编辑器')
+    expect(el.querySelector('[data-testid="status-protected"]')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      '检测到 2 类扩展 Markdown 语法'
+    )
+    expect(el.querySelector('[data-testid="btn-unlock-protected"]')?.textContent?.trim()).toBe('继续编辑')
+  })
+
+  it('updates rendered ImageNode toolbar copy reactively when host.context.locale changes', async () => {
+    const mock = createMockHost()
+    mock.host.context.locale = 'zh-CN'
+    mock.readText.mockResolvedValueOnce({
+      content: '![Cover](https://example.com/cover.png)',
+      revision: 'rev-img-locale',
+      lineEnding: '\n',
+      hasBOM: false
+    })
+
+    const { container: el } = mountPreview(mock.host)
+    await flushMicrotasks()
+
+    const toolbar = el.querySelector('.iw-rte-img-toolbar')
+    expect(toolbar?.getAttribute('aria-label')).toBe('图片排版工具栏')
+    expect(toolbar?.textContent).toContain('左')
+
+    mock.host.context.locale = 'en'
+    await flushMicrotasks()
+
+    const updatedToolbar = el.querySelector('.iw-rte-img-toolbar')
+    expect(updatedToolbar?.getAttribute('aria-label')).toBe('Image layout toolbar')
+    expect(updatedToolbar?.textContent).toContain('L')
+  })
 })

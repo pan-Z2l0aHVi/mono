@@ -34,11 +34,13 @@ await test('uploadExtensionReleaseAssets uploads universal zip + checksums.txt a
       JSON.stringify({
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.2.0',
-        description: 'Plain text editor',
+        locales: {
+          'zh-CN': { name: '纯文本编辑', description: '纯文本编辑器' },
+          en: { name: 'Text Editor', description: 'Plain text editor' }
+        },
         connectivity: 'offline',
-        frontend: { preview: { entry: 'builtin:preview' } }
+        frontend: { preview: { entry: 'dist/index.mjs', fileExtensions: ['.txt'] } }
       })
     )
     const zipBytes = Buffer.from('fake-zip-content')
@@ -71,6 +73,8 @@ await test('uploadExtensionReleaseAssets uploads universal zip + checksums.txt a
       ]
     )
     assert.deepEqual(Object.keys(descriptor.assets), ['universal'])
+    assert.equal(descriptor.name, 'Text Editor')
+    assert.equal(descriptor.description, 'Plain text editor')
     assert.equal(descriptor.assets.universal.sha256, sha256Hex(zipBytes))
     assert.equal(descriptor.assets.universal.sizeBytes, zipBytes.length)
     assert.deepEqual(JSON.parse(await readFile(metaOut, 'utf8')), descriptor)
@@ -90,9 +94,11 @@ await test('uploadExtensionReleaseAssets uploads all 5 frozen platforms for back
       JSON.stringify({
         schemaVersion: 1,
         id: 'builtin.native-tool',
-        name: 'Native Tool',
         version: '1.0.0',
-        description: 'Has Go backend',
+        locales: {
+          'zh-CN': { name: '原生工具', description: '包含 Go 后端' },
+          'de-DE': { name: 'Native Tool', description: 'Has Go backend' }
+        },
         connectivity: 'offline',
         backend: { entry: 'native-tool' }
       })
@@ -118,6 +124,8 @@ await test('uploadExtensionReleaseAssets uploads all 5 frozen platforms for back
     })
 
     assert.equal(uploads.length, BACKEND_PLATFORMS.length + 1)
+    assert.equal(descriptor.name, 'Native Tool')
+    assert.equal(descriptor.description, 'Has Go backend')
     assert.deepEqual(Object.keys(descriptor.assets), [...BACKEND_PLATFORMS])
   } finally {
     await rm(dir, { recursive: true, force: true })

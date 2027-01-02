@@ -20,10 +20,13 @@ import {
   getDOMSelectionRange,
   type LexicalEditor
 } from 'lexical'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { $getBlockKind, $getTopLevelBlock, setSelectionBlockKind, type BlockKind } from '../editor/block-ops'
 import { sanitizeUrl } from '../editor/security'
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
 
 const props = defineProps<{
   editor: LexicalEditor | null
@@ -35,29 +38,35 @@ const visible = ref(false)
 const topPx = ref(0)
 const leftPx = ref(0)
 
-const TEXT_COLOR_PRESETS = [
-  { label: '默认', value: '' },
-  { label: '灰色', value: '#787774' },
-  { label: '棕色', value: '#9f6b53' },
-  { label: '橙色', value: '#d9730d' },
-  { label: '黄色', value: '#cb912f' },
-  { label: '绿色', value: '#448361' },
-  { label: '蓝色', value: '#337ea9' },
-  { label: '紫色', value: '#9065b0' },
-  { label: '红色', value: '#d44c47' }
-] as const
+const textColorPresets = computed(
+  () =>
+    [
+      { label: t('colorDefault'), value: '' },
+      { label: t('colorGray'), value: '#787774' },
+      { label: t('colorBrown'), value: '#9f6b53' },
+      { label: t('colorOrange'), value: '#d9730d' },
+      { label: t('colorYellow'), value: '#cb912f' },
+      { label: t('colorGreen'), value: '#448361' },
+      { label: t('colorBlue'), value: '#337ea9' },
+      { label: t('colorPurple'), value: '#9065b0' },
+      { label: t('colorRed'), value: '#d44c47' }
+    ] as const
+)
 
-const BG_COLOR_PRESETS = [
-  { label: '无背景', value: '' },
-  { label: '灰色背景', value: 'rgba(120, 119, 116, 0.16)' },
-  { label: '棕色背景', value: 'rgba(159, 107, 83, 0.18)' },
-  { label: '橙色背景', value: 'rgba(217, 115, 13, 0.18)' },
-  { label: '黄色背景', value: 'rgba(203, 145, 47, 0.22)' },
-  { label: '绿色背景', value: 'rgba(68, 131, 97, 0.18)' },
-  { label: '蓝色背景', value: 'rgba(51, 126, 169, 0.18)' },
-  { label: '紫色背景', value: 'rgba(144, 101, 176, 0.18)' },
-  { label: '红色背景', value: 'rgba(212, 76, 71, 0.18)' }
-] as const
+const bgColorPresets = computed(
+  () =>
+    [
+      { label: t('bgNone'), value: '' },
+      { label: t('bgGray'), value: 'rgba(120, 119, 116, 0.16)' },
+      { label: t('bgBrown'), value: 'rgba(159, 107, 83, 0.18)' },
+      { label: t('bgOrange'), value: 'rgba(217, 115, 13, 0.18)' },
+      { label: t('bgYellow'), value: 'rgba(203, 145, 47, 0.22)' },
+      { label: t('bgGreen'), value: 'rgba(68, 131, 97, 0.18)' },
+      { label: t('bgBlue'), value: 'rgba(51, 126, 169, 0.18)' },
+      { label: t('bgPurple'), value: 'rgba(144, 101, 176, 0.18)' },
+      { label: t('bgRed'), value: 'rgba(212, 76, 71, 0.18)' }
+    ] as const
+)
 
 const isBold = ref(false)
 const isItalic = ref(false)
@@ -349,7 +358,7 @@ defineExpose({ close, syncToolbar })
     class="iw-rte-floating-toolbar wui-glass wui-no-select"
     data-testid="floating-toolbar"
     role="toolbar"
-    aria-label="选区格式工具栏"
+    :aria-label="t('formattingToolbar')"
     :style="{ top: `${topPx}px`, left: `${leftPx}px` }"
     @mousedown.prevent
   >
@@ -358,19 +367,19 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         portal
         class="iw-rte-ft-select"
-        aria-label="切换块类型"
+        :aria-label="t('changeBlockType')"
         :value="currentBlockKind"
         @mousedown.stop
         @change="handleBlockSelect"
       >
-        <web-ui-option value="paragraph" label="正文">正文</web-ui-option>
-        <web-ui-option value="h1" label="标题 1">标题 1</web-ui-option>
-        <web-ui-option value="h2" label="标题 2">标题 2</web-ui-option>
-        <web-ui-option value="h3" label="标题 3">标题 3</web-ui-option>
-        <web-ui-option value="bullet" label="无序列表">无序列表</web-ui-option>
-        <web-ui-option value="number" label="有序列表">有序列表</web-ui-option>
-        <web-ui-option value="check" label="待办清单">待办清单</web-ui-option>
-        <web-ui-option value="quote" label="引用">引用</web-ui-option>
+        <web-ui-option value="paragraph" :label="t('blockParagraph')">{{ t('blockParagraph') }}</web-ui-option>
+        <web-ui-option value="h1" :label="t('blockH1')">{{ t('blockH1') }}</web-ui-option>
+        <web-ui-option value="h2" :label="t('blockH2')">{{ t('blockH2') }}</web-ui-option>
+        <web-ui-option value="h3" :label="t('blockH3')">{{ t('blockH3') }}</web-ui-option>
+        <web-ui-option value="bullet" :label="t('blockBullet')">{{ t('blockBullet') }}</web-ui-option>
+        <web-ui-option value="number" :label="t('blockNumber')">{{ t('blockNumber') }}</web-ui-option>
+        <web-ui-option value="check" :label="t('blockCheck')">{{ t('blockCheck') }}</web-ui-option>
+        <web-ui-option value="quote" :label="t('blockQuote')">{{ t('blockQuote') }}</web-ui-option>
       </web-ui-select>
 
       <span class="iw-rte-ft-sep" aria-hidden="true" />
@@ -381,7 +390,7 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         class="iw-rte-ft-btn"
         :class="{ 'is-active': isBold }"
-        aria-label="加粗"
+        :aria-label="t('bold')"
         :aria-pressed="isBold"
         data-testid="ft-bold"
         @click="formatText('bold')"
@@ -395,7 +404,7 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         class="iw-rte-ft-btn"
         :class="{ 'is-active': isItalic }"
-        aria-label="斜体"
+        :aria-label="t('italic')"
         :aria-pressed="isItalic"
         data-testid="ft-italic"
         @click="formatText('italic')"
@@ -409,7 +418,7 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         class="iw-rte-ft-btn"
         :class="{ 'is-active': isStrikethrough }"
-        aria-label="删除线"
+        :aria-label="t('strikethrough')"
         :aria-pressed="isStrikethrough"
         data-testid="ft-strike"
         @click="formatText('strikethrough')"
@@ -423,7 +432,7 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         class="iw-rte-ft-btn"
         :class="{ 'is-active': isCode }"
-        aria-label="行内代码"
+        :aria-label="t('inlineCode')"
         :aria-pressed="isCode"
         data-testid="ft-code"
         @click="formatText('code')"
@@ -438,7 +447,7 @@ defineExpose({ close, syncToolbar })
           variant="ghost"
           class="iw-rte-ft-btn iw-rte-ft-color-btn"
           :class="{ 'is-active': showColorPicker || Boolean(currentTextColor) || Boolean(currentBgColor) }"
-          aria-label="文字颜色与背景色"
+          :aria-label="t('textColorAndBg')"
           :aria-expanded="showColorPicker"
           data-testid="ft-color"
           @click="showColorPicker = !showColorPicker"
@@ -458,15 +467,15 @@ defineExpose({ close, syncToolbar })
           v-if="showColorPicker"
           class="iw-rte-color-popover wui-no-select"
           role="dialog"
-          aria-label="文字颜色与背景色"
+          :aria-label="t('textColorAndBg')"
           data-testid="ft-color-popover"
           @mousedown.prevent
         >
-          <div class="iw-rte-color-section-title">文字颜色</div>
+          <div class="iw-rte-color-section-title">{{ t('textColor') }}</div>
           <div class="iw-rte-color-grid">
             <button
-              v-for="preset in TEXT_COLOR_PRESETS"
-              :key="`fg-${preset.label}`"
+              v-for="preset in textColorPresets"
+              :key="`fg-${preset.value}`"
               type="button"
               class="iw-rte-color-swatch"
               :class="{ 'is-active': currentTextColor === preset.value }"
@@ -479,11 +488,11 @@ defineExpose({ close, syncToolbar })
             </button>
           </div>
 
-          <div class="iw-rte-color-section-title iw-rte-color-section-gap">背景色</div>
+          <div class="iw-rte-color-section-title iw-rte-color-section-gap">{{ t('bgColor') }}</div>
           <div class="iw-rte-color-grid">
             <button
-              v-for="preset in BG_COLOR_PRESETS"
-              :key="`bg-${preset.label}`"
+              v-for="preset in bgColorPresets"
+              :key="`bg-${preset.value}`"
               type="button"
               class="iw-rte-color-swatch iw-rte-bg-swatch"
               :class="{ 'is-active': currentBgColor === preset.value }"
@@ -506,7 +515,7 @@ defineExpose({ close, syncToolbar })
         variant="ghost"
         class="iw-rte-ft-btn"
         :class="{ 'is-active': isLink }"
-        aria-label="链接"
+        :aria-label="t('link')"
         :aria-pressed="isLink"
         data-testid="ft-link"
         @click="openLinkEditor"
@@ -522,8 +531,8 @@ defineExpose({ close, syncToolbar })
         :value="linkInput"
         class="iw-rte-ft-link-input"
         :class="{ 'is-invalid': linkError }"
-        placeholder="输入 https:// 链接地址"
-        aria-label="链接地址"
+        :placeholder="t('linkPlaceholder')"
+        :aria-label="t('linkUrl')"
         data-testid="ft-link-input"
         @input="handleLinkInput"
         @keydown="handleLinkKeydown"
@@ -534,17 +543,17 @@ defineExpose({ close, syncToolbar })
           size="24"
           variant="primary"
           class="iw-rte-ft-link-suffix"
-          aria-label="确认链接"
+          :aria-label="t('applyLink')"
           data-testid="ft-link-submit"
           @click.stop="submitLink"
         >
           <web-ui-icon :icon="lucideCheck" :size="14" />
         </web-ui-button>
       </web-ui-input>
-      <web-ui-button v-if="isLink" icon size="32" variant="ghost" aria-label="移除链接" @click="removeLink">
+      <web-ui-button v-if="isLink" icon size="32" variant="ghost" :aria-label="t('removeLink')" @click="removeLink">
         <web-ui-icon :icon="lucideUnlink" :size="16" />
       </web-ui-button>
-      <web-ui-button icon size="32" variant="ghost" aria-label="取消" @click="showLinkEditor = false">
+      <web-ui-button icon size="32" variant="ghost" :aria-label="t('cancel')" @click="showLinkEditor = false">
         <web-ui-icon :icon="lucideX" :size="16" />
       </web-ui-button>
     </form>

@@ -18,6 +18,7 @@ import { MAX_TEXT_FILE_BYTES, type ExtensionHost } from '@greypan/interweave-ext
 import { indentationMarkers } from '@replit/codemirror-indentation-markers'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { translate, type MessageKey } from './i18n'
 import { loadLanguageExtension, resolveLanguageId, type CodeLanguageId } from './languages'
 import { createEditorThemeExtension, resolveIsDark, resolveSystemPrefersDark, watchSystemColorScheme } from './theme'
 
@@ -36,8 +37,10 @@ const hasBOM = ref(false)
 
 const loading = ref(true)
 const saving = ref(false)
-const loadError = ref('')
-const saveError = ref('')
+const loadErrorKey = ref<MessageKey | null>(null)
+const loadErrorRaw = ref('')
+const saveErrorKey = ref<MessageKey | null>(null)
+const saveErrorRaw = ref('')
 const conflictError = ref(false)
 const isComposing = ref(false)
 const hasUnsavedChanges = ref(false)
@@ -65,12 +68,18 @@ const readOnlyCompartment = new Compartment()
 const placeholderCompartment = new Compartment()
 const contentAttrsCompartment = new Compartment()
 
+const t = (key: MessageKey, params?: ReadonlyArray<string | number>) =>
+  translate(props.host.context.locale, key, params)
+
+const loadError = computed(() => (loadErrorKey.value ? t(loadErrorKey.value) : loadErrorRaw.value))
+const saveError = computed(() => (saveErrorKey.value ? t(saveErrorKey.value) : saveErrorRaw.value))
+
 const isReadonly = computed(() => Boolean(props.host.readonly))
 const isInteractive = computed(() => !loading.value && !loadError.value && !conflictError.value && !isReadonly.value)
 const isDark = computed(() => resolveIsDark(props.host.ui.theme, systemPrefersDark.value))
 
-const editorPlaceholder = computed(() => '开始输入代码…')
-const editorAriaLabel = computed(() => '代码编辑器')
+const editorPlaceholder = computed(() => t('placeholder'))
+const editorAriaLabel = computed(() => t('ariaLabel'))
 
 const textEncoder = new TextEncoder()
 
@@ -160,7 +169,8 @@ function handleEditorUpdate(update: ViewUpdate) {
       return
     }
     syncDocDerivedFlags(update.state)
-    saveError.value = ''
+    saveErrorKey.value = null
+    saveErrorRaw.value = ''
     scheduleAutoSave()
   }
 }
@@ -210,7 +220,8 @@ function createBaseExtensions(languageExt: Extension): Extension[] {
       compositionend: (_event, view) => {
         isComposing.value = false
         syncDocDerivedFlags(view.state)
-        saveError.value = ''
+        saveErrorKey.value = null
+        saveErrorRaw.value = ''
         scheduleAutoSave()
         return false
       },
@@ -328,9 +339,10 @@ async function runWrite(snapshot: SaveSnapshot): Promise<void> {
   const isCurrentSession = () => !unmounted && snapshot.session === sessionSeq
   const byteLength = computeEncodedByteLength(snapshot.content, snapshot.lineEnding, snapshot.hasBOM)
   if (byteLength > MAX_TEXT_FILE_BYTES) {
-    const msg = '文件内容超过 512KB 上限，无法自动保存'
+    const msg = translate(snapshot.host.context.locale, 'saveTooLarge')
     if (isCurrentSession()) {
-      saveError.value = msg
+      saveErrorKey.value = 'saveTooLarge'
+      saveErrorRaw.value = ''
       pendingSave = false
       syncDirtyState()
       notifyErrorToastOnce(msg)
@@ -342,7 +354,8 @@ async function runWrite(snapshot: SaveSnapshot): Promise<void> {
 
   if (isCurrentSession()) {
     saving.value = true
-    saveError.value = ''
+    saveErrorKey.value = null
+    saveErrorRaw.value = ''
     syncDirtyState()
   }
 
@@ -361,7 +374,8 @@ async function runWrite(snapshot: SaveSnapshot): Promise<void> {
     savedDoc = snapshot.doc ?? Text.of(snapshot.content.split(/\r\n|\r|\n/))
     revision.value = result.revision
     conflictError.value = false
-    saveError.value = ''
+    saveErrorKey.value = null
+    saveErrorRaw.value = ''
     lastToastedError = ''
     if (editorView) {
       syncDocDerivedFlags(editorView.state)
@@ -376,17 +390,19 @@ async function runWrite(snapshot: SaveSnapshot): Promise<void> {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     if (!isCurrentSession()) {
-      snapshot.host.ui.toast(`自动保存失败：${msg}`, 'error')
+      snapshot.host.ui.toast(translate(snapshot.host.context.locale, 'autoSaveFailed', [msg]), 'error')
       return
     }
     if (msg.includes('EXTENSION_REVISION_CONFLICT')) {
       conflictError.value = true
-      saveError.value = ''
+      saveErrorKey.value = null
+      saveErrorRaw.value = ''
       pendingSave = false
     } else {
-      saveError.value = msg
+      saveErrorKey.value = null
+      saveErrorRaw.value = msg
       pendingSave = false
-      notifyErrorToastOnce(`自动保存失败：${msg}`)
+      notifyErrorToastOnce(translate(snapshot.host.context.locale, 'autoSaveFailed', [msg]))
     }
   } finally {
     if (isCurrentSession()) {
@@ -488,18 +504,21 @@ async function loadDocument() {
   pendingSave = false
   saving.value = false
   isComposing.value = false
-  saveError.value = ''
+  saveErrorKey.value = null
+  saveErrorRaw.value = ''
   conflictError.value = false
   lastToastedError = ''
   loadedResource = null
   loading.value = true
-  loadError.value = ''
+  loadErrorKey.value = null
+  loadErrorRaw.value = ''
 
   const resource = props.host.context.resource
   if (!resource || !resource.available) {
     savedDoc = Text.empty
     loading.value = false
-    loadError.value = '本地文件当前不可用，无法编辑。'
+    loadErrorKey.value = 'fileUnavailable'
+    loadErrorRaw.value = ''
     syncDirtyState()
     return
   }
@@ -525,14 +544,16 @@ async function loadDocument() {
     if (unmounted || props.host.signal.aborted || seq !== loadSeq) return
     savedDoc = Text.empty
     loading.value = false
-    loadError.value = error instanceof Error ? error.message : String(error)
+    loadErrorKey.value = null
+    loadErrorRaw.value = error instanceof Error ? error.message : String(error)
     syncDirtyState()
   }
 }
 
 function handleRetrySave() {
   if (isReadonly.value || saving.value || conflictError.value) return
-  saveError.value = ''
+  saveErrorKey.value = null
+  saveErrorRaw.value = ''
   lastToastedError = ''
   void triggerSaveLoop()
 }
@@ -618,25 +639,22 @@ defineExpose({
 </script>
 
 <template>
-  <div
-    class="relative flex h-full min-h-0 w-full flex-col text-(--wui-color-text)"
-    data-extension-id="builtin.code-editor"
-  >
+  <div class="iw-ce-root" data-extension-id="builtin.code-editor">
     <div
       v-if="isReadonly && !loading && !loadError && !conflictError && !saveError"
-      class="wui-glass absolute right-4 bottom-4 z-30 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-text-secondary)"
+      class="iw-ce-status-pill iw-ce-status-readonly"
       data-testid="status-readonly"
     >
-      只读
+      {{ t('readonly') }}
     </div>
 
     <div
       v-if="conflictError || saveError"
-      class="wui-glass absolute right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border border-(--wui-color-border) px-3.5 py-2 text-xs text-(--wui-color-danger-tint,var(--wui-color-danger))"
+      class="iw-ce-status-pill iw-ce-status-danger"
       :data-conflict-banner="conflictError ? 'true' : undefined"
       role="alert"
     >
-      <span v-if="conflictError">文件已被外部修改，自动保存已暂停。</span>
+      <span v-if="conflictError">{{ t('conflictPaused') }}</span>
       <span v-else>{{ saveError }}</span>
       <web-ui-button
         v-if="conflictError"
@@ -646,7 +664,7 @@ defineExpose({
         data-action="reload"
         @click="handleReload"
       >
-        重新加载
+        {{ t('reload') }}
       </web-ui-button>
       <web-ui-button
         v-else
@@ -656,21 +674,86 @@ defineExpose({
         data-action="retry-save"
         @click="handleRetrySave"
       >
-        重试
+        {{ t('retry') }}
       </web-ui-button>
     </div>
 
-    <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div v-if="loading" class="px-6 py-8 text-sm text-(--wui-color-text-secondary)">正在加载代码…</div>
-      <div v-else-if="loadError" class="px-6 py-8 text-sm text-(--wui-color-text-secondary)">
+    <div class="iw-ce-body">
+      <div v-if="loading" class="iw-ce-state-text">{{ t('loading') }}</div>
+      <div v-else-if="loadError" class="iw-ce-state-text">
         {{ loadError }}
       </div>
-      <div
-        v-show="!loading && !loadError"
-        ref="editorContainerRef"
-        class="h-full min-h-0 w-full flex-1 overflow-hidden"
-        data-code-editor-mount
-      />
+      <div v-show="!loading && !loadError" ref="editorContainerRef" class="iw-ce-mount" data-code-editor-mount />
     </div>
   </div>
 </template>
+
+<style scoped>
+.iw-ce-root {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+
+  color: var(--wui-color-text);
+}
+
+.iw-ce-status-pill {
+  position: absolute;
+  z-index: 30;
+  right: 16px;
+  bottom: 16px;
+
+  padding: 8px 14px;
+  border: 1px solid var(--wui-color-border);
+  border-radius: 9999px;
+
+  font-size: var(--wui-font-size-caption, 12px);
+  line-height: 1.4;
+
+  background: color-mix(in srgb, var(--wui-color-surface-overlay, var(--wui-color-surface, #fff)) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.iw-ce-status-readonly {
+  color: var(--wui-color-text-secondary);
+}
+
+.iw-ce-status-danger {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--wui-color-danger-tint, var(--wui-color-danger));
+}
+
+.iw-ce-body {
+  position: relative;
+
+  overflow: hidden;
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+
+  min-height: 0;
+}
+
+.iw-ce-state-text {
+  padding: 32px 24px;
+  font-size: var(--wui-font-size-body, 14px);
+  color: var(--wui-color-text-secondary);
+}
+
+.iw-ce-mount {
+  overflow: hidden;
+  flex: 1 1 0%;
+
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+</style>

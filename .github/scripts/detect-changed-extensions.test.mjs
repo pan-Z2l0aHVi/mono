@@ -105,6 +105,26 @@ function makeExt(root, dirName, { name, version, manifestId, manifestVersion = v
   }
 }
 
+// 3b. Throws on uppercase manifest.backend.entry
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'detect-ext-backend-case-'))
+  try {
+    makeExt(root, 'pdf-viewer', {
+      name: '@greypan/interweave-ext-pdf-viewer',
+      version: '0.1.0',
+      manifestId: 'builtin.pdf-viewer',
+      backendEntry: 'PdfHelper'
+    })
+
+    assert.throws(
+      () => detectChangedExtensions({ repoRoot: root, targetExtension: 'pdf-viewer' }),
+      /Invalid manifest\.backend\.entry in pdf-viewer: PdfHelper/
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}
+
 // 4. CLI writes extensions and has-extensions to GITHUB_OUTPUT via runtime.writeOutputs
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'detect-ext-cli-'))

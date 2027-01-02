@@ -31,9 +31,6 @@ describe('@greypan/interweave-extension-sdk', () => {
 
   describe('resolveExtensionManifestText', () => {
     const manifest = {
-      name: '纯文本编辑',
-      summary: '在预览中直接编辑纯文本，支持自动保存',
-      description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。',
       locales: {
         en: {
           name: 'Text Editor',
@@ -44,6 +41,10 @@ describe('@greypan/interweave-extension-sdk', () => {
           name: '纯文本编辑',
           summary: '在预览中直接编辑纯文本，支持自动保存',
           description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。'
+        },
+        'zh-TW': {
+          name: '純文字編輯',
+          description: '在預覽中直接編輯純文字檔案。'
         }
       }
     }
@@ -61,35 +62,69 @@ describe('@greypan/interweave-extension-sdk', () => {
       })
     })
 
-    it('falls back from region tag to primary language subtag', () => {
+    it('falls back progressively from subtag prefix to primary language subtag', () => {
       expect(resolveExtensionManifestText(manifest, 'en-US').name).toBe('Text Editor')
+      expect(resolveExtensionManifestText(manifest, 'zh-Hans-CN').name).toBe('纯文本编辑')
     })
 
-    it('falls back from primary language tag to matching region entry when exact primary key is absent', () => {
+    it('falls back from primary language tag to lexicographically first matching region entry', () => {
       expect(resolveExtensionManifestText(manifest, 'zh').name).toBe('纯文本编辑')
+      expect(resolveExtensionManifestText(manifest, 'zh-Hant').name).toBe('纯文本编辑')
     })
 
-    it('falls back per-field to default manifest values and falls back summary to description', () => {
-      const partial = {
-        name: 'Default Name',
-        description: 'Default long description',
+    it('falls back summary to resolved description when summary is omitted or blank', () => {
+      expect(resolveExtensionManifestText(manifest, 'zh-TW')).toEqual({
+        name: '純文字編輯',
+        summary: '在預覽中直接編輯純文字檔案。',
+        description: '在預覽中直接編輯純文字檔案。'
+      })
+      const blankSummary = {
         locales: {
           en: {
             name: 'English Name',
-            summary: '   '
+            summary: '   ',
+            description: 'English long description'
           }
         }
       }
-      expect(resolveExtensionManifestText(partial, 'en')).toEqual({
+      expect(resolveExtensionManifestText(blankSummary, 'en')).toEqual({
         name: 'English Name',
-        summary: 'Default long description',
-        description: 'Default long description'
+        summary: 'English long description',
+        description: 'English long description'
       })
     })
 
-    it('returns default fields when locale is unmatched or omitted', () => {
-      expect(resolveExtensionManifestText(manifest, 'ja-JP').name).toBe('纯文本编辑')
-      expect(resolveExtensionManifestText(manifest).name).toBe('纯文本编辑')
+    it('falls back to en when requested locale is unmatched or omitted', () => {
+      expect(resolveExtensionManifestText(manifest, 'ja-JP').name).toBe('Text Editor')
+      expect(resolveExtensionManifestText(manifest).name).toBe('Text Editor')
+    })
+
+    it('falls back to lexicographically first locale when en is absent', () => {
+      const noEnglish = {
+        locales: {
+          'zh-CN': {
+            name: '中文名称',
+            description: '中文描述'
+          },
+          'de-DE': {
+            name: 'German Name',
+            description: 'German Description'
+          }
+        }
+      }
+      expect(resolveExtensionManifestText(noEnglish, 'ja-JP')).toEqual({
+        name: 'German Name',
+        summary: 'German Description',
+        description: 'German Description'
+      })
+    })
+
+    it('returns empty strings when locales is empty', () => {
+      expect(resolveExtensionManifestText({ locales: {} }, 'zh-CN')).toEqual({
+        name: '',
+        summary: '',
+        description: ''
+      })
     })
   })
 })

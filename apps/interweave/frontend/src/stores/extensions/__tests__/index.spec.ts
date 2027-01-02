@@ -20,13 +20,17 @@ function makeExt(overrides: Partial<ExtensionState> & { id: string }): Extension
     manifest: {
       schemaVersion: 1,
       id: overrides.id,
-      name: overrides.manifest?.name ?? overrides.id,
       version: overrides.manifest?.version ?? '0.1.0',
-      description: overrides.manifest?.description ?? 'desc',
+      locales: overrides.manifest?.locales ?? {
+        en: {
+          name: overrides.id,
+          description: 'desc'
+        }
+      },
       logo: overrides.manifest?.logo,
       connectivity: overrides.manifest?.connectivity ?? 'offline',
       frontend: overrides.manifest?.frontend ?? {
-        preview: { entry: './frontend/dist/preview.js', arg1: ['.txt', '.log', '.srt'] }
+        preview: { entry: './frontend/dist/preview.js', fileExtensions: ['.txt', '.log', '.srt'] }
       }
     },
     source: overrides.source ?? 'builtin',
@@ -103,16 +107,18 @@ describe('extractNormalizedExtension & resolvePreviewExtension & resolveExtensio
     expect(findInactivePreviewExtension([disabled, uninstalled], '/tmp/a.png')).toBeNull()
   })
 
-  it('appends version query only to relative logo paths and leaves http/data URLs untouched', () => {
+  it('appends version query only to relative logo paths, allows https/restricted data URLs, and rejects http/unsafe logos', () => {
     expect(resolveExtensionLogoUrl('third.demo', './logo.svg', 'r1')).toBe(
       '/extensions-assets/third.demo/logo.svg?v=r1'
     )
     expect(resolveExtensionLogoUrl('third.demo', 'https://example.com/logo.png', 'r1')).toBe(
       'https://example.com/logo.png'
     )
+    expect(resolveExtensionLogoUrl('third.demo', 'http://example.com/logo.png', 'r1')).toBeNull()
     expect(resolveExtensionLogoUrl('third.demo', 'data:image/svg+xml;base64,PHN2Zz4=', 'r1')).toBe(
       'data:image/svg+xml;base64,PHN2Zz4='
     )
+    expect(resolveExtensionLogoUrl('third.demo', 'data:text/html,<script>alert(1)</script>', 'r1')).toBeNull()
     expect(resolveExtensionLogoUrl('third.demo', '../escape.svg', 'r1')).toBeNull()
   })
 })
@@ -360,9 +366,8 @@ describe('useExtensionsStore', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: 'Demo',
         version: '1.0.0',
-        description: 'v1',
+        locales: { en: { name: 'Demo', description: 'v1' } },
         connectivity: 'offline'
       }
     })
@@ -374,9 +379,8 @@ describe('useExtensionsStore', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: 'Demo',
         version: '1.0.0',
-        description: 'v1-patched',
+        locales: { en: { name: 'Demo', description: 'v1-patched' } },
         connectivity: 'offline'
       }
     })
@@ -427,7 +431,7 @@ describe('useExtensionsStore', () => {
     const imported = await store.importPackage('/tmp/demo.zip', true, 'third.demo')
     expect(imported.status).toBe('imported')
     expect(store.items[0]?.enabled).toBe(true)
-    expect(store.items[0]?.manifest.description).toBe('v1-patched')
+    expect(store.items[0]?.manifest.locales.en?.description).toBe('v1-patched')
     expect(store.isExtensionDirty('third.demo')).toBe(false)
     const versionAfterLocal = store.assetVersionMap['third.demo']
     expect(versionAfterLocal).toBeTruthy()
@@ -468,9 +472,8 @@ describe('useExtensionsStore', () => {
         manifest: {
           schemaVersion: 1,
           id: 'third.stale',
-          name: 'Stale',
           version: '1.0.0',
-          description: 'v1',
+          locales: { en: { name: 'Stale', description: 'v1' } },
           connectivity: 'offline'
         }
       })
@@ -528,9 +531,8 @@ describe('useExtensionsStore', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.1.0',
-        description: 'desc',
+        locales: { 'zh-CN': { name: '纯文本编辑', description: 'desc' } },
         connectivity: 'offline'
       }
     })
@@ -542,9 +544,8 @@ describe('useExtensionsStore', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.2.0',
-        description: 'desc',
+        locales: { 'zh-CN': { name: '纯文本编辑', description: 'desc' } },
         connectivity: 'offline'
       }
     })
@@ -677,9 +678,8 @@ describe('useExtensionsStore', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.1.0',
-        description: 'desc',
+        locales: { 'zh-CN': { name: '纯文本编辑', description: 'desc' } },
         connectivity: 'offline'
       }
     })

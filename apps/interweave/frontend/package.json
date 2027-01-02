@@ -18,8 +18,6 @@
     "@greypan/browser-kit": "workspace:*",
     "@greypan/http": "workspace:*",
     "@greypan/icons": "workspace:*",
-    "@greypan/interweave-ext-code-editor": "workspace:*",
-    "@greypan/interweave-ext-rich-text-editor": "workspace:*",
     "@greypan/interweave-extension-sdk": "workspace:*",
     "@greypan/js-kit": "workspace:*",
     "@greypan/route-progress": "workspace:*",
@@ -40,6 +38,8 @@
   },
   "devDependencies": {
     "@greypan/deps-reload": "workspace:*",
+    "@greypan/interweave-ext-code-editor": "workspace:*",
+    "@greypan/interweave-ext-rich-text-editor": "workspace:*",
     "@greypan/monorepo-kit": "workspace:*",
     "@greypan/tsconfig": "workspace:*",
     "@greypan/unplugin-web-components": "workspace:*",

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -34,9 +35,10 @@ type normalizedZipEntry struct {
 }
 
 type manifestValidationOptions struct {
-	allowBuiltinEntries     bool
 	allowMissingBuiltinLogo bool
 	expectedID              string
+	goos                    string
+	goarch                  string
 }
 
 // ImportPackage 校验并从本地 .zip 包原子导入第三方扩展，导入成功后直接处于已安装启用态。
@@ -98,8 +100,9 @@ func (s *Service) ImportPackage(zipPath string, overwrite bool, expectedID strin
 	}
 
 	manifest, err := loadAndValidateManifest(stagingDir, manifestValidationOptions{
-		allowBuiltinEntries:     false,
 		allowMissingBuiltinLogo: false,
+		goos:                    s.releaseClient.goos,
+		goarch:                  s.releaseClient.goarch,
 	})
 	if err != nil {
 		return ImportPackageResult{}, err
@@ -363,42 +366,83 @@ func extractSingleZipEntry(f *zip.File, destPath string, limit int64) (int64, er
 	return written, nil
 }
 
+func backendBinaryRelPath(goos, goarch, entry string) string {
+	name := entry
+	if goos == "windows" {
+		name += ".exe"
+	}
+	return path.Join("bin", goos+"-"+goarch, name)
+}
+
+func chmodStagingExecutable(stagingDir, cleanRel string) error {
+	realRoot, err := filepath.EvalSymlinks(stagingDir)
+	if err != nil {
+		return err
+	}
+	candidate := filepath.Join(realRoot, filepath.FromSlash(cleanRel))
+	realTarget, err := filepath.EvalSymlinks(candidate)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(realRoot, realTarget)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return ErrPathTraversal
+	}
+	info, err := os.Lstat(realTarget)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return ErrDisallowedEntry
+	}
+	return os.Chmod(realTarget, 0o700) //nolint:gosec // G302: declared backend binary requires owner execute bit
+}
+
 func loadAndValidateManifest(stagingDir string, opts manifestValidationOptions) (Manifest, error) {
 	manifestPath := filepath.Join(stagingDir, "manifest.json")
-	raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to stagingDir
+	raw, err := readFileBounded(manifestPath, maxManifestBytes)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("%w: read manifest.json: %v", ErrInvalidManifest, err)
 	}
 
-	var m Manifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return Manifest{}, fmt.Errorf("%w: parse manifest.json: %v", ErrInvalidManifest, err)
-	}
-	if err := validateManifest(m, ""); err != nil {
+	m, err := parseAndValidateManifest(raw, "")
+	if err != nil {
+		if errors.Is(err, ErrDisallowedEntry) {
+			return Manifest{}, err
+		}
 		return Manifest{}, fmt.Errorf("%w: %v", ErrInvalidManifest, err)
 	}
 	if expectedID := strings.TrimSpace(opts.expectedID); expectedID != "" && m.ID != expectedID {
 		return Manifest{}, fmt.Errorf("%w: expected manifest id %q, got %q", ErrInvalidManifest, expectedID, m.ID)
 	}
 
-	for slot, cfg := range m.Frontend {
-		trimmedEntry := strings.TrimSpace(cfg.Entry)
-		if strings.HasPrefix(strings.ToLower(trimmedEntry), "builtin:") {
-			if opts.allowBuiltinEntries {
-				continue
+	goos := strings.TrimSpace(opts.goos)
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	goarch := strings.TrimSpace(opts.goarch)
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+
+	if m.Frontend != nil {
+		if m.Frontend.Preview != nil {
+			cleanEntry, err := validateFrontendJSEntry(m.Frontend.Preview.Entry, "preview")
+			if err != nil {
+				return Manifest{}, err
 			}
-			return Manifest{}, fmt.Errorf("%w: third-party frontend slot %q cannot use builtin entry", ErrDisallowedEntry, slot)
+			if err := ensureStagingRegularFile(stagingDir, cleanEntry); err != nil {
+				return Manifest{}, fmt.Errorf("%w: frontend slot %q entry %q not found", ErrMissingExtensionAsset, "preview", m.Frontend.Preview.Entry)
+			}
 		}
-		cleanEntry, err := sanitizeAssetEntry(trimmedEntry)
-		if err != nil {
-			return Manifest{}, fmt.Errorf("%w: frontend slot %q entry %q is disallowed", ErrDisallowedEntry, slot, cfg.Entry)
-		}
-		entryExt := strings.ToLower(path.Ext(cleanEntry))
-		if entryExt != ".js" && entryExt != ".mjs" {
-			return Manifest{}, fmt.Errorf("%w: frontend slot %q entry %q must be .js or .mjs", ErrDisallowedEntry, slot, cfg.Entry)
-		}
-		if err := ensureStagingRegularFile(stagingDir, cleanEntry); err != nil {
-			return Manifest{}, fmt.Errorf("%w: frontend slot %q entry %q not found", ErrMissingExtensionAsset, slot, cfg.Entry)
+		if m.Frontend.Settings != nil {
+			cleanEntry, err := validateFrontendJSEntry(m.Frontend.Settings.Entry, "settings")
+			if err != nil {
+				return Manifest{}, err
+			}
+			if err := ensureStagingRegularFile(stagingDir, cleanEntry); err != nil {
+				return Manifest{}, fmt.Errorf("%w: frontend slot %q entry %q not found", ErrMissingExtensionAsset, "settings", m.Frontend.Settings.Entry)
+			}
 		}
 	}
 
@@ -412,13 +456,21 @@ func loadAndValidateManifest(stagingDir string, opts manifestValidationOptions) 
 		}
 	}
 
-	if m.Backend != nil && strings.TrimSpace(m.Backend.Entry) != "" {
-		cleanBackend, err := sanitizeRelativeFilePath(m.Backend.Entry)
+	var backendRel string
+	if m.Backend != nil {
+		cleanEntry, err := validateBackendEntry(m.Backend.Entry)
 		if err != nil {
-			return Manifest{}, fmt.Errorf("%w: backend entry %q is disallowed", ErrDisallowedEntry, m.Backend.Entry)
+			return Manifest{}, err
 		}
-		if err := ensureStagingRegularFile(stagingDir, cleanBackend); err != nil {
-			return Manifest{}, fmt.Errorf("%w: backend entry %q not found", ErrMissingExtensionAsset, m.Backend.Entry)
+		backendRel = backendBinaryRelPath(goos, goarch, cleanEntry)
+		if err := ensureStagingRegularFile(stagingDir, backendRel); err != nil {
+			return Manifest{}, fmt.Errorf("%w: backend binary %q not found", ErrMissingExtensionAsset, backendRel)
+		}
+	}
+
+	if backendRel != "" && goos != "windows" && runtime.GOOS != "windows" {
+		if err := chmodStagingExecutable(stagingDir, backendRel); err != nil {
+			return Manifest{}, fmt.Errorf("chmod backend binary %q: %w", backendRel, err)
 		}
 	}
 
@@ -427,7 +479,7 @@ func loadAndValidateManifest(stagingDir string, opts manifestValidationOptions) 
 
 func isExternalOrDataURL(raw string) bool {
 	lower := strings.ToLower(raw)
-	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "data:")
+	return strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "data:")
 }
 
 func sanitizeRelativeFilePath(raw string) (string, error) {

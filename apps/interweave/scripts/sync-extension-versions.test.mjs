@@ -55,7 +55,7 @@ try {
     '  "version": "0.1.0",',
     '  "frontend": {',
     '    "preview": {',
-    '      "arg1": [".txt", ".log", ".md"]',
+    '      "fileExtensions": [".txt", ".log", ".md"]',
     '    }',
     '  }',
     '}',

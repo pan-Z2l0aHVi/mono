@@ -3,8 +3,10 @@
 package extensions
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"os"
@@ -17,7 +19,16 @@ import (
 	"github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/internal/atomicfile"
 )
 
-var validIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+const (
+	maxExtensionIDLen   = 128
+	maxManifestBytes    = 256 << 10 // 256 KiB
+	maxLogoDataURLBytes = 64 << 10  // 64 KiB
+)
+
+var (
+	validIDPattern           = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	validBackendEntryPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+)
 
 type persistedState struct {
 	Enabled bool `json:"enabled"`
@@ -28,11 +39,105 @@ func DefaultExtensionsDir(dataHome string) string {
 	return filepath.Join(dataHome, "interweave", "extensions")
 }
 
-const maxExtensionIDLen = 128
-
 // IsValidExtensionID 校验扩展 ID 是否满足路径安全、长度与命名规范。
 func IsValidExtensionID(id string) bool {
 	return len(id) <= maxExtensionIDLen && validIDPattern.MatchString(id)
+}
+
+func validateLogoURL(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "http://") {
+		return fmt.Errorf("logo URL must not use http://")
+	}
+	if strings.HasPrefix(lower, "data:") {
+		if len(trimmed) > maxLogoDataURLBytes {
+			return fmt.Errorf("logo data URL exceeds %d bytes", maxLogoDataURLBytes)
+		}
+		allowedPrefixes := []string{
+			"data:image/png;",
+			"data:image/png,",
+			"data:image/jpeg;",
+			"data:image/jpeg,",
+			"data:image/webp;",
+			"data:image/webp,",
+			"data:image/svg+xml;",
+			"data:image/svg+xml,",
+		}
+		matched := false
+		for _, prefix := range allowedPrefixes {
+			if strings.HasPrefix(lower, prefix) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return fmt.Errorf("logo data URL MIME type is not allowed")
+		}
+		return nil
+	}
+	if strings.HasPrefix(lower, "https://") {
+		return nil
+	}
+	if _, err := sanitizeAssetEntry(trimmed); err != nil {
+		return fmt.Errorf("logo path %q is disallowed: %w", raw, err)
+	}
+	return nil
+}
+
+func validateFrontendJSEntry(raw string, slotName string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("frontend slot %q missing entry", slotName)
+	}
+	if strings.HasPrefix(strings.ToLower(trimmed), "builtin:") {
+		return "", fmt.Errorf("%w: frontend slot %q cannot use builtin entry", ErrDisallowedEntry, slotName)
+	}
+	cleanEntry, err := sanitizeAssetEntry(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("%w: frontend slot %q entry %q is disallowed", ErrDisallowedEntry, slotName, raw)
+	}
+	entryExt := strings.ToLower(path.Ext(cleanEntry))
+	if entryExt != ".js" && entryExt != ".mjs" {
+		return "", fmt.Errorf("%w: frontend slot %q entry %q must be .js or .mjs", ErrDisallowedEntry, slotName, raw)
+	}
+	return cleanEntry, nil
+}
+
+func validateBackendEntry(raw string) (string, error) {
+	if raw == "" || strings.TrimSpace(raw) != raw {
+		return "", fmt.Errorf("%w: backend entry %q is empty or contains surrounding whitespace", ErrDisallowedEntry, raw)
+	}
+	if strings.Contains(raw, "/") || strings.Contains(raw, "\\") || strings.Contains(raw, "..") {
+		return "", fmt.Errorf("%w: backend entry %q contains disallowed path characters", ErrDisallowedEntry, raw)
+	}
+	if !validBackendEntryPattern.MatchString(raw) {
+		return "", fmt.Errorf("%w: backend entry %q does not match ^[a-z0-9][a-z0-9._-]*$", ErrDisallowedEntry, raw)
+	}
+	return raw, nil
+}
+
+func parseAndValidateManifest(raw []byte, expectedDirName string) (Manifest, error) {
+	if len(raw) > maxManifestBytes {
+		return Manifest{}, fmt.Errorf("manifest exceeds %d bytes limit", maxManifestBytes)
+	}
+	var m Manifest
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		return Manifest{}, fmt.Errorf("parse manifest.json: %w", err)
+	}
+	var trailing struct{}
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return Manifest{}, fmt.Errorf("manifest.json contains trailing content")
+	}
+	if err := validateManifest(m, expectedDirName); err != nil {
+		return Manifest{}, err
+	}
+	return m, nil
 }
 
 func validateManifest(m Manifest, expectedDirName string) error {
@@ -45,24 +150,74 @@ func validateManifest(m Manifest, expectedDirName string) error {
 	if expectedDirName != "" && m.ID != expectedDirName {
 		return fmt.Errorf("manifest id %q does not match directory %q", m.ID, expectedDirName)
 	}
-	if strings.TrimSpace(m.Name) == "" {
-		return fmt.Errorf("manifest %q missing name", m.ID)
+	if strings.TrimSpace(m.Version) == "" {
+		return fmt.Errorf("manifest %q missing version", m.ID)
 	}
 	if m.Connectivity != ConnectivityOffline && m.Connectivity != ConnectivityOnline {
 		return fmt.Errorf("manifest %q has invalid connectivity %q", m.ID, m.Connectivity)
 	}
+	if len(m.Locales) == 0 {
+		return fmt.Errorf("manifest %q must define at least one locale", m.ID)
+	}
 	if len(m.Locales) > 64 {
 		return fmt.Errorf("manifest %q defines too many locales (%d)", m.ID, len(m.Locales))
 	}
-	for localeKey := range m.Locales {
+	for localeKey, locale := range m.Locales {
 		trimmed := strings.TrimSpace(localeKey)
 		if trimmed == "" || len(trimmed) > 35 || strings.ContainsAny(trimmed, " \t\r\n") {
 			return fmt.Errorf("manifest %q has invalid locale key %q", m.ID, localeKey)
 		}
+		if strings.TrimSpace(locale.Name) == "" {
+			return fmt.Errorf("manifest %q locale %q missing name", m.ID, localeKey)
+		}
+		if strings.TrimSpace(locale.Description) == "" {
+			return fmt.Errorf("manifest %q locale %q missing description", m.ID, localeKey)
+		}
 	}
-	for slot, cfg := range m.Frontend {
-		if strings.TrimSpace(slot) == "" || strings.TrimSpace(cfg.Entry) == "" {
-			return fmt.Errorf("manifest %q has invalid frontend slot %q", m.ID, slot)
+	if err := validateLogoURL(m.Logo); err != nil {
+		return fmt.Errorf("manifest %q invalid logo: %w", m.ID, err)
+	}
+
+	hasFrontend := m.Frontend != nil && (m.Frontend.Preview != nil || m.Frontend.Settings != nil)
+	if m.Frontend != nil && !hasFrontend {
+		return fmt.Errorf("manifest %q defines empty frontend object", m.ID)
+	}
+	hasBackend := m.Backend != nil && strings.TrimSpace(m.Backend.Entry) != ""
+	if m.Backend != nil && !hasBackend {
+		return fmt.Errorf("manifest %q backend missing entry", m.ID)
+	}
+	if !hasFrontend && !hasBackend {
+		return fmt.Errorf("manifest %q must declare at least one frontend slot or backend entry", m.ID)
+	}
+
+	if m.Frontend != nil {
+		if m.Frontend.Preview != nil {
+			if _, err := validateFrontendJSEntry(m.Frontend.Preview.Entry, "preview"); err != nil {
+				return fmt.Errorf("manifest %q: %w", m.ID, err)
+			}
+			if len(m.Frontend.Preview.FileExtensions) == 0 {
+				return fmt.Errorf("manifest %q frontend.preview.fileExtensions must not be empty", m.ID)
+			}
+			for _, ext := range m.Frontend.Preview.FileExtensions {
+				if len(ext) < 2 || !strings.HasPrefix(ext, ".") || ext != strings.ToLower(ext) ||
+					strings.ContainsAny(ext, " \t\r\n/\\") {
+					return fmt.Errorf("manifest %q has invalid file extension %q", m.ID, ext)
+				}
+			}
+		}
+		if m.Frontend.Settings != nil {
+			if _, err := validateFrontendJSEntry(m.Frontend.Settings.Entry, "settings"); err != nil {
+				return fmt.Errorf("manifest %q: %w", m.ID, err)
+			}
+			if m.Frontend.Settings.Section != "library" {
+				return fmt.Errorf("manifest %q has invalid settings section %q", m.ID, m.Frontend.Settings.Section)
+			}
+		}
+	}
+
+	if m.Backend != nil {
+		if _, err := validateBackendEntry(m.Backend.Entry); err != nil {
+			return fmt.Errorf("manifest %q: %w", m.ID, err)
 		}
 	}
 	return nil
@@ -139,21 +294,59 @@ func cleanupStaleStateTemps(userDir string) {
 	}
 }
 
+func readFileBounded(filePath string, maxBytes int64) ([]byte, error) {
+	f, err := os.Open(filePath) //nolint:gosec // G304: filePath scoped to validated extension directory
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	if info, err := f.Stat(); err == nil && info.Size() > maxBytes {
+		return nil, fmt.Errorf("file %s exceeds %d bytes limit", filepath.Base(filePath), maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("file %s exceeds %d bytes limit", filepath.Base(filePath), maxBytes)
+	}
+	return data, nil
+}
+
+func readFSFileBounded(sourceFS fs.FS, relPath string, maxBytes int64) ([]byte, error) {
+	f, err := sourceFS.Open(relPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	if info, err := f.Stat(); err == nil && info.Size() > maxBytes {
+		return nil, fmt.Errorf("file %s exceeds %d bytes limit", relPath, maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("file %s exceeds %d bytes limit", relPath, maxBytes)
+	}
+	return data, nil
+}
+
 func readInstalledManifest(userDir, id string) (Manifest, bool) {
 	if strings.TrimSpace(userDir) == "" {
 		return Manifest{}, false
 	}
 	manifestPath := filepath.Join(userDir, id, "manifest.json")
-	raw, err := os.ReadFile(manifestPath) //nolint:gosec // G304: manifestPath scoped to validated extension ID under userDir
+	raw, err := readFileBounded(manifestPath, maxManifestBytes)
 	if err != nil {
 		return Manifest{}, false
 	}
-	var m Manifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		log.Printf("interweave: extensions: parse installed manifest %s failed: %v", id, err)
-		return Manifest{}, false
-	}
-	if err := validateManifest(m, id); err != nil {
+	m, err := parseAndValidateManifest(raw, id)
+	if err != nil {
 		log.Printf("interweave: extensions: invalid installed manifest %s: %v", id, err)
 		return Manifest{}, false
 	}
@@ -179,26 +372,7 @@ func dirSizeBytes(dir string) int64 {
 	return total
 }
 
-func fsSubdirSizeBytes(sourceFS fs.FS, subdir string) int64 {
-	if sourceFS == nil || strings.TrimSpace(subdir) == "" {
-		return 0
-	}
-	var total int64
-	_ = fs.WalkDir(sourceFS, subdir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		info, statErr := d.Info()
-		if statErr != nil || !info.Mode().IsRegular() {
-			return nil
-		}
-		total += info.Size()
-		return nil
-	})
-	return total
-}
-
-func discoverExtensions(builtinFS fs.FS, builtinAssetsFS fs.FS, userDir string) (map[string]ExtensionState, map[string]Manifest) {
+func discoverExtensions(builtinFS fs.FS, userDir string) (map[string]ExtensionState, map[string]Manifest) {
 	result := make(map[string]ExtensionState)
 	builtinCatalog := make(map[string]Manifest)
 
@@ -212,18 +386,14 @@ func discoverExtensions(builtinFS fs.FS, builtinAssetsFS fs.FS, userDir string) 
 					continue
 				}
 				dirName := entry.Name()
-				raw, err := fs.ReadFile(builtinFS, path.Join(dirName, "manifest.json"))
+				raw, err := readFSFileBounded(builtinFS, path.Join(dirName, "manifest.json"), maxManifestBytes)
 				if err != nil {
-					continue
-				}
-				var m Manifest
-				if err := json.Unmarshal(raw, &m); err != nil {
-					log.Printf("interweave: extensions: parse builtin manifest %s failed: %v", dirName, err)
 					continue
 				}
 				// 内置扩展源码目录名可与 manifest.id 解耦（如 text-editor/ 承载 builtin.text-editor），
 				// 运行时状态与资产仍统一以 manifest.id 为键。
-				if err := validateManifest(m, ""); err != nil {
+				m, err := parseAndValidateManifest(raw, "")
+				if err != nil {
 					log.Printf("interweave: extensions: invalid builtin manifest %s: %v", dirName, err)
 					continue
 				}
@@ -236,9 +406,6 @@ func discoverExtensions(builtinFS fs.FS, builtinAssetsFS fs.FS, userDir string) 
 				if localManifest, ok := readInstalledManifest(userDir, m.ID); ok {
 					if strings.TrimSpace(localManifest.Logo) == "" {
 						localManifest.Logo = m.Logo
-					}
-					if strings.TrimSpace(localManifest.Summary) == "" && strings.TrimSpace(m.Summary) != "" {
-						localManifest.Summary = m.Summary
 					}
 					if len(localManifest.Locales) == 0 && len(m.Locales) > 0 {
 						localManifest.Locales = cloneManifestLocales(m.Locales)
@@ -256,7 +423,7 @@ func discoverExtensions(builtinFS fs.FS, builtinAssetsFS fs.FS, userDir string) 
 						Source:    SourceBuiltin,
 						Installed: false,
 						Enabled:   false,
-						SizeBytes: fsSubdirSizeBytes(builtinAssetsFS, m.ID),
+						SizeBytes: 0,
 					}
 				}
 			}
@@ -325,10 +492,20 @@ func cloneExtensionState(st ExtensionState) ExtensionState {
 		out.Manifest.Locales = cloneManifestLocales(st.Manifest.Locales)
 	}
 	if st.Manifest.Frontend != nil {
-		out.Manifest.Frontend = make(map[string]FrontendSlotConfig, len(st.Manifest.Frontend))
-		for k, v := range st.Manifest.Frontend {
-			out.Manifest.Frontend[k] = v
+		fe := &FrontendSlots{}
+		if st.Manifest.Frontend.Preview != nil {
+			p := *st.Manifest.Frontend.Preview
+			if st.Manifest.Frontend.Preview.FileExtensions != nil {
+				p.FileExtensions = make([]string, len(st.Manifest.Frontend.Preview.FileExtensions))
+				copy(p.FileExtensions, st.Manifest.Frontend.Preview.FileExtensions)
+			}
+			fe.Preview = &p
 		}
+		if st.Manifest.Frontend.Settings != nil {
+			s := *st.Manifest.Frontend.Settings
+			fe.Settings = &s
+		}
+		out.Manifest.Frontend = fe
 	}
 	if st.Manifest.Backend != nil {
 		b := *st.Manifest.Backend

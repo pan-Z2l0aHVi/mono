@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -60,14 +61,18 @@ func validManifestJSON(id, name, version, entry, logo string) []byte {
 	m := map[string]any{
 		"schemaVersion": 1,
 		"id":            id,
-		"name":          name,
 		"version":       version,
-		"description":   "Test third-party extension",
-		"connectivity":  "offline",
+		"locales": map[string]any{
+			"en": map[string]any{
+				"name":        name,
+				"description": "Test third-party extension",
+			},
+		},
+		"connectivity": "offline",
 		"frontend": map[string]any{
 			"preview": map[string]any{
-				"entry": entry,
-				"arg1":  []string{".foo"},
+				"entry":          entry,
+				"fileExtensions": []string{".foo"},
 			},
 		},
 	}
@@ -351,11 +356,15 @@ func TestImportPackage_RejectsNonJSFrontendEntryAndAmbiguousLayout(t *testing.T)
 				content: []byte(`{
 					"schemaVersion": 1,
 					"id": "third.bad-entry",
-					"name": "Bad Entry",
 					"version": "1.0.0",
-					"description": "invalid entry",
+					"locales": {
+						"en": {
+							"name": "Bad Entry",
+							"description": "invalid entry"
+						}
+					},
 					"connectivity": "offline",
-					"frontend": { "preview": { "entry": "./logo.svg", "arg1": [".txt"] } }
+					"frontend": { "preview": { "entry": "./logo.svg", "fileExtensions": [".txt"] } }
 				}`),
 			},
 			{name: "logo.svg", content: []byte("<svg/>")},
@@ -375,6 +384,85 @@ func TestImportPackage_RejectsNonJSFrontendEntryAndAmbiguousLayout(t *testing.T)
 		})
 		if _, err := svc.ImportPackage(zipPath, false, ""); !errors.Is(err, ErrInvalidManifest) {
 			t.Fatalf("expected ErrInvalidManifest for multi top-level dirs, got %v", err)
+		}
+	})
+}
+
+func TestImportPackage_BackendBinaryValidationAndExecutableMode(t *testing.T) {
+	t.Parallel()
+
+	manifest := []byte(`{
+		"schemaVersion": 1,
+		"id": "community.worker",
+		"version": "1.0.0",
+		"locales": {
+			"en": {
+				"name": "Worker Ext",
+				"description": "Extension with backend binary"
+			}
+		},
+		"connectivity": "offline",
+		"backend": { "entry": "my-worker" }
+	}`)
+
+	t.Run("rejects missing platform backend binary", func(t *testing.T) {
+		t.Parallel()
+		svc := NewService(ServiceOptions{
+			UserDir: t.TempDir(),
+			GOOS:    "linux",
+			GOARCH:  "amd64",
+		})
+		zipPath := buildTestZip(t, []zipEntrySpec{
+			{name: "manifest.json", content: manifest},
+			{name: "bin/darwin-arm64/my-worker", content: []byte("binary"), mode: 0o755},
+		})
+		if _, err := svc.ImportPackage(zipPath, false, ""); !errors.Is(err, ErrMissingExtensionAsset) {
+			t.Fatalf("expected ErrMissingExtensionAsset for wrong platform binary, got %v", err)
+		}
+	})
+
+	t.Run("chmods only declared platform binary to 0700 on non-Windows", func(t *testing.T) {
+		t.Parallel()
+		if runtime.GOOS == "windows" {
+			t.Skip("POSIX executable bit check skipped on Windows")
+		}
+		userDir := t.TempDir()
+		goos := runtime.GOOS
+		goarch := runtime.GOARCH
+		declaredRel := backendBinaryRelPath(goos, goarch, "my-worker")
+		otherRel := "bin/" + goos + "-" + goarch + "/extra-helper"
+		svc := NewService(ServiceOptions{
+			UserDir: userDir,
+			GOOS:    goos,
+			GOARCH:  goarch,
+		})
+		zipPath := buildTestZip(t, []zipEntrySpec{
+			{name: "manifest.json", content: manifest},
+			{name: declaredRel, content: []byte("#!/bin/sh\necho ok\n"), mode: 0o644},
+			{name: otherRel, content: []byte("not-declared"), mode: 0o755},
+		})
+		res, err := svc.ImportPackage(zipPath, false, "")
+		if err != nil {
+			t.Fatalf("ImportPackage with backend binary failed: %v", err)
+		}
+		if res.Status != ImportStatusImported {
+			t.Fatalf("unexpected import status: %+v", res)
+		}
+
+		declaredInfo, err := os.Stat(filepath.Join(userDir, "community.worker", filepath.FromSlash(declaredRel)))
+		if err != nil {
+			t.Fatalf("stat declared binary: %v", err)
+		}
+		if perm := declaredInfo.Mode().Perm(); perm != 0o700 {
+			t.Fatalf("declared binary perm = %o, want 0700", perm)
+		}
+
+		otherInfo, err := os.Stat(filepath.Join(userDir, "community.worker", filepath.FromSlash(otherRel)))
+		if err != nil {
+			t.Fatalf("stat other file: %v", err)
+		}
+		if perm := otherInfo.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("non-declared file perm = %o, want 0600", perm)
 		}
 	})
 }

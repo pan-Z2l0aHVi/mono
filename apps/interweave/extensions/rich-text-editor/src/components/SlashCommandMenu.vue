@@ -33,6 +33,9 @@ import {
   getSlashCommandItems,
   type SlashCommandItem
 } from '../editor/slash-commands'
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
 
 const props = defineProps<{
   editor: LexicalEditor | null
@@ -84,31 +87,31 @@ const filteredItems = computed(() => filterSlashCommands(allItems.value, query.v
 function labelForItem(item: SlashCommandItem): string {
   switch (item.id) {
     case 'paragraph':
-      return '正文段落'
+      return t('blockParagraphFull')
     case 'h1':
-      return '一级标题'
+      return t('blockH1Full')
     case 'h2':
-      return '二级标题'
+      return t('blockH2Full')
     case 'h3':
-      return '三级标题'
+      return t('blockH3Full')
     case 'bullet':
-      return '无序列表'
+      return t('blockBullet')
     case 'number':
-      return '有序列表'
+      return t('blockNumber')
     case 'check':
-      return '待办清单'
+      return t('blockCheck')
     case 'quote':
-      return '引用块'
+      return t('blockQuoteFull')
     case 'code':
-      return '代码块'
+      return t('blockCode')
     case 'table':
-      return '表格 (3×3)'
+      return t('blockTable')
     case 'image':
-      return '图片'
+      return t('blockImage')
     case 'hr':
-      return '分隔线'
+      return t('blockHr')
     default:
-      return item.tag ? `自定义组件 <${item.tag}>` : item.id
+      return item.tag ? t('blockCustomComponent', [item.tag]) : item.id
   }
 }
 
@@ -146,7 +149,7 @@ function iconForItem(item: SlashCommandItem) {
 function hintForItem(item: SlashCommandItem): string {
   switch (item.id) {
     case 'paragraph':
-      return '普通文本'
+      return t('plainText')
     case 'h1':
       return '#'
     case 'h2':
@@ -431,7 +434,7 @@ defineExpose({ close, syncSlashMenu })
     placement="bottom-start"
     :style="{ top: `${topPx}px`, left: `${leftPx}px` }"
     data-testid="slash-menu"
-    aria-label="插入块命令菜单"
+    :aria-label="t('insertBlockMenu')"
   >
     <span slot="trigger" class="iw-rte-slash-anchor" aria-hidden="true" />
     <web-ui-dropdown-item
@@ -454,35 +457,35 @@ defineExpose({ close, syncSlashMenu })
     v-if="showImageForm"
     class="iw-rte-image-popover wui-no-select"
     role="dialog"
-    aria-label="插入图片"
+    :aria-label="t('insertImage')"
     data-testid="slash-image-popover"
     :style="{ top: `${topPx + 6}px`, left: `${leftPx}px` }"
     @mousedown.stop
     @submit.prevent="submitImage"
   >
-    <div class="iw-rte-image-popover-title">插入图片</div>
+    <div class="iw-rte-image-popover-title">{{ t('insertImage') }}</div>
     <web-ui-input
       ref="imageUrlInputRef"
       variant="secondary"
       :value="imageUrl"
       :class="{ 'is-invalid': imageError }"
-      placeholder="输入图片 URL 或 data:image/..."
-      aria-label="图片地址"
+      :placeholder="t('imageUrlPlaceholder')"
+      :aria-label="t('imageUrl')"
       @input="handleImageUrlInput"
       @keydown="handleImageKeydown"
     />
     <web-ui-input
       variant="secondary"
       :value="imageAlt"
-      placeholder="可选：图片说明（alt）"
-      aria-label="图片说明"
+      :placeholder="t('imageAltPlaceholder')"
+      :aria-label="t('imageAlt')"
       @input="handleImageAltInput"
       @keydown="handleImageKeydown"
     />
-    <div v-if="imageError" class="iw-rte-image-popover-error">请输入有效的 http(s) 图片地址</div>
+    <div v-if="imageError" class="iw-rte-image-popover-error">{{ t('imageUrlError') }}</div>
     <div class="iw-rte-image-popover-actions">
-      <web-ui-button variant="ghost" size="28" @click="closeImageForm">取消</web-ui-button>
-      <web-ui-button variant="primary" size="28" @click="submitImage">插入</web-ui-button>
+      <web-ui-button variant="ghost" size="28" @click="closeImageForm">{{ t('cancel') }}</web-ui-button>
+      <web-ui-button variant="primary" size="28" @click="submitImage">{{ t('insert') }}</web-ui-button>
     </div>
   </form>
 </template>
