@@ -9,7 +9,7 @@ Wails 3 桌面应用（API 以 [Wails 3 官方文档](https://v3.wails.io/refere
 - **单应用壳与 Runtime 时序**：[`app-layout/index.vue`](./frontend/src/app/components/app-layout/index.vue) 独占 `web-ui-layout`，页面顶栏用根节点 `slot="header"`；Go 在 `WebViewDidFinishNavigation` 后注入 `window._wails`，启动序须等待 runtime 就绪后再挂载；窗口拖动区 `data-window-drag` 挂控件同级底层（`absolute inset-0 -z-10`），禁止用 `Mac.InvisibleTitleBarHeight`。
 - **`<web-ui-theme>` ShadowRoot 陷阱**：`<web-ui-theme>` 是 LitElement ShadowRoot，挂载运行时注入 `adoptedStyleSheets` 的库（如 CodeMirror 6 `EditorView`）必须显式传 `root: document`，并附真实浏览器回归测试。
 - **扩展槽位原地切换契约**：[`extension-slot/index.vue`](./frontend/src/components/extension-slot/index.vue) 不传 `:key`，切换资源时复用组件实例——扩展须用 `v-show` 保活 DOM 或在切换时 `destroy()` 并校验 `dom.parentElement === parent`，单测须覆盖 `r1 → r2` 原地切换。
-- **扩展中心与独立扩展包**：独立扩展位于 `extensions/<dir>/`（`@greypan/interweave-ext-<dir>`），版本以 `package.json` 为单一真相并与 `manifest.json` 同步（`node apps/interweave/scripts/sync-extension-versions.mjs --check`）；样式优先消费 `ExtensionHost.ui.theme.tokens.*`，`HOST_SHARED_RUNTIME_MODULES` 须标记为 build external；内置 Vue SFC 扩展经 `builtin:<slot>` + `defineAsyncComponent` 懒加载；`backend/extensions/` 通过窄接口查路径，不直访 SQLite。
+- **扩展中心与独立扩展包**：独立扩展位于 `extensions/<dir>/`（`@greypan/interweave-ext-<dir>`），版本以 `package.json` 为单一真相并与 `manifest.json` 同步（`node apps/interweave/scripts/sync-extension-versions.mjs --check`）；样式优先消费 `ExtensionHost.ui.theme.tokens.*`，`HOST_SHARED_RUNTIME_MODULES` 须标记为 build external；扩展遵循 Manifest v1 强类型槽位契约，经 `dist/index.mjs` 动态 ESM 加载挂载；`backend/extensions/` 通过窄接口查路径，不直访 SQLite。
 - **媒体元数据分层**：格式探测/封面提取只归 `backend/internal/formatprobe/`，`library/assets/` 与 `library/core/` 不再实现容器/EXIF 解析；文档封面白名单见 `backend/library/core/media_meta.go`。
 
 ## 产品与领域边界

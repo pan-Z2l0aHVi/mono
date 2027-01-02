@@ -156,29 +156,32 @@ export class ExtensionUpdateInfo {
 }
 
 /**
- * FrontendSlotConfig 描述扩展在某个前端接入点的入口与通用参数。
+ * FrontendSlots 描述扩展声明的前端接入槽位集合。
  */
-export class FrontendSlotConfig {
-    "entry": string;
-    "arg1"?: any;
-    "arg2"?: any;
-    "arg3"?: any;
+export class FrontendSlots {
+    "preview"?: PreviewSlotConfig | null;
+    "settings"?: SettingsSlotConfig | null;
 
-    /** Creates a new FrontendSlotConfig instance. */
-    constructor($$source: Partial<FrontendSlotConfig> = {}) {
-        if (!("entry" in $$source)) {
-            this["entry"] = "";
-        }
+    /** Creates a new FrontendSlots instance. */
+    constructor($$source: Partial<FrontendSlots> = {}) {
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new FrontendSlotConfig instance from a string or object.
+     * Creates a new FrontendSlots instance from a string or object.
      */
-    static createFrom($$source: any = {}): FrontendSlotConfig {
+    static createFrom($$source: any = {}): FrontendSlots {
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FrontendSlotConfig($$parsedSource as Partial<FrontendSlotConfig>);
+        if ("preview" in $$parsedSource) {
+            $$parsedSource["preview"] = $$createField0_0($$parsedSource["preview"]);
+        }
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField1_0($$parsedSource["settings"]);
+        }
+        return new FrontendSlots($$parsedSource as Partial<FrontendSlots>);
     }
 }
 
@@ -205,9 +208,9 @@ export class ImportPackageResult {
      * Creates a new ImportPackageResult instance from a string or object.
      */
     static createFrom($$source: any = {}): ImportPackageResult {
-        const $$createField1_0 = $$createType2;
-        const $$createField2_0 = $$createType2;
-        const $$createField3_0 = $$createType3;
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
+        const $$createField3_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("extension" in $$parsedSource) {
             $$parsedSource["extension"] = $$createField1_0($$parsedSource["extension"]);
@@ -241,14 +244,11 @@ export enum ImportStatus {
 export class Manifest {
     "schemaVersion": number;
     "id": string;
-    "name": string;
     "version": string;
-    "summary"?: string;
-    "description": string;
-    "locales"?: { [_ in string]?: ManifestLocale };
+    "locales": { [_ in string]?: ManifestLocale };
     "logo"?: string;
     "connectivity": Connectivity;
-    "frontend"?: { [_ in string]?: FrontendSlotConfig };
+    "frontend"?: FrontendSlots | null;
     "backend"?: BackendConfig | null;
 
     /** Creates a new Manifest instance. */
@@ -259,14 +259,11 @@ export class Manifest {
         if (!("id" in $$source)) {
             this["id"] = "";
         }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
         if (!("version" in $$source)) {
             this["version"] = "";
         }
-        if (!("description" in $$source)) {
-            this["description"] = "";
+        if (!("locales" in $$source)) {
+            this["locales"] = {};
         }
         if (!("connectivity" in $$source)) {
             this["connectivity"] = Connectivity.$zero;
@@ -279,18 +276,18 @@ export class Manifest {
      * Creates a new Manifest instance from a string or object.
      */
     static createFrom($$source: any = {}): Manifest {
-        const $$createField6_0 = $$createType5;
-        const $$createField9_0 = $$createType7;
-        const $$createField10_0 = $$createType9;
+        const $$createField3_0 = $$createType9;
+        const $$createField6_0 = $$createType11;
+        const $$createField7_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("locales" in $$parsedSource) {
-            $$parsedSource["locales"] = $$createField6_0($$parsedSource["locales"]);
+            $$parsedSource["locales"] = $$createField3_0($$parsedSource["locales"]);
         }
         if ("frontend" in $$parsedSource) {
-            $$parsedSource["frontend"] = $$createField9_0($$parsedSource["frontend"]);
+            $$parsedSource["frontend"] = $$createField6_0($$parsedSource["frontend"]);
         }
         if ("backend" in $$parsedSource) {
-            $$parsedSource["backend"] = $$createField10_0($$parsedSource["backend"]);
+            $$parsedSource["backend"] = $$createField7_0($$parsedSource["backend"]);
         }
         return new Manifest($$parsedSource as Partial<Manifest>);
     }
@@ -300,12 +297,18 @@ export class Manifest {
  * ManifestLocale 描述单个语种下的扩展清单本地化文案，由扩展自行提供。
  */
 export class ManifestLocale {
-    "name"?: string;
+    "name": string;
     "summary"?: string;
-    "description"?: string;
+    "description": string;
 
     /** Creates a new ManifestLocale instance. */
     constructor($$source: Partial<ManifestLocale> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -316,6 +319,38 @@ export class ManifestLocale {
     static createFrom($$source: any = {}): ManifestLocale {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new ManifestLocale($$parsedSource as Partial<ManifestLocale>);
+    }
+}
+
+/**
+ * PreviewSlotConfig 描述扩展在 preview 槽位的入口与支持的文件后缀。
+ */
+export class PreviewSlotConfig {
+    "entry": string;
+    "fileExtensions": string[];
+
+    /** Creates a new PreviewSlotConfig instance. */
+    constructor($$source: Partial<PreviewSlotConfig> = {}) {
+        if (!("entry" in $$source)) {
+            this["entry"] = "";
+        }
+        if (!("fileExtensions" in $$source)) {
+            this["fileExtensions"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PreviewSlotConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PreviewSlotConfig {
+        const $$createField1_0 = $$createType14;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("fileExtensions" in $$parsedSource) {
+            $$parsedSource["fileExtensions"] = $$createField1_0($$parsedSource["fileExtensions"]);
+        }
+        return new PreviewSlotConfig($$parsedSource as Partial<PreviewSlotConfig>);
     }
 }
 
@@ -369,6 +404,34 @@ export class ResourceTextDocument {
 }
 
 /**
+ * SettingsSlotConfig 描述扩展在 settings 槽位的入口与宿主设置分区。
+ */
+export class SettingsSlotConfig {
+    "entry": string;
+    "section": string;
+
+    /** Creates a new SettingsSlotConfig instance. */
+    constructor($$source: Partial<SettingsSlotConfig> = {}) {
+        if (!("entry" in $$source)) {
+            this["entry"] = "";
+        }
+        if (!("section" in $$source)) {
+            this["section"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SettingsSlotConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SettingsSlotConfig {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SettingsSlotConfig($$parsedSource as Partial<SettingsSlotConfig>);
+    }
+}
+
+/**
  * Source 表示扩展的安装来源，由宿主按加载位置自动判定。
  */
 export enum Source {
@@ -408,7 +471,7 @@ export class UpdateExtensionResult {
      * Creates a new UpdateExtensionResult instance from a string or object.
      */
     static createFrom($$source: any = {}): UpdateExtensionResult {
-        const $$createField0_0 = $$createType1;
+        const $$createField0_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("extension" in $$parsedSource) {
             $$parsedSource["extension"] = $$createField0_0($$parsedSource["extension"]);
@@ -482,12 +545,17 @@ export class WriteResourceTextResult {
 
 // Private type creation functions
 const $$createType0 = Manifest.createFrom;
-const $$createType1 = ExtensionState.createFrom;
+const $$createType1 = PreviewSlotConfig.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
-const $$createType3 = $Create.Nullable($$createType0);
-const $$createType4 = ManifestLocale.createFrom;
-const $$createType5 = $Create.Map($Create.Any, $$createType4);
-const $$createType6 = FrontendSlotConfig.createFrom;
-const $$createType7 = $Create.Map($Create.Any, $$createType6);
-const $$createType8 = BackendConfig.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
+const $$createType3 = SettingsSlotConfig.createFrom;
+const $$createType4 = $Create.Nullable($$createType3);
+const $$createType5 = ExtensionState.createFrom;
+const $$createType6 = $Create.Nullable($$createType5);
+const $$createType7 = $Create.Nullable($$createType0);
+const $$createType8 = ManifestLocale.createFrom;
+const $$createType9 = $Create.Map($Create.Any, $$createType8);
+const $$createType10 = FrontendSlots.createFrom;
+const $$createType11 = $Create.Nullable($$createType10);
+const $$createType12 = BackendConfig.createFrom;
+const $$createType13 = $Create.Nullable($$createType12);
+const $$createType14 = $Create.Array($Create.Any);

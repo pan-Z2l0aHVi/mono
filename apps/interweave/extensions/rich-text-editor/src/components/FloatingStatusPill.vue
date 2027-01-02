@@ -4,6 +4,9 @@ import { computed } from 'vue'
 
 import type { DocumentErrorCode } from '../composables/use-document-save'
 import type { LossySyntaxFinding } from '../editor/markdown/fidelity'
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
 
 const props = defineProps<{
   showSaving: boolean
@@ -22,13 +25,13 @@ const emit = defineEmits<{
 
 const saveErrorMessage = computed(() => {
   if (props.saveErrorCode === 'save_too_large') {
-    return '文件内容超过 512KB 上限，无法自动保存'
+    return t('saveTooLarge')
   }
   if (props.saveErrorCode === 'conflict') {
-    return '文件已被外部修改，自动保存已暂停'
+    return t('conflictPaused')
   }
   if (props.saveErrorCode === 'save_failed') {
-    return '自动保存失败'
+    return t('saveFailed')
   }
   return ''
 })
@@ -42,10 +45,10 @@ const hasVisiblePill = computed(
   <div v-if="hasVisiblePill" class="iw-rte-status-layer" role="status" aria-live="polite">
     <div v-if="conflictError" class="iw-rte-pill wui-glass iw-rte-pill-danger" data-testid="status-conflict">
       <web-ui-icon :icon="lucideAlertTriangle" :size="15" />
-      <span>文件已被外部修改，自动保存已暂停</span>
+      <span>{{ t('conflictPaused') }}</span>
       <web-ui-button variant="secondary" size="24" data-testid="btn-reload-conflict" @click="emit('reloadConflict')">
         <web-ui-icon slot="prefix" :icon="lucideRefreshCw" :size="14" />
-        重新加载
+        {{ t('reload') }}
       </web-ui-button>
     </div>
 
@@ -59,26 +62,26 @@ const hasVisiblePill = computed(
         data-testid="btn-retry-save"
         @click="emit('retry')"
       >
-        重试
+        {{ t('retry') }}
       </web-ui-button>
     </div>
 
     <div v-else-if="isProtected" class="iw-rte-pill wui-glass iw-rte-pill-warning" data-testid="status-protected">
       <web-ui-icon :icon="lucideShieldAlert" :size="15" />
-      <span>检测到 {{ lossyFindings.length }} 类扩展 Markdown 语法，当前为只读保护</span>
+      <span>{{ t('protectedHint', [lossyFindings.length]) }}</span>
       <web-ui-button variant="secondary" size="24" data-testid="btn-unlock-protected" @click="emit('requestUnlock')">
-        继续编辑
+        {{ t('continueEditing') }}
       </web-ui-button>
     </div>
 
     <div v-else-if="isReadonly" class="iw-rte-pill wui-glass iw-rte-pill-muted" data-testid="status-readonly">
       <web-ui-icon :icon="lucideLock" :size="14" />
-      <span>只读</span>
+      <span>{{ t('readonly') }}</span>
     </div>
 
     <div v-else-if="showSaving" class="iw-rte-pill wui-glass iw-rte-pill-muted" data-testid="status-saving">
       <web-ui-spinner :size="14" />
-      <span>正在保存…</span>
+      <span>{{ t('saving') }}</span>
     </div>
   </div>
 </template>

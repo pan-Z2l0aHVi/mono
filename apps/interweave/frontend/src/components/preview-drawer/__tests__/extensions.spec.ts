@@ -51,14 +51,18 @@ function makeBuiltinDocEditor(enabled: boolean, installed = enabled): ExtensionS
     manifest: {
       schemaVersion: 1,
       id: 'builtin.text-editor',
-      name: '文档编辑',
       version: '0.1.0',
-      description: '在预览中直接编辑纯文本与 Markdown 文档',
+      locales: {
+        'zh-CN': {
+          name: '文档编辑',
+          description: '在预览中直接编辑纯文本与 Markdown 文档'
+        }
+      },
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: ['.txt', '.log', '.csv']
+          entry: 'dist/index.mjs',
+          fileExtensions: ['.txt', '.log', '.csv']
         }
       }
     },
@@ -682,11 +686,10 @@ describe('PreviewDrawer extension preview slot', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.document-editor',
-        name: 'Text Editor',
         version: '0.1.0',
-        description: 'Plain text',
+        locales: { en: { name: 'Text Editor', description: 'Plain text' } },
         connectivity: 'offline',
-        frontend: { preview: { entry: './dist/preview.js', arg1: ['.txt'] } }
+        frontend: { preview: { entry: './dist/preview.js', fileExtensions: ['.txt'] } }
       },
       source: 'builtin',
       installed: true,

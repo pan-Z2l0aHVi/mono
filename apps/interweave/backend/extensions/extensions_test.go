@@ -41,14 +41,18 @@ func sampleBuiltinFS() fstest.MapFS {
 			Data: []byte(`{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "文档编辑",
 				"version": "0.1.0",
-				"description": "在预览中直接编辑纯文本与 Markdown 文档",
+				"locales": {
+					"zh-CN": {
+						"name": "文档编辑",
+						"description": "在预览中直接编辑纯文本与 Markdown 文档"
+					}
+				},
 				"connectivity": "offline",
 				"frontend": {
 					"preview": {
 						"entry": "./frontend/dist/preview.js",
-						"arg1": [".md", ".txt"]
+						"fileExtensions": [".md", ".txt"]
 					}
 				}
 			}`),
@@ -88,12 +92,16 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
 		"id": "community.markdown-plus",
-		"name": "Markdown Plus",
 		"version": "1.0.0",
-		"description": "Third party preview",
+		"locales": {
+			"en": {
+				"name": "Markdown Plus",
+				"description": "Third party preview"
+			}
+		},
 		"connectivity": "online",
 		"frontend": {
-			"preview": { "entry": "./index.js", "arg1": [".md"] }
+			"preview": { "entry": "./index.js", "fileExtensions": [".md"] }
 		}
 	}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -127,7 +135,7 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("len(List) = %d, want 2", len(list))
 	}
-	if list[0].Manifest.ID != "builtin.text-editor" || list[0].Source != SourceBuiltin || list[0].Enabled {
+	if list[0].Manifest.ID != "builtin.text-editor" || list[0].Source != SourceBuiltin || list[0].Enabled || list[0].SizeBytes != 0 {
 		t.Fatalf("unexpected builtin state: %+v", list[0])
 	}
 	if list[1].Manifest.ID != "community.markdown-plus" || list[1].Source != SourceThirdParty || !list[1].Enabled {
@@ -399,12 +407,19 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
 		"id": "third.demo",
-		"name": "Third Demo",
 		"version": "0.1.0",
-		"description": "Demo",
+		"locales": {
+			"en": {
+				"name": "Third Demo",
+				"description": "Demo"
+			}
+		},
 		"connectivity": "offline",
-		"frontend": { "preview": { "entry": "./frontend/entry.js" } }
+		"frontend": { "preview": { "entry": "./frontend/entry.js", "fileExtensions": [".txt"] } }
 	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "state.json"), []byte(`{"enabled":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(thirdDir, "frontend", "entry.js"), []byte("export default () => {}\n"), 0o644); err != nil {
@@ -438,21 +453,15 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 	})
 	handler := NewAssetMiddleware(svc, builtinAssets, userDir)(next)
 
-	// 1. 正常内置资产。
+	// 1. 未安装内置扩展的 .js 绝不允许从 builtinAssetsFS 回退读取。
 	req := httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.text-editor/frontend/dist/preview.js", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("builtin asset status = %d, want 200", rec.Code)
-	}
-	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/javascript") {
-		t.Fatalf("Content-Type = %q, want text/javascript", ct)
-	}
-	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("unexpected security headers: %v", rec.Header())
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("uninstalled builtin js asset status = %d, want 404", rec.Code)
 	}
 
-	// 1b. 正常内置 SVG logo 资产，必须带 CSP sandbox 与 nosniff。
+	// 1b. 未安装内置扩展的 SVG logo 静态资产允许从 builtinAssetsFS 读取，必须带 CSP sandbox 与 nosniff。
 	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/builtin.text-editor/logo.svg", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -466,12 +475,32 @@ func TestAssetMiddlewareSecurityAndServing(t *testing.T) {
 		t.Fatalf("svg Content-Security-Policy = %q, want sandbox", rec.Header().Get("Content-Security-Policy"))
 	}
 
-	// 2. 正常第三方资产。
+	// 2. 已安装且已启用的第三方资产。
 	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.demo/frontend/entry.js", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("third-party asset status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/javascript") {
+		t.Fatalf("Content-Type = %q, want text/javascript", ct)
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected security headers: %v", rec.Header())
+	}
+
+	// 2b. 禁用后的第三方扩展拒绝服务 .js。
+	if err := svc.SetEnabled("third.demo", false); err != nil {
+		t.Fatalf("SetEnabled(false) failed: %v", err)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/extensions-assets/third.demo/frontend/entry.js", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("disabled third-party js asset status = %d, want 404", rec.Code)
+	}
+	if err := svc.SetEnabled("third.demo", true); err != nil {
+		t.Fatalf("SetEnabled(true) failed: %v", err)
 	}
 
 	// 3. 路径穿越 / 非 JS 后缀 / symlink 逃逸 / POST 方法。
@@ -513,12 +542,19 @@ func TestAssetMiddlewareETagAndCachePolicy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
 		"id": "third.cache",
-		"name": "Third Cache",
 		"version": "0.1.0",
-		"description": "Cache test",
+		"locales": {
+			"en": {
+				"name": "Third Cache",
+				"description": "Cache test"
+			}
+		},
 		"connectivity": "offline",
-		"frontend": { "preview": { "entry": "./entry.js" } }
+		"frontend": { "preview": { "entry": "./entry.js", "fileExtensions": [".txt"] } }
 	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thirdDir, "state.json"), []byte(`{"enabled":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	svgPath := filepath.Join(thirdDir, "logo.svg")
@@ -625,10 +661,7 @@ func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
 			Data: []byte(`{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"summary": "在预览中直接编辑纯文本，支持自动保存",
-				"description": "在预览中直接编辑纯文本文件。",
 				"locales": {
 					"zh-CN": {
 						"name": "纯文本编辑",
@@ -642,24 +675,33 @@ func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
 					}
 				},
 				"logo": "./logo.svg",
-				"connectivity": "offline"
+				"connectivity": "offline",
+				"frontend": {
+					"preview": { "entry": "./preview.js", "fileExtensions": [".txt"] }
+				}
 			}`),
 		},
 	}
 
 	userDir := t.TempDir()
-	// 模拟历史已安装的内置扩展（尚未携带 summary 与 locales）
-	legacyDir := filepath.Join(userDir, "builtin.text-editor")
-	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+	extDir := filepath.Join(userDir, "builtin.text-editor")
+	if err := os.MkdirAll(extDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(legacyDir, "manifest.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
 		"id": "builtin.text-editor",
-		"name": "纯文本编辑",
 		"version": "0.1.9",
-		"description": "旧版本描述",
-		"connectivity": "offline"
+		"locales": {
+			"zh-CN": {
+				"name": "纯文本编辑",
+				"description": "旧版本描述"
+			}
+		},
+		"connectivity": "offline",
+		"frontend": {
+			"preview": { "entry": "./preview.js", "fileExtensions": [".txt"] }
+		}
 	}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -673,33 +715,225 @@ func TestManifestSummaryAndLocalesValidationAndFallback(t *testing.T) {
 		t.Fatalf("expected 1 extension, got %d", len(list))
 	}
 	got := list[0].Manifest
-	if got.Summary != "在预览中直接编辑纯文本，支持自动保存" {
-		t.Fatalf("expected fallback summary from builtin catalog, got %q", got.Summary)
+	if got.Logo != "./logo.svg" {
+		t.Fatalf("expected fallback logo from builtin catalog, got %q", got.Logo)
 	}
-	if got.Locales["en"].Name != "Text Editor" {
-		t.Fatalf("expected fallback en locale from builtin catalog, got %+v", got.Locales)
+	if got.Locales["zh-CN"].Name != "纯文本编辑" {
+		t.Fatalf("unexpected zh-CN locale: %+v", got.Locales)
 	}
 
-	// 验证 cloneExtensionState 深拷贝 locales（修改返回值不影响内部状态）
-	got.Locales["en"] = ManifestLocale{Name: "Mutated"}
+	// 验证 cloneExtensionState 深拷贝 locales 与 frontend.preview.fileExtensions
+	got.Locales["zh-CN"] = ManifestLocale{Name: "Mutated", Description: "Mutated"}
+	got.Frontend.Preview.FileExtensions[0] = ".mutated"
 	listAgain := svc.List()
-	if listAgain[0].Manifest.Locales["en"].Name != "Text Editor" {
+	if listAgain[0].Manifest.Locales["zh-CN"].Name != "纯文本编辑" {
 		t.Fatalf("expected cloned locales to isolate internal state, got %+v", listAgain[0].Manifest.Locales)
+	}
+	if listAgain[0].Manifest.Frontend.Preview.FileExtensions[0] != ".txt" {
+		t.Fatalf("expected cloned fileExtensions to isolate internal state, got %+v", listAgain[0].Manifest.Frontend.Preview.FileExtensions)
 	}
 
 	// 验证非法 locale key 被拒绝
 	invalid := Manifest{
 		SchemaVersion: 1,
 		ID:            "third.bad-locale",
-		Name:          "Bad",
 		Version:       "0.1.0",
-		Description:   "desc",
 		Connectivity:  ConnectivityOffline,
 		Locales: map[string]ManifestLocale{
-			"zh CN": {Name: "bad key"},
+			"zh CN": {Name: "bad key", Description: "desc"},
+		},
+		Frontend: &FrontendSlots{
+			Preview: &PreviewSlotConfig{Entry: "./preview.js", FileExtensions: []string{".txt"}},
 		},
 	}
 	if err := validateManifest(invalid, ""); err == nil {
 		t.Fatal("expected validateManifest to reject locale key containing whitespace")
+	}
+}
+
+func TestParseAndValidateManifestV1SecurityCases(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		raw     string
+		wantErr bool
+	}{
+		{
+			name: "valid preview and settings",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.valid",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Valid", "description": "Valid ext" } },
+				"logo": "https://example.com/logo.png",
+				"connectivity": "offline",
+				"frontend": {
+					"preview": { "entry": "./preview.js", "fileExtensions": [".md", ".txt"] },
+					"settings": { "entry": "./settings.mjs", "section": "library" }
+				}
+			}`,
+			wantErr: false,
+		},
+		{
+			name: "valid backend only",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.backend",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Backend", "description": "Backend ext" } },
+				"connectivity": "offline",
+				"backend": { "entry": "my-worker_1.0" }
+			}`,
+			wantErr: false,
+		},
+		{
+			name: "reject legacy top-level name",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.legacy",
+				"name": "Old Name",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject unknown field",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.unknown",
+				"version": "1.0.0",
+				"extraField": true,
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject trailing JSON token",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.trailing",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}{"extra":1}`,
+			wantErr: true,
+		},
+		{
+			name: "reject empty frontend object",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.empty-fe",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": {}
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject builtin pseudo entry",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "builtin.fake",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "builtin:preview", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject http logo URL",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.http-logo",
+				"version": "1.0.0",
+				"logo": "http://example.com/logo.png",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject disallowed data logo MIME",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.bad-mime",
+				"version": "1.0.0",
+				"logo": "data:text/html,hello",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject oversized data logo URL",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.big-logo",
+				"version": "1.0.0",
+				"logo": "data:image/png;base64,` + strings.Repeat("A", maxLogoDataURLBytes) + `",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject invalid settings section",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.bad-section",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "settings": { "entry": "./settings.js", "section": "general" } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject invalid fileExtension uppercase",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.bad-ext",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".MD"] } }
+			}`,
+			wantErr: true,
+		},
+		{
+			name: "reject backend entry with path separator",
+			raw: `{
+				"schemaVersion": 1,
+				"id": "third.bad-backend",
+				"version": "1.0.0",
+				"locales": { "en": { "name": "Name", "description": "Desc" } },
+				"connectivity": "offline",
+				"backend": { "entry": "../bin/worker" }
+			}`,
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := parseAndValidateManifest([]byte(tc.raw), "")
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("parseAndValidateManifest error = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
 	}
 }

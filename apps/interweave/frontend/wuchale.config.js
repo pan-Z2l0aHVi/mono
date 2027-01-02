@@ -20,11 +20,7 @@ export default defineConfig({
   adapters: {
     main: vueAdapter({
       files: {
-        include: [
-          'src/**/*.vue',
-          '../extensions/code-editor/src/**/*.vue',
-          '../extensions/rich-text-editor/src/**/*.vue'
-        ],
+        include: ['src/**/*.vue'],
         ignore: ['**/__tests__/**']
       },
       heuristic: hanHeuristic

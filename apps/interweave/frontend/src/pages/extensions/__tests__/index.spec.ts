@@ -110,9 +110,13 @@ describe('ExtensionsPage (/extensions)', () => {
         manifest: {
           schemaVersion: 1,
           id: 'builtin.text-editor',
-          name: '纯文本编辑',
           version: '0.2.0',
-          description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log',
+          locales: {
+            'zh-CN': {
+              name: '纯文本编辑',
+              description: '在预览中直接编辑纯文本文件，自动保存并支持撤销重做。支持格式：.txt、.text、.log'
+            }
+          },
           logo: './logo.svg',
           connectivity: 'offline'
         },
@@ -124,9 +128,13 @@ describe('ExtensionsPage (/extensions)', () => {
         manifest: {
           schemaVersion: 1,
           id: 'builtin.code-editor',
-          name: '代码编辑',
           version: '0.1.0',
-          description: '支持语法高亮、行号显示与多种编程语言的在线预览与直接编辑，提供完整的自动保存与撤销体验。',
+          locales: {
+            'zh-CN': {
+              name: '代码编辑',
+              description: '支持语法高亮、行号显示与多种编程语言的在线预览与直接编辑，提供完整的自动保存与撤销体验。'
+            }
+          },
           logo: './logo.svg',
           connectivity: 'offline'
         },
@@ -279,9 +287,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.2.0',
-        description: '纯文本编辑扩展',
+        locales: { 'zh-CN': { name: '纯文本编辑', description: '纯文本编辑扩展' } },
         logo: './logo.svg',
         connectivity: 'offline'
       },
@@ -378,9 +385,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.2.0',
-        description: '纯文本编辑',
+        locales: { 'zh-CN': { name: '纯文本编辑', description: '纯文本编辑' } },
         connectivity: 'offline'
       },
       source: 'builtin',
@@ -391,9 +397,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: 'Demo 工具',
         version: '1.0.0',
-        description: '第三方工具',
+        locales: { 'zh-CN': { name: 'Demo 工具', description: '第三方工具' } },
         connectivity: 'offline'
       },
       source: 'third-party',
@@ -502,9 +507,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.markdown-pro',
-        name: 'Markdown Pro',
         version: '1.2.0',
-        description: '第三方增强预览扩展',
+        locales: { 'zh-CN': { name: 'Markdown Pro', description: '第三方增强预览扩展' } },
         logo: './logo.svg',
         connectivity: 'offline'
       },
@@ -566,9 +570,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: 'Demo 工具',
         version: '1.0.0',
-        description: '旧版描述',
+        locales: { 'zh-CN': { name: 'Demo 工具', description: '旧版描述' } },
         connectivity: 'offline'
       },
       source: 'third-party',
@@ -579,9 +582,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: 'Demo 工具',
         version: '2.0.0',
-        description: '新版描述',
+        locales: { 'zh-CN': { name: 'Demo 工具', description: '新版描述' } },
         connectivity: 'offline'
       },
       source: 'third-party',
@@ -816,10 +818,7 @@ describe('ExtensionsPage (/extensions)', () => {
         manifest: {
           schemaVersion: 1,
           id: 'builtin.code-editor',
-          name: '代码编辑',
           version: '0.1.0',
-          summary: '基于 CodeMirror 6 的多语言代码编辑器',
-          description: '完整的代码编辑器说明，包含语法高亮、行号与自动保存。',
           locales: {
             'zh-CN': {
               name: '代码编辑',
@@ -836,8 +835,8 @@ describe('ExtensionsPage (/extensions)', () => {
           connectivity: 'offline',
           frontend: {
             preview: {
-              entry: 'builtin:preview',
-              arg1: manyFormats
+              entry: 'dist/index.mjs',
+              fileExtensions: manyFormats
             }
           }
         },
@@ -934,10 +933,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.text-editor',
-        name: '纯文本编辑',
         version: '0.1.0',
-        summary: '编辑文本',
-        description: '完整说明',
+        locales: { 'zh-CN': { name: '纯文本编辑', summary: '编辑文本', description: '完整说明' } },
         connectivity: 'offline'
       },
       source: 'builtin',
@@ -948,10 +945,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'third.demo',
-        name: '三方演示',
         version: '1.0.0',
-        summary: '三方扩展',
-        description: '本地安装的三方扩展',
+        locales: { 'zh-CN': { name: '三方演示', summary: '三方扩展', description: '本地安装的三方扩展' } },
         connectivity: 'offline'
       },
       source: 'third-party',
@@ -1051,10 +1046,14 @@ describe('ExtensionsPage (/extensions)', () => {
             manifest: {
               schemaVersion: 1,
               id: 'builtin.document-editor',
-              name: '纯文本编辑',
               version: '0.2.0',
-              summary: '纯文本快速编辑与自动保存',
-              description: '在预览中直接编辑纯文本文件。',
+              locales: {
+                'zh-CN': {
+                  name: '纯文本编辑',
+                  summary: '纯文本快速编辑与自动保存',
+                  description: '在预览中直接编辑纯文本文件。'
+                }
+              },
               connectivity: 'offline'
             },
             source: 'builtin',
@@ -1091,10 +1090,8 @@ describe('ExtensionsPage (/extensions)', () => {
           manifest: {
             schemaVersion: 1,
             id: 'third.sample',
-            name: 'Third Sample',
             version: '1.0.0',
-            summary: 'Sample summary',
-            description: 'Sample description',
+            locales: { en: { name: 'Third Sample', summary: 'Sample summary', description: 'Sample description' } },
             connectivity: 'offline'
           },
           source: 'third-party',
@@ -1126,10 +1123,8 @@ describe('ExtensionsPage (/extensions)', () => {
       manifest: {
         schemaVersion: 1,
         id: 'builtin.code-editor',
-        name: '代码编辑',
         version: '0.1.0',
-        summary: '代码编辑器',
-        description: '代码编辑器说明',
+        locales: { 'zh-CN': { name: '代码编辑', summary: '代码编辑器', description: '代码编辑器说明' } },
         connectivity: 'offline'
       },
       source: 'builtin',
@@ -1144,9 +1139,8 @@ describe('ExtensionsPage (/extensions)', () => {
         manifest: {
           schemaVersion: 1,
           id: zipPath.includes('a.zip') ? 'test.a' : 'test.b',
-          name: zipPath.includes('a.zip') ? '测试 A' : '测试 B',
           version: '0.1.0',
-          description: 'desc',
+          locales: { 'zh-CN': { name: zipPath.includes('a.zip') ? '测试 A' : '测试 B', description: 'desc' } },
           connectivity: 'offline'
         },
         source: 'third-party',
@@ -1215,8 +1209,6 @@ describe('ExtensionsPage (/extensions)', () => {
     const forbidden = /lexical|codemirror|web component|gfm/i
     for (const manifest of [codeEditorManifest, richTextEditorManifest]) {
       for (const text of [
-        manifest.summary,
-        manifest.description,
         manifest.locales['zh-CN'].summary,
         manifest.locales['zh-CN'].description,
         manifest.locales.en.summary,

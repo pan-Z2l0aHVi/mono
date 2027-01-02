@@ -1,8 +1,6 @@
 @import 'tailwindcss';
 @import '@greypan/web-ui/classes.css' layer(components);
 
-@source '../../../extensions/*/src';
-
 /*
  * 仅覆盖数字与数值标点/符号的 Geist Mono 可变字体子集（OFL 1.1，见 public/licenses/GeistMono-OFL.txt）。
  * 字体放在 public/fonts 以稳定作为独立文件分发（避免 Vite 将小字体内联进 CSS），生成脚本见 src/assets/fonts/build.py。

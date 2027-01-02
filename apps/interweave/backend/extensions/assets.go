@@ -135,6 +135,15 @@ func ifNoneMatchMatches(headerVal string, etag string) bool {
 	return false
 }
 
+func isJavaScriptAssetExt(cleanEntry string) bool {
+	switch strings.ToLower(path.Ext(cleanEntry)) {
+	case ".js", ".mjs":
+		return true
+	default:
+		return false
+	}
+}
+
 func isStaticCacheableAssetExt(cleanEntry string) bool {
 	switch strings.ToLower(path.Ext(cleanEntry)) {
 	case ".svg", ".png", ".jpg", ".jpeg", ".webp":
@@ -215,8 +224,14 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 				http.NotFound(w, r)
 				return
 			}
-			source, installed, ok := service.lookupAssetSource(id)
+			source, installed, enabled, ok := service.lookupAssetSource(id)
 			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+
+			isJS := isJavaScriptAssetExt(cleanEntry)
+			if isJS && (!installed || !enabled) {
 				http.NotFound(w, r)
 				return
 			}
@@ -228,6 +243,18 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 			)
 			switch source {
 			case SourceBuiltin:
+				if isJS {
+					// .js/.mjs 严禁回退读 builtinAssetsFS，仅服务已安装且已启用的磁盘模块。
+					var (
+						realEntry string
+						info      os.FileInfo
+					)
+					realEntry, info, err = resolveThirdPartyAsset(userDir, id, cleanEntry)
+					if err == nil {
+						data, etag, err = readDiskAssetWithCache(cache, realEntry, info, false)
+					}
+					break
+				}
 				servedFromDisk := false
 				if installed {
 					realEntry, info, diskErr := resolveThirdPartyAsset(userDir, id, cleanEntry)
@@ -261,7 +288,7 @@ func NewAssetMiddleware(service *Service, builtinAssetsFS fs.FS, userDir string)
 							}
 						}
 					} else {
-						data, err = readBuiltinAsset(builtinAssetsFS, id, cleanEntry)
+						err = fs.ErrNotExist
 					}
 				}
 			case SourceThirdParty:

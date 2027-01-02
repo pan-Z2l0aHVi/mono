@@ -76,7 +76,7 @@ export function detectChangedExtensions({
         manifest.backend && typeof manifest.backend.entry === 'string' && manifest.backend.entry.trim()
           ? manifest.backend.entry.trim()
           : ''
-      if (backendEntry && !/^[a-z0-9][a-z0-9._-]*$/i.test(backendEntry)) {
+      if (backendEntry && !/^[a-z0-9][a-z0-9._-]*$/.test(backendEntry)) {
         throw new Error(`Invalid manifest.backend.entry in ${dirName}: ${backendEntry}`)
       }
       selected.push({

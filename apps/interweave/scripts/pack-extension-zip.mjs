@@ -99,6 +99,16 @@ function buildZipBuffer(entries) {
   return Buffer.concat([...localParts, centralDir, eocd])
 }
 
+const MAX_DATA_LOGO_BYTES = 64 * 1024
+const DATA_LOGO_RE = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;|,)/i
+const BACKEND_ENTRY_RE = /^[a-z0-9][a-z0-9._-]*$/
+
+function hasFrontendSlot(manifest) {
+  const frontend = manifest?.frontend
+  if (!frontend || typeof frontend !== 'object' || Array.isArray(frontend)) return false
+  return Boolean(frontend.preview || frontend.settings)
+}
+
 export function packExtensionZip({ extensionDir, outDir, platform = '' }) {
   const absExtDir = path.resolve(extensionDir)
   const manifestPath = path.join(absExtDir, 'manifest.json')
@@ -107,7 +117,6 @@ export function packExtensionZip({ extensionDir, outDir, platform = '' }) {
 
   if (!fs.existsSync(manifestPath)) throw new Error(`Missing manifest.json in ${absExtDir}`)
   if (!fs.existsSync(pkgPath)) throw new Error(`Missing package.json in ${absExtDir}`)
-  if (!fs.existsSync(distDir)) throw new Error(`Missing dist/ in ${absExtDir}; run build first`)
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
@@ -119,23 +128,29 @@ export function packExtensionZip({ extensionDir, outDir, platform = '' }) {
     throw new Error(`Invalid manifest.id: ${manifest.id}`)
   }
 
-  const distFiles = collectFiles(distDir)
-  for (const item of distFiles) {
-    if (path.basename(item.rel) === 'package.json') {
-      throw new Error(`Forbidden package.json inside dist/: ${item.rel}`)
+  const needsDist = hasFrontendSlot(manifest)
+  let publishableDistFiles = []
+  if (fs.existsSync(distDir)) {
+    const distFiles = collectFiles(distDir)
+    for (const item of distFiles) {
+      if (path.basename(item.rel) === 'package.json') {
+        throw new Error(`Forbidden package.json inside dist/: ${item.rel}`)
+      }
     }
+    const jsDistFiles = distFiles.filter(item => {
+      const ext = path.extname(item.rel).toLowerCase()
+      return ext === '.js' || ext === '.mjs'
+    })
+    if (needsDist && jsDistFiles.length === 0) {
+      throw new Error(`No .js/.mjs outputs found in ${distDir}`)
+    }
+    publishableDistFiles = distFiles.filter(item => {
+      const ext = path.extname(item.rel).toLowerCase()
+      return ext === '.js' || ext === '.mjs' || ext === '.css'
+    })
+  } else if (needsDist) {
+    throw new Error(`Missing dist/ in ${absExtDir}; run build first`)
   }
-  const jsDistFiles = distFiles.filter(item => {
-    const ext = path.extname(item.rel).toLowerCase()
-    return ext === '.js' || ext === '.mjs'
-  })
-  if (jsDistFiles.length === 0) {
-    throw new Error(`No .js/.mjs outputs found in ${distDir}`)
-  }
-  const publishableDistFiles = distFiles.filter(item => {
-    const ext = path.extname(item.rel).toLowerCase()
-    return ext === '.js' || ext === '.mjs' || ext === '.css'
-  })
 
   const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'interweave-ext-zip-'))
   try {
@@ -148,33 +163,49 @@ export function packExtensionZip({ extensionDir, outDir, platform = '' }) {
 
     if (typeof manifest.logo === 'string') {
       const rawLogo = manifest.logo.trim()
-      if (rawLogo && !/^(?:https?:|data:)/i.test(rawLogo)) {
-        const cleanLogo = rawLogo.replace(/^\.\/+/, '')
-        if (
-          !cleanLogo ||
-          cleanLogo.startsWith('/') ||
-          cleanLogo.includes('\\') ||
-          cleanLogo.split('/').some(seg => !seg || seg === '.' || seg === '..')
-        ) {
-          throw new Error(`Invalid manifest.logo path: ${manifest.logo}`)
+      if (rawLogo) {
+        if (/^http:/i.test(rawLogo)) {
+          throw new Error(`Insecure http:// manifest.logo is not allowed: ${manifest.logo}`)
+        } else if (/^data:/i.test(rawLogo)) {
+          if (!DATA_LOGO_RE.test(rawLogo)) {
+            throw new Error(`Invalid data: manifest.logo MIME type (allowed: png, jpeg, webp, svg+xml)`)
+          }
+          const logoByteLen = Buffer.byteLength(rawLogo, 'utf8')
+          if (logoByteLen > MAX_DATA_LOGO_BYTES) {
+            throw new Error(`data: manifest.logo exceeds 64 KiB limit (${logoByteLen} bytes)`)
+          }
+        } else if (/^https:\/\//i.test(rawLogo)) {
+          // remote https logo is kept as-is in manifest.json
+        } else {
+          const cleanLogo = rawLogo.replace(/^\.\/+/, '')
+          if (
+            !cleanLogo ||
+            cleanLogo.startsWith('/') ||
+            cleanLogo.includes('\\') ||
+            cleanLogo.split('/').some(seg => !seg || seg === '.' || seg === '..')
+          ) {
+            throw new Error(`Invalid manifest.logo path: ${manifest.logo}`)
+          }
+          const srcLogo = path.join(absExtDir, cleanLogo)
+          if (!fs.existsSync(srcLogo)) {
+            throw new Error(`Missing manifest.logo file: ${srcLogo}`)
+          }
+          const dstLogo = path.join(stageDir, cleanLogo)
+          fs.mkdirSync(path.dirname(dstLogo), { recursive: true })
+          fs.copyFileSync(srcLogo, dstLogo)
         }
-        const srcLogo = path.join(absExtDir, cleanLogo)
-        if (!fs.existsSync(srcLogo)) {
-          throw new Error(`Missing manifest.logo file: ${srcLogo}`)
-        }
-        const dstLogo = path.join(stageDir, cleanLogo)
-        fs.mkdirSync(path.dirname(dstLogo), { recursive: true })
-        fs.copyFileSync(srcLogo, dstLogo)
       }
     }
 
-    const hasBackend = Boolean(manifest.backend && typeof manifest.backend.entry === 'string' && manifest.backend.entry)
+    const hasBackend = Boolean(
+      manifest.backend && typeof manifest.backend.entry === 'string' && manifest.backend.entry.trim()
+    )
     let binRelPath = ''
     if (hasBackend) {
       if (!platform) {
         throw new Error('Backend-capable extension requires --platform <os>-<arch>')
       }
-      if (!/^[a-z0-9][a-z0-9._-]*$/i.test(manifest.backend.entry)) {
+      if (!BACKEND_ENTRY_RE.test(manifest.backend.entry)) {
         throw new Error(`Invalid manifest.backend.entry: ${manifest.backend.entry}`)
       }
       const isWindows = platform.startsWith('windows-')

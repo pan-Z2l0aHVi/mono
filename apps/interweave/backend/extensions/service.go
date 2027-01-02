@@ -53,7 +53,7 @@ type Service struct {
 // NewService 初始化扩展生命周期 Service，清理遗留临时文件并加载内置与第三方扩展。
 func NewService(opts ServiceOptions) *Service {
 	cleanupStaleStateTemps(opts.UserDir)
-	discovered, catalog := discoverExtensions(opts.BuiltinManifestFS, opts.BuiltinAssetsFS, opts.UserDir)
+	discovered, catalog := discoverExtensions(opts.BuiltinManifestFS, opts.UserDir)
 	goos := strings.TrimSpace(opts.GOOS)
 	if goos == "" {
 		goos = runtime.GOOS
@@ -181,7 +181,7 @@ func (s *Service) Uninstall(id string) error {
 				Source:    SourceBuiltin,
 				Installed: false,
 				Enabled:   false,
-				SizeBytes: fsSubdirSizeBytes(s.builtinAssetsFS, id),
+				SizeBytes: 0,
 			}
 		} else {
 			delete(s.states, id)
@@ -246,13 +246,13 @@ func (s *Service) Invoke(_ context.Context, extensionID string, action string, _
 	return nil, fmt.Errorf("extension backend execution is not yet implemented for %s", extensionID)
 }
 
-// lookupAssetSource 返回已知扩展的安装来源与安装状态，供静态资产路由中间件判定读取策略。
-func (s *Service) lookupAssetSource(id string) (Source, bool, bool) {
+// lookupAssetSource 返回已知扩展的安装来源、安装状态与启用状态，供静态资产路由中间件判定读取策略。
+func (s *Service) lookupAssetSource(id string) (Source, bool, bool, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	st, ok := s.states[id]
 	if !ok {
-		return "", false, false
+		return "", false, false, false
 	}
-	return st.Source, st.Installed, true
+	return st.Source, st.Installed, st.Enabled, true
 }

@@ -17,7 +17,7 @@ import {
   lucideTrash2
 } from '@greypan/icons/lucide'
 import { $getRoot, $getSelection, $isRangeSelection, type LexicalEditor } from 'lexical'
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
   $getTopLevelBlock,
@@ -30,20 +30,26 @@ import {
   turnBlockInto,
   type BlockKind
 } from '../editor/block-ops'
+import { useRteI18n } from '../i18n'
 
 const BLOCK_DND_MIME = 'application/x-interweave-lexical-block'
 
-const TURN_INTO_OPTIONS = [
-  { kind: 'paragraph', label: '正文', icon: lucidePilcrow },
-  { kind: 'h1', label: '标题 1', icon: lucideHeading1 },
-  { kind: 'h2', label: '标题 2', icon: lucideHeading2 },
-  { kind: 'h3', label: '标题 3', icon: lucideHeading3 },
-  { kind: 'bullet', label: '无序列表', icon: lucideList },
-  { kind: 'number', label: '有序列表', icon: lucideListOrdered },
-  { kind: 'check', label: '待办清单', icon: lucideCheckSquare },
-  { kind: 'quote', label: '引用', icon: lucideQuote },
-  { kind: 'code', label: '代码块', icon: lucideCode }
-] as const satisfies ReadonlyArray<{ kind: BlockKind; label: string; icon: unknown }>
+const { t } = useRteI18n()
+
+const turnIntoOptions = computed(
+  () =>
+    [
+      { kind: 'paragraph', label: t('blockParagraph'), icon: lucidePilcrow },
+      { kind: 'h1', label: t('blockH1'), icon: lucideHeading1 },
+      { kind: 'h2', label: t('blockH2'), icon: lucideHeading2 },
+      { kind: 'h3', label: t('blockH3'), icon: lucideHeading3 },
+      { kind: 'bullet', label: t('blockBullet'), icon: lucideList },
+      { kind: 'number', label: t('blockNumber'), icon: lucideListOrdered },
+      { kind: 'check', label: t('blockCheck'), icon: lucideCheckSquare },
+      { kind: 'quote', label: t('blockQuote'), icon: lucideQuote },
+      { kind: 'code', label: t('blockCode'), icon: lucideCode }
+    ] as const satisfies ReadonlyArray<{ kind: BlockKind; label: string; icon: unknown }>
+)
 
 type DropdownElement = HTMLElement & {
   show?: (options?: { instant?: boolean; takeFocus?: boolean }) => void
@@ -368,7 +374,7 @@ defineExpose({ close, hideAll })
       variant="ghost"
       size="24"
       class="iw-rte-gutter-btn"
-      aria-label="在下方插入新块"
+      :aria-label="t('insertNewBlockBelow')"
       data-testid="gutter-add-btn"
       @mousedown.prevent
       @click="handlePlusClick"
@@ -381,7 +387,7 @@ defineExpose({ close, hideAll })
       class="iw-rte-block-dropdown"
       placement="bottom-start"
       data-testid="block-menu"
-      aria-label="块操作菜单"
+      :aria-label="t('blockActionsMenu')"
       @open-change="handleMenuOpenChange"
     >
       <web-ui-button
@@ -391,16 +397,16 @@ defineExpose({ close, hideAll })
         size="24"
         class="iw-rte-gutter-btn iw-rte-gutter-drag"
         :draggable="!isCompactMobile || undefined"
-        aria-label="拖拽排序或打开块菜单"
+        :aria-label="t('dragOrOpenBlockMenu')"
         data-testid="gutter-handle-btn"
         @dragstart="handleDragStart"
       >
         <web-ui-icon :icon="lucideGripVertical" :size="14" />
       </web-ui-button>
 
-      <web-ui-dropdown-header>转换为</web-ui-dropdown-header>
+      <web-ui-dropdown-header>{{ t('turnInto') }}</web-ui-dropdown-header>
       <web-ui-dropdown-item
-        v-for="option in TURN_INTO_OPTIONS"
+        v-for="option in turnIntoOptions"
         :key="option.kind"
         :data-testid="`block-menu-turn-${option.kind}`"
         @click="handleTurnInto(option.kind)"
@@ -411,19 +417,19 @@ defineExpose({ close, hideAll })
       <web-ui-dropdown-divider />
       <web-ui-dropdown-item v-if="isCompactMobile" @click="handlePlusClick">
         <web-ui-icon slot="prefix" :icon="lucidePlus" :size="14" />
-        <span>在下方插入块</span>
+        <span>{{ t('insertBlockBelow') }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item data-testid="block-menu-move-up" @click="handleMoveUp">
         <web-ui-icon slot="prefix" :icon="lucideArrowUp" :size="14" />
-        <span>上移一块</span>
+        <span>{{ t('moveBlockUp') }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item data-testid="block-menu-move-down" @click="handleMoveDown">
         <web-ui-icon slot="prefix" :icon="lucideArrowDown" :size="14" />
-        <span>下移一块</span>
+        <span>{{ t('moveBlockDown') }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-item data-testid="block-menu-duplicate" @click="handleDuplicate">
         <web-ui-icon slot="prefix" :icon="lucideCopy" :size="14" />
-        <span>复制当前块</span>
+        <span>{{ t('duplicateBlock') }}</span>
       </web-ui-dropdown-item>
       <web-ui-dropdown-divider />
       <web-ui-dropdown-item
@@ -432,7 +438,7 @@ defineExpose({ close, hideAll })
         @click="handleDelete"
       >
         <web-ui-icon slot="prefix" :icon="lucideTrash2" :size="14" />
-        <span>删除当前块</span>
+        <span>{{ t('deleteBlock') }}</span>
       </web-ui-dropdown-item>
     </web-ui-dropdown>
   </div>

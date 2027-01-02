@@ -59,13 +59,17 @@ func makeBuiltinTestFS() fstest.MapFS {
 			Data: []byte(`{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.1.0",
-				"description": "Catalog description",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "Catalog description"
+					}
+				},
 				"logo": "./logo.svg",
 				"connectivity": "offline",
 				"frontend": {
-					"preview": { "entry": "builtin:preview", "arg1": [".txt"] }
+					"preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] }
 				}
 			}`),
 		},
@@ -82,13 +86,17 @@ func TestInstallBuiltin_PaginationSemVerProgressChecksumsAndUninstall(t *testing
 		"manifest.json": `{
 			"schemaVersion": 1,
 			"id": "builtin.text-editor",
-			"name": "纯文本编辑",
 			"version": "0.2.0",
-			"description": "Downloaded v0.2.0 description",
+			"locales": {
+				"zh-CN": {
+					"name": "纯文本编辑",
+					"description": "Downloaded v0.2.0 description"
+				}
+			},
 			"logo": "./logo.svg",
 			"connectivity": "offline",
 			"frontend": {
-				"preview": { "entry": "builtin:preview", "arg1": [".txt", ".log"] }
+				"preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt", ".log"] }
 			}
 		}`,
 		"dist/index.mjs": "export const version = '0.2.0';\n",
@@ -286,10 +294,15 @@ func TestInstallBuiltin_ErrorsSecurityAndConcurrency(t *testing.T) {
 			"manifest.json": `{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"description": "Tampered",
-				"connectivity": "offline"
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "Tampered"
+					}
+				},
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 			}`,
 			"checksums.txt": "0000000000000000000000000000000000000000000000000000000000000000  manifest.json\n",
 		}, false)
@@ -380,10 +393,15 @@ func TestUninstallThirdPartyAndCleanupDownloadTemps(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(thirdDir, "manifest.json"), []byte(`{
 		"schemaVersion": 1,
 		"id": "third.sample",
-		"name": "Third Sample",
 		"version": "1.0.0",
-		"description": "Sample",
-		"connectivity": "offline"
+		"locales": {
+			"en": {
+				"name": "Third Sample",
+				"description": "Sample"
+			}
+		},
+		"connectivity": "offline",
+		"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
 	}`), 0o600); err != nil {
 		t.Fatalf("write third manifest: %v", err)
 	}
@@ -418,11 +436,16 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			"manifest.json": `{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"description": "无校验包",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "无校验包"
+					}
+				},
 				"logo": "./logo.svg",
-				"connectivity": "offline"
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 			}`,
 			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
 		}, false)
@@ -465,11 +488,16 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 			"manifest.json": `{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"description": "独立校验失败",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "独立校验失败"
+					}
+				},
 				"logo": "./logo.svg",
-				"connectivity": "offline"
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 			}`,
 			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
 		}, false)
@@ -528,11 +556,16 @@ func TestInstallBuiltinSecurityBoundaries(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
 			"id": "builtin.text-editor",
-			"name": "纯文本编辑",
 			"version": "0.2.0",
-			"description": "symlink test",
+			"locales": {
+				"zh-CN": {
+					"name": "纯文本编辑",
+					"description": "symlink test"
+				}
+			},
 			"logo": "./logo.svg",
-			"connectivity": "offline"
+			"connectivity": "offline",
+			"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 		}`), 0o600); err != nil {
 			t.Fatalf("write manifest: %v", err)
 		}
@@ -601,11 +634,16 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
 			"id": "builtin.text-editor",
-			"name": "纯文本编辑",
 			"version": "0.1.0",
-			"description": "old version",
+			"locales": {
+				"zh-CN": {
+					"name": "纯文本编辑",
+					"description": "old version"
+				}
+			},
 			"logo": "./logo.svg",
-			"connectivity": "offline"
+			"connectivity": "offline",
+			"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 		}`), 0o600); err != nil {
 			t.Fatalf("write old manifest: %v", err)
 		}
@@ -621,10 +659,15 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(thirdPartyDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
 			"id": "thirdparty.sample",
-			"name": "三方扩展",
 			"version": "0.1.0",
-			"description": "third party",
-			"connectivity": "offline"
+			"locales": {
+				"zh-CN": {
+					"name": "三方扩展",
+					"description": "third party"
+				}
+			},
+			"connectivity": "offline",
+			"frontend": { "preview": { "entry": "./preview.js", "fileExtensions": [".txt"] } }
 		}`), 0o600); err != nil {
 			t.Fatalf("write third-party manifest: %v", err)
 		}
@@ -633,13 +676,19 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			"manifest.json": `{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"description": "new version",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "new version"
+					}
+				},
 				"logo": "./logo.svg",
-				"connectivity": "offline"
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 			}`,
-			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+			"dist/index.mjs": "export const version = '0.2.0';\n",
+			"logo.svg":       `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
 		}, true)
 		upperSHA := strings.ToUpper(sha256HexBytes(zipV2))
 
@@ -758,11 +807,16 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
 			"id": "builtin.text-editor",
-			"name": "纯文本编辑",
 			"version": "0.1.0",
-			"description": "old",
+			"locales": {
+				"zh-CN": {
+					"name": "纯文本编辑",
+					"description": "old"
+				}
+			},
 			"logo": "./logo.svg",
-			"connectivity": "offline"
+			"connectivity": "offline",
+			"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 		}`), 0o600); err != nil {
 			t.Fatalf("write manifest: %v", err)
 		}
@@ -771,13 +825,19 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			"manifest.json": `{
 				"schemaVersion": 1,
 				"id": "builtin.text-editor",
-				"name": "纯文本编辑",
 				"version": "0.2.0",
-				"description": "from github",
+				"locales": {
+					"zh-CN": {
+						"name": "纯文本编辑",
+						"description": "from github"
+					}
+				},
 				"logo": "./logo.svg",
-				"connectivity": "offline"
+				"connectivity": "offline",
+				"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 			}`,
-			"logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
+			"dist/index.mjs": "export const version = '0.2.0';\n",
+			"logo.svg":       `<svg xmlns="http://www.w3.org/2000/svg"></svg>`,
 		}, true)
 		validSHA := sha256HexBytes(zipV2)
 
@@ -857,15 +917,15 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UpdateBuiltin download404 fallback failed: %v", err)
 		}
-		if !res.Updated || res.Extension.Manifest.Description != "from github" {
+		if !res.Updated || res.Extension.Manifest.Locales["zh-CN"].Description != "from github" {
 			t.Fatalf("expected github download fallback, got %+v", res)
 		}
 	})
 
 	t.Run("CheckUpdates supports partial success and shares single GitHub pagination pass", func(t *testing.T) {
 		builtinFS := fstest.MapFS{
-			"ext-a/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-a","name":"A","version":"0.1.0","description":"a","connectivity":"offline"}`)},
-			"ext-b/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-b","name":"B","version":"0.1.0","description":"b","connectivity":"offline"}`)},
+			"ext-a/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-a","version":"0.1.0","locales":{"en":{"name":"A","description":"a"}},"connectivity":"offline","frontend":{"preview":{"entry":"./preview.js","fileExtensions":[".txt"]}}}`)},
+			"ext-b/manifest.json": &fstest.MapFile{Data: []byte(`{"schemaVersion":1,"id":"builtin.ext-b","version":"0.1.0","locales":{"en":{"name":"B","description":"b"}},"connectivity":"offline","frontend":{"preview":{"entry":"./preview.js","fileExtensions":[".txt"]}}}`)},
 		}
 		userDir := t.TempDir()
 		for _, id := range []string{"builtin.ext-a", "builtin.ext-b"} {
@@ -873,7 +933,7 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 			if err := os.MkdirAll(dir, 0o750); err != nil {
 				t.Fatalf("mkdir %s: %v", id, err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(fmt.Sprintf(`{"schemaVersion":1,"id":%q,"name":%q,"version":"0.1.0","description":"d","connectivity":"offline"}`, id, id)), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(fmt.Sprintf(`{"schemaVersion":1,"id":%q,"version":"0.1.0","locales":{"en":{"name":%q,"description":"d"}},"connectivity":"offline","frontend":{"preview":{"entry":"./preview.js","fileExtensions":[".txt"]}}}`, id, id)), 0o600); err != nil {
 				t.Fatalf("write manifest %s: %v", id, err)
 			}
 		}
@@ -927,11 +987,16 @@ func TestExtensionUpdatesAndR2Fallback(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(extDir, "manifest.json"), []byte(`{
 			"schemaVersion": 1,
 			"id": "builtin.text-editor",
-			"name": "纯文本编辑",
 			"version": "0.1.0",
-			"description": "original",
+			"locales": {
+				"zh-CN": {
+					"name": "纯文本编辑",
+					"description": "original"
+				}
+			},
 			"logo": "./logo.svg",
-			"connectivity": "offline"
+			"connectivity": "offline",
+			"frontend": { "preview": { "entry": "./dist/index.mjs", "fileExtensions": [".txt"] } }
 		}`), 0o600); err != nil {
 			t.Fatalf("write manifest: %v", err)
 		}

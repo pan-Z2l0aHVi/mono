@@ -9,9 +9,9 @@ import {
   type ExtensionMountFn,
   type ExtensionMountHandle,
   type ExtensionsRuntime,
-  type ExtensionState
+  type ExtensionState,
+  type FrontendSlots
 } from '@/services/extensions'
-import { resolveBuiltinAsyncComponent } from '@/services/extensions/builtin-components'
 import { useExtensionsStore } from '@/stores/extensions'
 
 interface FlushableExtensionInstance {
@@ -22,7 +22,7 @@ const FLUSH_TIMEOUT_MS = 5000
 
 const props = defineProps<{
   extension: ExtensionState
-  slotName: string
+  slotName: keyof FrontendSlots
   host: ExtensionHost
   runtime?: ExtensionsRuntime
 }>()
@@ -42,7 +42,19 @@ const vueInstanceRef = ref<FlushableExtensionInstance | null>(null)
 let mountHandle: ExtensionMountHandle | null = null
 const loadSeq = ref(0)
 
-const slotEntry = computed(() => props.extension.manifest.frontend?.[props.slotName]?.entry ?? '')
+function resolveSlotEntry(frontend: FrontendSlots | undefined, slotName: keyof FrontendSlots): string {
+  if (!frontend) return ''
+  switch (slotName) {
+    case 'preview':
+      return frontend.preview?.entry ?? ''
+    case 'settings':
+      return frontend.settings?.entry ?? ''
+    default:
+      return ''
+  }
+}
+
+const slotEntry = computed(() => resolveSlotEntry(props.extension.manifest.frontend, props.slotName))
 const slotVersion = computed(() =>
   extensionsStore
     ? extensionsStore.getAssetVersion(props.extension.manifest.id, props.extension.manifest.version)
@@ -144,38 +156,19 @@ async function mountExtension() {
     return
   }
 
-  // 1. 生产与 Demo 路径（未显式注入 test runtime 时）：优先以 Vue 异步组件挂载内置扩展。
-  if (!props.runtime) {
-    const asyncComp = resolveBuiltinAsyncComponent(props.extension.manifest.id, props.slotName, {
-      onLoaded() {
-        if (seq !== loadSeq.value) return
-        emit('loaded')
-      },
-      onError(err) {
-        if (seq !== loadSeq.value) return
-        cleanupMounted()
-        emit('error', err)
-      }
-    })
-    if (asyncComp) {
-      vueComponent.value = asyncComp
-      return
-    }
-  }
-
   const rt = props.runtime ?? createExtensionsRuntime()
   try {
     const mod: ExtensionModule = await rt.loadModule(props.extension.manifest.id, entry, slotVersion.value)
     if (seq !== loadSeq.value) return
 
-    // 2. Vue 组件导出形态：直接交给宿主 Vue 渲染树挂载。
+    // 1. Vue 组件导出形态：直接交给宿主 Vue 渲染树挂载。
     if (isVueComponentExport(mod.default)) {
       vueComponent.value = mod.default
       emit('loaded')
       return
     }
 
-    // 3. 跨框架 / 原生命令式挂载形态：优先具名导出 mount，其次 default 函数。
+    // 2. 跨框架 / 原生命令式挂载形态：优先具名导出 mount，其次 default 函数。
     const mountFn: ExtensionMountFn | null =
       typeof mod.mount === 'function'
         ? mod.mount

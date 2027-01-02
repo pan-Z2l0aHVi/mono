@@ -1102,9 +1102,10 @@ func (s *Service) installOrUpdateBuiltin(ctx context.Context, id string, isUpdat
 	}
 
 	manifest, err := loadAndValidateManifest(stagingDir, manifestValidationOptions{
-		allowBuiltinEntries:     true,
 		allowMissingBuiltinLogo: true,
 		expectedID:              id,
+		goos:                    s.releaseClient.goos,
+		goarch:                  s.releaseClient.goarch,
 	})
 	if err != nil {
 		return UpdateExtensionResult{}, err

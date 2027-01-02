@@ -6,7 +6,12 @@ import { defineLocal } from '@greypan/browser-kit'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { SourceType } from '../../../../interweave/frontend/bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/storage'
-import { createExtensionsRuntime, DEMO_EXTENSIONS_STORAGE_KEY, resetDemoExtensionsState } from '../extensions'
+import {
+  createExtensionsRuntime,
+  DEMO_EXTENSIONS_STORAGE_KEY,
+  resetDemoExtensionsState,
+  resolveExtensionModuleUrl
+} from '../extensions'
 import { createLibraryRuntime, resetDemoLibraryState } from '../library'
 import { createSettingsRuntime, resetDemoSettingsState } from '../settings'
 
@@ -44,7 +49,7 @@ describe('demo extensions runtime', () => {
       expect(state.installed).toBe(false)
       expect(state.enabled).toBe(false)
       expect(state.manifest.logo).toBe('./logo.svg')
-      expect(state.manifest.frontend?.preview?.entry).toBe('builtin:preview')
+      expect(state.manifest.frontend?.preview?.entry).toBe('dist/index.mjs')
     }
 
     const editorFixture = await readBuiltinManifestFixture('code-editor')
@@ -54,8 +59,23 @@ describe('demo extensions runtime', () => {
 
     expect(codeEditor?.manifest.version).toBe(editorFixture.version)
     expect(richTextEditor?.manifest.version).toBe(richTextFixture.version)
-    expect(codeEditor?.manifest.frontend?.preview?.arg1).toContain('.ts')
-    expect(richTextEditor?.manifest.frontend?.preview?.arg1).toEqual(['.md'])
+    expect(codeEditor?.manifest.frontend?.preview?.fileExtensions).toContain('.ts')
+    expect(richTextEditor?.manifest.frontend?.preview?.fileExtensions).toEqual(['.md'])
+  })
+
+  it('resolves relative extension module URLs against document.baseURI when BASE_URL is "./"', async () => {
+    vi.stubEnv('BASE_URL', './')
+    try {
+      const runtime = createExtensionsRuntime()
+      const expected = new URL('./extensions-assets/builtin.code-editor/dist/index.mjs?v=0.1.0', document.baseURI).href
+      expect(resolveExtensionModuleUrl('./extensions-assets/builtin.code-editor/dist/index.mjs?v=0.1.0')).toBe(expected)
+      expect(expected).toMatch(/^https?:\/\/.+\/extensions-assets\/builtin\.code-editor\/dist\/index\.mjs\?v=0\.1\.0$/)
+      await expect(runtime.loadModule('builtin.code-editor', 'dist/index.mjs', '0.1.0')).rejects.toThrow(
+        /Received protocol 'http:'/i
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('installs, toggles enabled, persists across reloads, and uninstalls while keeping catalog entries', async () => {

@@ -31,8 +31,6 @@ import { useExtensionsStore } from '@/stores/extensions'
 import { useUiStore } from '@/stores/ui'
 import { formatSize } from '@/utils/library/presentation'
 
-import codeEditorIcon from '../../../../extensions/code-editor/logo.svg'
-
 import ExtensionDetailDrawer from './-components/extension-detail-drawer/index.vue'
 
 definePage({
@@ -64,10 +62,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.text-editor',
-      name: '纯文本编辑',
       version: '0.2.0',
-      summary: '纯文本快速编辑与自动保存',
-      description: '在预览中直接编辑纯文本文件，支持自动保存、撤销重做与只读保护。',
       locales: {
         'zh-CN': {
           name: '纯文本编辑',
@@ -84,8 +79,8 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: ['.txt', '.text', '.log', '.csv', '.tsv']
+          entry: 'dist/index.mjs',
+          fileExtensions: ['.txt', '.text', '.log', '.csv', '.tsv']
         }
       }
     },
@@ -97,10 +92,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.markdown-preview',
-      name: 'Markdown 编辑器',
       version: '0.4.1',
-      summary: '目录大纲、公式与 Mermaid 图表渲染',
-      description: '提供目录大纲、数学公式、Mermaid 图表与代码高亮增强渲染，适合长文阅读与技术文档预览。',
       locales: {
         'zh-CN': {
           name: 'Markdown 编辑器',
@@ -117,8 +109,8 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: ['.md', '.mdx']
+          entry: 'dist/index.mjs',
+          fileExtensions: ['.md', '.mdx']
         }
       }
     },
@@ -130,10 +122,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.code-editor',
-      name: '代码编辑',
       version: '0.1.0',
-      summary: '多语言代码高亮与编辑',
-      description: '支持常见编程语言与配置文件的语法高亮、行号、明暗主题同步与自动保存。',
       locales: {
         'zh-CN': {
           name: '代码编辑',
@@ -149,8 +138,8 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: [
+          entry: 'dist/index.mjs',
+          fileExtensions: [
             '.bash',
             '.c',
             '.cc',
@@ -206,10 +195,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.pdf-annotator',
-      name: 'PDF 批注与摘要',
       version: '0.1.3',
-      summary: '高亮标注、书签跳转与语义摘要',
-      description: '支持 PDF 高亮标注、书签跳转与联网语义摘要提取。',
       locales: {
         'zh-CN': {
           name: 'PDF 批注与摘要',
@@ -226,7 +212,7 @@ const MOCK_EXTENSIONS: ExtensionState[] = [
       frontend: {
         preview: {
           entry: 'dist/index.mjs',
-          arg1: ['.pdf']
+          fileExtensions: ['.pdf']
         }
       }
     },
@@ -241,10 +227,7 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.ebook-reader',
-      name: '电子书阅读器',
       version: '0.3.0',
-      summary: '沉浸式排版阅读与书签进度同步',
-      description: '沉浸式排版阅读与书签进度同步，支持章节目录跳转与明暗主题自适应。',
       locales: {
         'zh-CN': {
           name: '电子书阅读器',
@@ -261,8 +244,8 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
       connectivity: 'offline',
       frontend: {
         preview: {
-          entry: 'builtin:preview',
-          arg1: ['.epub']
+          entry: 'dist/index.mjs',
+          fileExtensions: ['.epub']
         }
       }
     },
@@ -274,10 +257,7 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
     manifest: {
       schemaVersion: 1,
       id: 'mock.ai-assistant',
-      name: 'AI 助手',
       version: '1.0.0',
-      summary: '用自然语言对话管理所有资源',
-      description: '以自然语言对话的方式管理应用内所有资源，支持检索、打标、新增与删除等操作。',
       locales: {
         'zh-CN': {
           name: 'AI 助手',
@@ -302,7 +282,6 @@ const AVAILABLE_MOCK_EXTENSIONS: ExtensionState[] = [
 const MOCK_EXTENSION_LOGOS: Record<string, string> = {
   'mock.text-editor': textEditorIcon,
   'mock.markdown-preview': markdownPreviewIcon,
-  'mock.code-editor': codeEditorIcon,
   'mock.pdf-annotator': pdfAnnotatorIcon,
   'mock.ebook-reader': ebookReaderIcon,
   'mock.ai-assistant': aiAssistantIcon
@@ -320,7 +299,7 @@ const MOCK_PACKAGE_SIZES_BYTES: Record<string, number> = {
   'mock.markdown-preview': Math.round(4.2 * 1024 * 1024)
 }
 
-function localizedText(manifest: Pick<ExtensionManifest, 'name' | 'summary' | 'description' | 'locales'>) {
+function localizedText(manifest: Pick<ExtensionManifest, 'locales'>) {
   return resolveExtensionManifestText(manifest, currentLocale.value)
 }
 

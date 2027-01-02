@@ -8,19 +8,19 @@ import {
   type ExtensionsRuntime,
   type ExtensionState,
   type ExtensionUpdateInfo,
-  type FrontendSlotConfig,
   type ImportExtensionResult,
+  type PreviewSlotConfig,
   type UpdateExtensionResult
 } from '@/services/extensions'
 
 export interface MatchedExtensionSlot {
   extension: ExtensionState
-  slot: FrontendSlotConfig
+  slot: PreviewSlotConfig
 }
 
 export interface InactivePreviewExtensionMatch {
   extension: ExtensionState
-  slot: FrontendSlotConfig
+  slot: PreviewSlotConfig
   reason: 'disabled' | 'not-installed'
 }
 
@@ -38,10 +38,10 @@ export function extractNormalizedExtension(pathOrName: string): string {
   return base.slice(dot).toLowerCase()
 }
 
-function normalizeArg1Extensions(arg1: unknown): string[] {
-  if (!Array.isArray(arg1)) return []
+function normalizeFileExtensions(fileExtensions: readonly string[] | undefined): string[] {
+  if (!Array.isArray(fileExtensions)) return []
   const result: string[] = []
-  for (const item of arg1) {
+  for (const item of fileExtensions) {
     if (typeof item !== 'string') continue
     const clean = item.trim().toLowerCase()
     if (!clean) continue
@@ -53,7 +53,7 @@ function normalizeArg1Extensions(arg1: unknown): string[] {
 /**
  * 按 preview 槽位匹配规则挑选接管扩展：
  * 1. 仅考虑已安装且已启用并声明了 `frontend.preview` 的扩展；
- * 2. `arg1` 中的文件后缀（归一化为小写含前导点）命中目标文件后缀；
+ * 2. `fileExtensions` 中的文件后缀（归一化为小写含前导点）命中目标文件后缀；
  * 3. 多扩展冲突时优先 `third-party`，其次按 `manifest.id` 字典序升序。
  */
 export function resolvePreviewExtension(
@@ -68,7 +68,7 @@ export function resolvePreviewExtension(
     if (!item.installed || !item.enabled) continue
     const slot = item.manifest.frontend?.preview
     if (!slot || !slot.entry) continue
-    const supported = normalizeArg1Extensions(slot.arg1)
+    const supported = normalizeFileExtensions(slot.fileExtensions)
     if (supported.includes(ext)) {
       candidates.push({ extension: item, slot })
     }
@@ -100,7 +100,7 @@ export function findInactivePreviewExtension(
     if (item.installed && item.enabled) continue
     const slot = item.manifest.frontend?.preview
     if (!slot || !slot.entry) continue
-    const supported = normalizeArg1Extensions(slot.arg1)
+    const supported = normalizeFileExtensions(slot.fileExtensions)
     if (supported.includes(ext)) {
       candidates.push({
         extension: item,

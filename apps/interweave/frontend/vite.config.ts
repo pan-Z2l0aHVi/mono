@@ -195,7 +195,8 @@ export default defineConfig(({ command, mode }) => {
         { name: '@greypan/interweave-extension-sdk', path: '../../../packages/interweave-extension-sdk' }
       ]),
       interweaveExtensionsRuntimePlugin({
-        extensionsRoot: fileURLToPath(new URL('../extensions', import.meta.url))
+        extensionsRoot: fileURLToPath(new URL('../extensions', import.meta.url)),
+        copyPrebuiltDist: false
       }),
       tailwindcss()
     ],

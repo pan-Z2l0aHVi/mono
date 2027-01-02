@@ -137,12 +137,6 @@ export default defineConfig(({ command, mode }) => ({
         replacement: path.resolve(demoDir, 'src/runtime/extensions.ts')
       },
       {
-        // demo 未声明 @greypan/interweave-ext-rich-text-editor 依赖，直接指向工作区源码预览入口，
-        // 避免修改 demo package.json 与 lockfile，同时保证富文本扩展可被 builtin-components 懒加载。
-        find: /^@greypan\/interweave-ext-rich-text-editor\/preview$/,
-        replacement: path.resolve(demoDir, '../interweave/extensions/rich-text-editor/src/preview.vue')
-      },
-      {
         find: '@wailsio/runtime',
         replacement: path.resolve(demoDir, 'src/stubs/wails-runtime.ts')
       },
@@ -235,7 +229,9 @@ export default defineConfig(({ command, mode }) => ({
       }
     ]),
     interweaveExtensionsRuntimePlugin({
-      extensionsRoot: path.resolve(demoDir, '../interweave/extensions')
+      extensionsRoot: path.resolve(demoDir, '../interweave/extensions'),
+      copyPrebuiltDist: true,
+      excludeBackendExtensions: true
     }),
     tailwindcss()
   ],

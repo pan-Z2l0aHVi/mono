@@ -33,7 +33,8 @@ function roundTripMarkdown(input: string): string {
 describe('manifest & package contract', () => {
   it('registers only .md suffix and keeps manifest/package versions in sync', () => {
     expect(manifest.id).toBe('builtin.rich-text-editor')
-    expect(manifest.frontend.preview.arg1).toEqual(['.md'])
+    expect(manifest.frontend.preview.entry).toBe('dist/index.mjs')
+    expect(manifest.frontend.preview.fileExtensions).toEqual(['.md'])
     expect(manifest.version).toBe(pkg.version)
   })
 })
