@@ -643,3 +643,74 @@ describe('web-ui-middle-ellipsis 的文本形态（浏览器）', () => {
     expect(new Set(tops).size).toBe(1)
   })
 })
+
+describe('web-ui-middle-ellipsis 的测量热路径与回退（浏览器）', () => {
+  it('批量挂载常规文本时走零 DOM Range 快速路径，不改写隐藏量具且结果不越界', async () => {
+    let rangeRectCalls = 0
+    const origRangeRect = Range.prototype.getBoundingClientRect
+    Range.prototype.getBoundingClientRect = function () {
+      rangeRectCalls += 1
+      return origRangeRect.call(this)
+    }
+
+    try {
+      const shortItems = Array.from({ length: 4 }, (_, index) => mount({ text: `short-${index}.txt` }))
+      const longItems = Array.from({ length: 4 }, (_, index) => mount({ text: `${index}-${LONG}` }))
+      const allItems = [...shortItems, ...longItems]
+      await Promise.all(allItems.map(settle))
+
+      expect(rangeRectCalls).toBe(0)
+      for (const el of allItems) {
+        const measureText = el.shadowRoot?.querySelector<HTMLElement>('.measure')?.textContent ?? ''
+        expect(measureText).not.toBe(el.text)
+        expect(shownWidth(el)).toBeLessThanOrEqual(availableWidth(el) + 1)
+      }
+      for (const [index, el] of shortItems.entries()) {
+        expect(shown(el)).toBe(`short-${index}.txt`)
+        expect(textElOf(el).hasAttribute('title')).toBe(false)
+      }
+      for (const [index, el] of longItems.entries()) {
+        expectTrimmedTo(el, `${index}-${LONG}`)
+      }
+    } finally {
+      Range.prototype.getBoundingClientRect = origRangeRect
+    }
+  })
+
+  it('存在非默认 letter-spacing / text-transform / direction: rtl 时回退 DOM Range 且不越界', async () => {
+    let rangeRectCalls = 0
+    const origRangeRect = Range.prototype.getBoundingClientRect
+    Range.prototype.getBoundingClientRect = function () {
+      rangeRectCalls += 1
+      return origRangeRect.call(this)
+    }
+
+    try {
+      const variants = [
+        `${FIXTURE_STYLE} letter-spacing: 0.2em;`,
+        `${FIXTURE_STYLE} text-transform: uppercase;`,
+        `${FIXTURE_STYLE} direction: rtl;`
+      ]
+      for (const style of variants) {
+        const before = rangeRectCalls
+        const el = mount({ text: LONG }, style)
+        await settle(el)
+        expect(rangeRectCalls).toBeGreaterThan(before)
+        expect(shownWidth(el)).toBeLessThanOrEqual(availableWidth(el) + 1)
+        expectTrimmedTo(el, LONG)
+      }
+    } finally {
+      Range.prototype.getBoundingClientRect = origRangeRect
+    }
+  })
+
+  it('比例字体 + font-variant-numeric: tabular-nums 下数字长串截断不越界且保住尾部', async () => {
+    const text = '2027-01-02-report-1111111111-9999999999.pdf'
+    const el = mount({ text }, `${FIXTURE_STYLE} font-family: sans-serif; font-variant-numeric: tabular-nums;`)
+    await settle(el)
+
+    expect(shown(el).endsWith('.pdf')).toBe(true)
+    expect(shownWidth(el)).toBeLessThanOrEqual(availableWidth(el) + 1)
+    expectTrimmedTo(el, text)
+  })
+})
