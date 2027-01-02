@@ -48,7 +48,7 @@ export function resolveDigitFontCssUrl(base: string, cssFileName: string): strin
 }
 
 /**
- * 将上游全局样式编译后残留的裸 `/fonts/interweave-digits.woff2` 重写为适配子路径或相对路径部署的 URL。
+ * 将上游全局样式中的裸 `/fonts/interweave-digits.woff2` 重写为适配子路径或相对路径部署的 URL。
  */
 export function rewriteDigitFontCssUrls(css: string, base: string, cssFileName: string): string {
   const targetUrl = resolveDigitFontCssUrl(base, cssFileName)
@@ -68,12 +68,26 @@ function readUpstreamAssets(upstreamPublicDir: string): Array<UpstreamPublicAsse
  */
 export function demoUpstreamPublicAssetsPlugin(options: DemoUpstreamPublicAssetsOptions): Plugin {
   let resolvedBase = './'
+  let isBuild = false
 
   return {
     name: 'interweave-demo-upstream-public-assets',
-    enforce: 'post',
     configResolved(config) {
       resolvedBase = config.base
+      isBuild = config.command === 'build'
+    },
+    transform: {
+      order: 'pre',
+      handler(code, id) {
+        // 绝对子路径构建期提前在 CSS 哈希计算前重写，确保最终资产文件名内容哈希随之更新，
+        // 避免带 immutable 强缓存的反代继续命中旧哈希的 CSS 产物。
+        if (!isBuild || isRelativeBase(resolvedBase)) return null
+        const cleanId = id.split('?')[0]
+        if (!cleanId.endsWith('.css')) return null
+        const rewritten = rewriteDigitFontCssUrls(code, resolvedBase, '')
+        if (rewritten === code) return null
+        return { code: rewritten, map: null }
+      }
     },
     configureServer(server) {
       const assets = readUpstreamAssets(options.upstreamPublicDir)
@@ -106,22 +120,25 @@ export function demoUpstreamPublicAssetsPlugin(options: DemoUpstreamPublicAssets
         res.end(matched.content)
       })
     },
-    generateBundle(_outputOptions, bundle) {
-      const assets = readUpstreamAssets(options.upstreamPublicDir)
-      for (const asset of assets) {
-        this.emitFile({
-          type: 'asset',
-          fileName: asset.fileName,
-          source: asset.content
-        })
-      }
+    generateBundle: {
+      order: 'post',
+      handler(_outputOptions, bundle) {
+        const assets = readUpstreamAssets(options.upstreamPublicDir)
+        for (const asset of assets) {
+          this.emitFile({
+            type: 'asset',
+            fileName: asset.fileName,
+            source: asset.content
+          })
+        }
 
-      for (const item of Object.values(bundle)) {
-        if (item.type !== 'asset' || !item.fileName.endsWith('.css')) continue
-        const rawCss = typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('utf8')
-        const rewritten = rewriteDigitFontCssUrls(rawCss, resolvedBase, item.fileName)
-        if (rewritten !== rawCss) {
-          item.source = rewritten
+        for (const item of Object.values(bundle)) {
+          if (item.type !== 'asset' || !item.fileName.endsWith('.css')) continue
+          const rawCss = typeof item.source === 'string' ? item.source : Buffer.from(item.source).toString('utf8')
+          const rewritten = rewriteDigitFontCssUrls(rawCss, resolvedBase, item.fileName)
+          if (rewritten !== rawCss) {
+            item.source = rewritten
+          }
         }
       }
     }
