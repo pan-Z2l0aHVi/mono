@@ -186,26 +186,34 @@ func main() {
 		return lo
 	}
 
+	// 将大主题域拆成 2~5 颗恒星的自然星团（模拟真实知识库：若干多星系 + 独立单星，避免全图黏连成单个巨星系）
+	clusterSize := 4
 	pickSecondaryTag := func(primary int) int {
 		dom := seedTags[primary].domain
 		sameDomain := domainTags[dom]
-		// 85% 同域共现形成紧致多星系，15% 跨域共现形成引力桥接
-		if len(sameDomain) > 1 && rng.Float64() < 0.85 {
-			for attempt := 0; attempt < 4; attempt++ {
-				cand := sameDomain[rng.Intn(len(sameDomain))]
-				if cand != primary {
-					return cand
-				}
+		if len(sameDomain) <= 1 {
+			return primary
+		}
+		// 在同域内按局部邻近子团共现，形成 15~20 个结构清晰的多星系与数十条引力边
+		posInDom := 0
+		for idx, tagIdx := range sameDomain {
+			if tagIdx == primary {
+				posInDom = idx
+				break
 			}
 		}
-		// 排除纯孤立单星域(>=6)避免所有单星全黏成一个巨星系
-		for attempt := 0; attempt < 6; attempt++ {
-			cand := pickWeightedTag()
-			if cand != primary && seedTags[cand].domain < 6 {
-				return cand
-			}
+		start := (posInDom / clusterSize) * clusterSize
+		end := min(start+clusterSize, len(sameDomain))
+		sub := sameDomain[start:end]
+		if len(sub) <= 1 {
+			return primary
 		}
-		return primary
+		// 优先与子团内核心星或相邻星共现，避免子团内也变成全连通密集网
+		cand := sub[rng.Intn(len(sub))]
+		if cand == primary {
+			cand = sub[(posInDom-start+1)%len(sub)]
+		}
+		return cand
 	}
 
 	ctx := context.Background()
