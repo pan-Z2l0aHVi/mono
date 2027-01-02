@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import { isPreviewRevokedEvent, isSourceAvailabilityEvent } from '../types'
+import { UIFilterCommandDTO } from '../../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
+import { isPreviewRevokedEvent, isSourceAvailabilityEvent, isUIFilterCommandEvent } from '../types'
 
 describe('isSourceAvailabilityEvent（事件载荷守卫）', () => {
   it('接受完整载荷，size_bytes 缺省也接受', () => {
@@ -58,5 +59,157 @@ describe('isPreviewRevokedEvent（预览驱逐载荷守卫）', () => {
     expect(isPreviewRevokedEvent('token-a')).toBe(false)
     expect(isPreviewRevokedEvent([1])).toBe(false)
     expect(isPreviewRevokedEvent([''])).toBe(false)
+  })
+})
+
+describe('isUIFilterCommandEvent（MCP UI 控制指令载荷守卫）', () => {
+  const header = { windowGeneration: 1, commandSeq: 2, source: 'mcp' }
+
+  it('接受 5 类合法指令载荷（含 Wails UIFilterCommandDTO.createFrom 反序列化产物）', () => {
+    expect(
+      isUIFilterCommandEvent(
+        UIFilterCommandDTO.createFrom({
+          ...header,
+          action: 'apply',
+          targetView: 'library',
+          criteria: { query: 'design' }
+        })
+      )
+    ).toBe(true)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'gallery', criteria: null })).toBe(true)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'gallery' })).toBe(true)
+
+    expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'library' })).toBe(true)
+    expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'gallery', resetKind: true })).toBe(true)
+    expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'all', resetKind: false })).toBe(true)
+
+    for (const targetView of ['library', 'gallery', 'map', 'extensions'] as const) {
+      expect(isUIFilterCommandEvent(UIFilterCommandDTO.createFrom({ ...header, action: 'navigate', targetView }))).toBe(
+        true
+      )
+    }
+    expect(
+      isUIFilterCommandEvent(
+        UIFilterCommandDTO.createFrom({
+          ...header,
+          action: 'navigate',
+          targetView: 'settings',
+          settingsTab: 'library',
+          settingsSubPage: 'sync'
+        })
+      )
+    ).toBe(true)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        action: 'navigate',
+        targetView: 'settings',
+        settingsTab: '',
+        settingsSubPage: ''
+      })
+    ).toBe(true)
+
+    // Go 侧 OpenDrawer / CloseDrawer 未赋 TargetView，JSON 序列化与 createFrom 产物为 targetView: ''
+    expect(
+      isUIFilterCommandEvent(
+        UIFilterCommandDTO.createFrom({
+          ...header,
+          action: 'open_drawer',
+          drawerKind: 'preview',
+          resourceId: 'res-1'
+        })
+      )
+    ).toBe(true)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        action: 'open_drawer',
+        drawerKind: 'detail',
+        resourceId: 'res-2'
+      })
+    ).toBe(true)
+
+    for (const drawerKind of ['preview', 'detail', 'settings', 'all', '', undefined] as const) {
+      expect(
+        isUIFilterCommandEvent(
+          UIFilterCommandDTO.createFrom({
+            ...header,
+            action: 'close_drawer',
+            ...(drawerKind !== undefined ? { drawerKind } : {})
+          })
+        )
+      ).toBe(true)
+    }
+  })
+
+  it('拒绝非对象、非法头部字段与未知 action', () => {
+    expect(isUIFilterCommandEvent(null)).toBe(false)
+    expect(isUIFilterCommandEvent(undefined)).toBe(false)
+    expect(isUIFilterCommandEvent('navigate')).toBe(false)
+    expect(isUIFilterCommandEvent([])).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, windowGeneration: -1, action: 'navigate', targetView: 'gallery' })).toBe(
+      false
+    )
+    expect(
+      isUIFilterCommandEvent({ ...header, windowGeneration: Number.NaN, action: 'navigate', targetView: 'gallery' })
+    ).toBe(false)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        commandSeq: Number.POSITIVE_INFINITY,
+        action: 'navigate',
+        targetView: 'gallery'
+      })
+    ).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, commandSeq: -2, action: 'navigate', targetView: 'gallery' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, source: 123, action: 'navigate', targetView: 'gallery' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'unknown', targetView: 'gallery' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: '', targetView: 'gallery' })).toBe(false)
+  })
+
+  it('拒绝各 action 下不满足契约的字段取值', () => {
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'all' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'map' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'library', criteria: [] })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'library', criteria: 'bad' })).toBe(false)
+
+    expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'map' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'all', resetKind: 'true' })).toBe(false)
+
+    expect(isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'all' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: '' })).toBe(false)
+    expect(
+      isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'settings', settingsTab: 'invalid' })
+    ).toBe(false)
+    expect(
+      isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'settings', settingsSubPage: 'invalid' })
+    ).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'settings', settingsTab: 1 })).toBe(
+      false
+    )
+
+    expect(
+      isUIFilterCommandEvent({ ...header, action: 'open_drawer', drawerKind: 'settings', resourceId: 'res-1' })
+    ).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'open_drawer', drawerKind: 'preview', resourceId: '' })).toBe(
+      false
+    )
+    expect(isUIFilterCommandEvent({ ...header, action: 'open_drawer', drawerKind: 'preview', resourceId: '   ' })).toBe(
+      false
+    )
+    expect(isUIFilterCommandEvent({ ...header, action: 'open_drawer', drawerKind: 'detail' })).toBe(false)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        action: 'open_drawer',
+        targetView: 42,
+        drawerKind: 'detail',
+        resourceId: 'res-1'
+      })
+    ).toBe(false)
+
+    expect(isUIFilterCommandEvent({ ...header, action: 'close_drawer', drawerKind: 'invalid' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'close_drawer', drawerKind: 1 })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'close_drawer', targetView: 42, drawerKind: 'all' })).toBe(false)
   })
 })

@@ -256,6 +256,84 @@ describe('events 接线与 isAvailable 门控', () => {
     expect(revoked).toHaveBeenCalledTimes(1)
   })
 
+  it('onUIFilterCommand 放行 5 类合法指令载荷并静默丢弃畸形载荷', () => {
+    const rt = runtime(true)
+    const listener = vi.fn<(cmd: unknown) => void>()
+    rt.events.onUIFilterCommand?.(listener)
+
+    expect(eventsOn).toHaveBeenCalledExactlyOnceWith('library:ui-filter-command', expect.any(Function))
+    const callback = eventsOn.mock.calls[0]![1] as (event: { data: unknown }) => void
+
+    const validCommands = [
+      {
+        windowGeneration: 1,
+        commandSeq: 1,
+        action: 'apply',
+        targetView: 'library',
+        criteria: { query: 'hi' },
+        source: 'mcp'
+      },
+      { windowGeneration: 1, commandSeq: 2, action: 'clear', targetView: 'all', resetKind: true, source: 'mcp' },
+      { windowGeneration: 1, commandSeq: 3, action: 'navigate', targetView: 'gallery', source: 'mcp' },
+      {
+        windowGeneration: 1,
+        commandSeq: 4,
+        action: 'navigate',
+        targetView: 'settings',
+        settingsTab: 'library',
+        settingsSubPage: 'rss',
+        source: 'mcp'
+      },
+      {
+        windowGeneration: 1,
+        commandSeq: 5,
+        action: 'open_drawer',
+        targetView: '',
+        drawerKind: 'preview',
+        resourceId: 'res-1',
+        source: 'mcp'
+      },
+      {
+        windowGeneration: 1,
+        commandSeq: 6,
+        action: 'close_drawer',
+        targetView: '',
+        drawerKind: 'all',
+        source: 'mcp'
+      }
+    ]
+    for (const cmd of validCommands) {
+      callback({ data: cmd })
+    }
+    expect(listener).toHaveBeenCalledTimes(validCommands.length)
+    expect(listener.mock.calls.map(([cmd]) => cmd)).toEqual(validCommands)
+
+    listener.mockClear()
+    callback({ data: { windowGeneration: 1, commandSeq: 7, action: 'unknown', targetView: 'gallery', source: 'mcp' } })
+    callback({
+      data: {
+        windowGeneration: 1,
+        commandSeq: 8,
+        action: 'open_drawer',
+        targetView: '',
+        drawerKind: 'preview',
+        resourceId: '   ',
+        source: 'mcp'
+      }
+    })
+    callback({
+      data: {
+        windowGeneration: 1,
+        commandSeq: 9,
+        action: 'close_drawer',
+        targetView: '',
+        drawerKind: 'bad',
+        source: 'mcp'
+      }
+    })
+    expect(listener, '畸形 UI 控制指令必须静默丢弃').not.toHaveBeenCalled()
+  })
+
   it('Events.On 返回的 disposer 原样透传给调用方', () => {
     const rt = runtime(true)
     const disposer = vi.fn<() => void>()
