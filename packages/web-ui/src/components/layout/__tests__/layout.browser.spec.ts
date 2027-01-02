@@ -1670,5 +1670,54 @@ describe('WebUiLayout 组件（浏览器）', () => {
       const headerGlowChild = document.getElementById('slotted-header-glow')!
       expect(Number.parseFloat(getComputedStyle(headerGlowChild, '::before').opacity)).toBe(1)
     })
+
+    it('深滚稳态下命中 O(1) 短路零 getBoundingClientRect 调用，上方外部元素增高或回滚后恢复实测', async () => {
+      const layout = createLayout()
+      layout.headerGlow = true
+      await layout.updateComplete
+      await waitForFrame()
+
+      await scrollWindowTo(120)
+      await pollUntil(() => getHeaderGlowOpacity(layout) === 1, '深滚后 opacity 应达到 1')
+      await waitForFrame()
+
+      const headerEl = query<HTMLElement>(layout.shadowRoot, 'header')
+      const mainEl = query<HTMLElement>(layout.shadowRoot, 'main')
+      const origHeaderRect = headerEl.getBoundingClientRect.bind(headerEl)
+      const origMainRect = mainEl.getBoundingClientRect.bind(mainEl)
+      let headerRectCalls = 0
+      let mainRectCalls = 0
+      headerEl.getBoundingClientRect = () => {
+        headerRectCalls += 1
+        return origHeaderRect()
+      }
+      mainEl.getBoundingClientRect = () => {
+        mainRectCalls += 1
+        return origMainRect()
+      }
+
+      const spacer = document.createElement('div')
+      try {
+        for (const y of [240, 420, 300]) {
+          await scrollWindowTo(y)
+          await waitForFrame()
+        }
+        expect(headerRectCalls).toBe(0)
+        expect(mainRectCalls).toBe(0)
+        expect(getHeaderGlowOpacity(layout)).toBe(1)
+
+        // 上方插入外部文档流占位把 layout 下推，滚动高度变化应失效校准并在回滚后归零
+        spacer.style.height = '600px'
+        layout.before(spacer)
+        await scrollWindowTo(200)
+        await pollUntil(() => getHeaderGlowOpacity(layout) === 0, '上方外部元素增高并回滚后 opacity 应归零')
+        expect(headerRectCalls).toBeGreaterThan(0)
+        expect(mainRectCalls).toBeGreaterThan(0)
+      } finally {
+        spacer.remove()
+        headerEl.getBoundingClientRect = origHeaderRect
+        mainEl.getBoundingClientRect = origMainRect
+      }
+    })
   })
 })

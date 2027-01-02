@@ -8,7 +8,7 @@ import { normalizeNumber } from '@/shared/normalize'
 import { observeResize } from '@/shared/resize-observer'
 
 import style from './style.css?inline'
-import { DEFAULT_MARKER, truncateMiddle, type WidthProbe } from './truncate'
+import { DEFAULT_MARKER, truncateMiddle, type MiddleTruncation, type WidthProbe } from './truncate'
 
 const MIN_POSITION = 0
 const MAX_POSITION = 100
@@ -44,9 +44,122 @@ interface MeasurementTarget {
   width: number
 }
 
+interface PendingDomFallback {
+  readonly instance: WebUiMiddleEllipsis
+  readonly available: number
+}
+
 const measurementTargets = new WeakMap<Element, MeasurementTarget>()
 const fontMetricSubscribers = new Set<() => void>()
 let observedFontSet: FontFaceSet | undefined
+
+/**
+ * 跨实例微任务读批处理队列。
+ *
+ * Lit 对每个自定义元素独立排布 `performUpdate()` 微任务，若在 `updated()` 内同步读
+ * `getBoundingClientRect()` / `clientWidth`，批量挂载 N 个实例会退化为 N 次写-读交替的
+ * 强制同步回流。把所有几何读取延后到单次共享微任务 `flushPendingSync` 中统一执行，
+ * 可确保同帧全部 Lit `render()` 写入完成后只触发 1 次批处理布局。
+ */
+const pendingSync = new Set<WebUiMiddleEllipsis>()
+let flushScheduled = false
+
+function scheduleSync(instance: WebUiMiddleEllipsis): void {
+  pendingSync.add(instance)
+  if (flushScheduled) return
+  flushScheduled = true
+  queueMicrotask(flushPendingSync)
+}
+
+function flushPendingSync(): void {
+  flushScheduled = false
+  if (pendingSync.size === 0) return
+
+  const batch = Array.from(pendingSync)
+  pendingSync.clear()
+
+  const fallbackQueue: PendingDomFallback[] = []
+  for (const instance of batch) {
+    instance._flushSync(fallbackQueue)
+  }
+
+  for (const { instance, available } of fallbackQueue) {
+    instance._applyDomFallback(available)
+  }
+}
+
+let measureCanvasContext: CanvasRenderingContext2D | null | undefined
+let lastAppliedCanvasFont = ''
+
+function getMeasureCanvasContext(): CanvasRenderingContext2D | null {
+  if (measureCanvasContext !== undefined) return measureCanvasContext
+  if (typeof document === 'undefined') {
+    measureCanvasContext = null
+    return null
+  }
+  try {
+    measureCanvasContext = document.createElement('canvas').getContext('2d')
+  } catch {
+    measureCanvasContext = null
+  }
+  return measureCanvasContext
+}
+
+function isZeroOrNormalSpacing(value: string): boolean {
+  return value === '' || value === 'normal' || value === '0px'
+}
+
+function isNormalOrEmpty(value: string): boolean {
+  return value === '' || value === 'normal'
+}
+
+/**
+ * 校验计算样式是否满足离屏 Canvas 2D 精确测宽前提，满足时组装标准 `ctx.font` 声明；
+ * 命中 Canvas 无法还原的排版属性（如非零 letter-spacing、text-transform、RTL 等）时返回 `null` 回退 DOM Range。
+ */
+function resolveCanvasFont(style: CSSStyleDeclaration): string | null {
+  if (style.direction && style.direction !== 'ltr') return null
+  if (style.writingMode && style.writingMode !== 'horizontal-tb') return null
+  if (!isZeroOrNormalSpacing(style.letterSpacing)) return null
+  if (!isZeroOrNormalSpacing(style.wordSpacing)) return null
+  if (style.textTransform && style.textTransform !== 'none') return null
+  if (!isNormalOrEmpty(style.fontVariantCaps)) return null
+  if (!isNormalOrEmpty(style.fontVariantLigatures)) return null
+  if (!isNormalOrEmpty(style.fontVariantEastAsian)) return null
+  if (!isNormalOrEmpty(style.fontVariantNumeric) && style.fontVariantNumeric !== 'tabular-nums') return null
+  if (!isNormalOrEmpty(style.fontFeatureSettings)) return null
+  if (!isNormalOrEmpty(style.fontVariationSettings)) return null
+  if (style.fontKerning === 'none') return null
+
+  const zoom = (style as CSSStyleDeclaration & { zoom?: string }).zoom
+  if (zoom && zoom !== '1') return null
+
+  const fontSize = style.fontSize
+  const fontFamily = style.fontFamily
+  if (!fontSize || !fontFamily) return null
+
+  const fontStyle = style.fontStyle && style.fontStyle !== 'normal' ? style.fontStyle : ''
+  const fontWeight =
+    style.fontWeight && style.fontWeight !== 'normal' && style.fontWeight !== '400' ? style.fontWeight : ''
+  const fontStretch =
+    style.fontStretch && style.fontStretch !== 'normal' && style.fontStretch !== '100%' ? style.fontStretch : ''
+
+  return [fontStyle, fontWeight, fontStretch, fontSize, fontFamily].filter(Boolean).join(' ')
+}
+
+function applyCanvasFont(ctx: CanvasRenderingContext2D, font: string): boolean {
+  if (lastAppliedCanvasFont === font) return true
+
+  const sentinel = font === '1px sans-serif' ? '2px serif' : '1px sans-serif'
+  lastAppliedCanvasFont = ''
+  ctx.font = sentinel
+  const sentinelSerialized = ctx.font
+  ctx.font = font
+  if (ctx.font === sentinelSerialized) return false
+
+  lastAppliedCanvasFont = font
+  return true
+}
 
 function onFontsLoaded(): void {
   for (const notify of fontMetricSubscribers) notify()
@@ -71,7 +184,7 @@ function unobserveFontMetrics(notify: () => void): void {
   observedFontSet = undefined
 }
 
-/** Observe the full-text probe so font metric changes can refit without a host resize. */
+/** Observe the font-metric probe so font size/family changes can refit without a host resize. */
 function observeMeasurement(target: Element, notify: () => void): void {
   unobserveMeasurement(target)
   observeFontMetrics(notify)
@@ -206,6 +319,8 @@ export class WebUiMiddleEllipsis extends LitElement {
   private _observedWidth = -1
   /** 当前渲染出来的文本实际占宽（px）。收敛守卫靠它判断现有输出是否已经放得下。 */
   private _rendered = 0
+  /** `this._rendered` 是否反映当前字体与文本的真实 DOM 测量值；字体/连接/输入失效时清零。 */
+  private _renderedFresh = false
   /** 输入或字体度量变过、还没重新拟合。 */
   private _dirty = true
   private _refineRound = 0
@@ -221,6 +336,7 @@ export class WebUiMiddleEllipsis extends LitElement {
   private readonly _onMeasurementChange = (): void => {
     this._refineRound = 0
     this._dirty = true
+    this._renderedFresh = false
     // `_available` can predate a shrink; use the latest precise content-box width even when it skipped a refit.
     this._apply(this._observedWidth > 0 ? this._observedWidth : this._currentWidth())
   }
@@ -236,11 +352,13 @@ export class WebUiMiddleEllipsis extends LitElement {
     if (this._available >= 0) {
       this._dirty = true
       this._refineRound = 0
+      this._renderedFresh = false
     }
     this._observeMeasure()
   }
 
   override disconnectedCallback(): void {
+    pendingSync.delete(this)
     if (this._observedMeasure) {
       unobserveMeasurement(this._observedMeasure)
       this._observedMeasure = undefined
@@ -253,12 +371,13 @@ export class WebUiMiddleEllipsis extends LitElement {
 
     /*
      * 输入变了就先把渲染退回全文：上一版的切分是按旧文本算的，拿它渲染新文本会显示一段两个
-     * 版本都不属于的串。真正的重切由 `updated()` 排进微任务，在同一帧渲染之前完成，所以用户
+     * 版本都不属于的串。真正的重切由 `updated()` 排进共享微任务，在同一帧渲染之前完成，所以用户
      * 看不到这个中间态。这里写普通字段，正是为了不在更新周期里再排一次更新。
      */
     this._dirty = true
     this._display = this.text
     this._truncated = false
+    this._renderedFresh = false
   }
 
   override updated(): void {
@@ -267,12 +386,21 @@ export class WebUiMiddleEllipsis extends LitElement {
     if (!textEl || !this.isConnected) return
 
     this._observeMeasure()
+    scheduleSync(this)
+  }
+
+  /** @internal 供共享微任务批读阶段调用：在全部 Lit 写入完成后统一读取几何并优先走零写入快速路径。 */
+  _flushSync(fallbackQueue: PendingDomFallback[]): void {
+    const textEl = this._textEl
+    if (!textEl || !this.isConnected) return
 
     this._rendered = textEl.getBoundingClientRect().width
+    this._renderedFresh = true
 
     if (this._dirty) {
       this._refineRound = 0
-      this._defer(() => this._apply(this._currentWidth()))
+      const width = this._currentWidth()
+      this._apply(width, fallbackQueue)
       return
     }
 
@@ -280,17 +408,37 @@ export class WebUiMiddleEllipsis extends LitElement {
      * 合串复核：分段预算只保证「首段和尾段各自没超额度」，接缝处的字距与连字能把合串推过
      * 边界，而这件事只有渲染出来的盒子量得到。超出时按超出量回收额度重切；轮数上限兜住
      * 「怎么切都放不下」的退化情形（例如调用方把标记撑得比容器还宽）。
+     * 同样兜底容器变宽后 Canvas 轻微欠估全文宽度导致错误收回截断的情形。
      */
-    if (this._truncated && this._rendered > this._available + OVERFLOW_TOLERANCE) {
-      if (this._refineRound < MAX_REFINE_ROUNDS) {
-        this._refineRound += 1
-        const tighter = this._available - (this._rendered - this._available) - OVERFLOW_TOLERANCE
-        this._defer(() => this._apply(tighter))
+    if (this._available > 0 && this._rendered > this._available + OVERFLOW_TOLERANCE) {
+      if (this._truncated) {
+        if (this._refineRound < MAX_REFINE_ROUNDS) {
+          this._refineRound += 1
+          const tighter = this._available - (this._rendered - this._available) - OVERFLOW_TOLERANCE
+          fallbackQueue.push({ instance: this, available: tighter })
+        }
+        return
       }
-      return
+
+      if (this.text !== '' && this._refineRound < MAX_REFINE_ROUNDS) {
+        this._refineRound += 1
+        fallbackQueue.push({ instance: this, available: this._available })
+        return
+      }
     }
 
     this._refineRound = 0
+  }
+
+  /** @internal 供共享微任务第二阶段调用：集中执行 DOM Range 回退测量，避免打断快速路径批读。 */
+  _applyDomFallback(available: number): void {
+    if (!this.isConnected || !(available > 0)) return
+
+    this._syncMeasure()
+    const result = truncateMiddle(this.text, this._marker, this._markerPosition, available, this._probe)
+    this._available = available
+    this._dirty = false
+    this._settle(result.truncated ? result.head + this._marker + result.tail : this.text, result.truncated)
   }
 
   /**
@@ -334,17 +482,6 @@ export class WebUiMiddleEllipsis extends LitElement {
   }
 
   /**
-   * 把一次重切排到当前更新周期之外。
-   *
-   * 重切只能在渲染之后量到宽度才做得了，所以第二次更新是必然的；区别只在它从哪里排出去。
-   * 微任务仍排在下一帧渲染之前，画面不会先闪一版全文，而 `updated()` 返回时更新已不再是
-   * pending，Lit 的 `change-in-update` 警告不会触发。
-   */
-  private _defer(fit: () => void): void {
-    queueMicrotask(fit)
-  }
-
-  /**
    * 同步可读的可用行内空间。
    *
    * ResizeObserver 的回调在布局之后才到，属性刚改完的那一帧还没有宽度可用；用 `.root` 的
@@ -361,17 +498,64 @@ export class WebUiMiddleEllipsis extends LitElement {
    * 必然被跳过，若在这里就把「有未落的拟合」清掉，等它重新有布局时就没有任何东西记得要切了。
    * 清标记因此只发生在真的切完之后。
    */
-  private _apply(available: number): void {
+  private _apply(available: number, fallbackQueue?: PendingDomFallback[]): void {
     if (!(available > 0)) return
 
-    // 量具必须在切分之前装上当前文本：首次更新时量具还不存在，只靠输入变化那次同步会让第一次
-    // 切分读到空量具，`prefix(text.length)` 量出 0 而被误判成「放得下」。
-    this._syncMeasure()
+    const fullTextRendered = this._renderedFresh && this._display === this.text && !this._truncated
+    if (
+      fullTextRendered &&
+      this._refineRound === 0 &&
+      (this.text === '' || (this._rendered > 0 && this._rendered <= available))
+    ) {
+      this._available = available
+      this._dirty = false
+      return
+    }
 
-    const result = truncateMiddle(this.text, this._marker, this._markerPosition, available, this._probe)
+    let result: MiddleTruncation | null = null
+    if (this._refineRound === 0) {
+      const canvasProbe = this._createCanvasProbe()
+      if (canvasProbe) {
+        const candidate = truncateMiddle(this.text, this._marker, this._markerPosition, available, canvasProbe)
+        // 若真实 DOM 已测得全文溢出但 Canvas 欠估认为放得下，回退 DOM Range 精确路径
+        if (candidate.truncated || !fullTextRendered || this._rendered <= available + OVERFLOW_TOLERANCE) {
+          result = candidate
+        }
+      }
+    }
+
+    if (!result) {
+      if (fallbackQueue) {
+        fallbackQueue.push({ instance: this, available })
+        return
+      }
+      this._applyDomFallback(available)
+      return
+    }
+
     this._available = available
     this._dirty = false
     this._settle(result.truncated ? result.head + this._marker + result.tail : this.text, result.truncated)
+  }
+
+  private _createCanvasProbe(): WidthProbe | null {
+    const textEl = this._textEl
+    if (!textEl) return null
+
+    const ctx = getMeasureCanvasContext()
+    if (!ctx) return null
+
+    const font = resolveCanvasFont(getComputedStyle(textEl))
+    if (!font || !applyCanvasFont(ctx, font)) return null
+
+    const text = this.text
+    const markerWidth = this._marker === '' ? 0 : ctx.measureText(this._marker).width
+
+    return {
+      prefix: units => (units <= 0 ? 0 : ctx.measureText(text.slice(0, units)).width),
+      suffix: units => (units <= 0 ? 0 : ctx.measureText(text.slice(text.length - units)).width),
+      marker: () => markerWidth
+    }
   }
 
   private _settle(display: string, truncated: boolean): void {
@@ -417,7 +601,7 @@ export class WebUiMiddleEllipsis extends LitElement {
     return html`
       <div class="root">
         <span class="text" title=${ifDefined(this._truncated ? this.text : undefined)}>${this._display}</span>
-        <span class="measure" aria-hidden="true"></span>
+        <span class="measure" aria-hidden="true">M</span>
         <span class="marker-probe" aria-hidden="true">${this._marker}</span>
       </div>
     `
