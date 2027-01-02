@@ -3398,3 +3398,22 @@ msgstr "批量移除"
 #: src/pages/extensions/-components/extension-detail-drawer/index.vue
 msgid "设置页面"
 msgstr "设置页面"
+
+#: src/pages/map/-utils/map-session.ts
+msgid "加载星系行星失败"
+msgstr "加载星系行星失败"
+
+#. 0: untaggedCount
+#: src/pages/map/-components/map-header/index.vue
+msgid "查看 {0} 项未分类资源"
+msgstr "查看 {0} 项未分类资源"
+
+#. 0: untaggedCount
+#: src/pages/map/-components/map-header/index.vue
+msgid "未分类 · {0}"
+msgstr "未分类 · {0}"
+
+#: src/pages/map/-components/map-resource-drawer/index.vue
+#: src/pages/map/-components/map-resource-drawer/index.vue
+msgid "未分类资源"
+msgstr "未分类资源"
