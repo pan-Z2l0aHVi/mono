@@ -1,4 +1,5 @@
 import type { ResourceView, SortDirection, SortOption } from '@/stores/library'
+import { extractSourceFormat } from '@/utils/library/format'
 
 export interface AiFilterState {
   resourceIds: string[]
@@ -12,7 +13,49 @@ export interface RawAiFilterLike {
   description?: string | null
 }
 
-function minLowerTagName(tagNames: string[]): string {
+interface ResourceIndexEntry {
+  format?: string
+  titleLower?: string
+  minLowerTagName?: string
+  searchText?: string
+}
+
+/**
+ * 基于 ResourceView 对象身份的惰性只读侧表：
+ * - 不向 ResourceView 挂额外字段，保持外部序列化结构纯净；
+ * - 10 万条数据下按需计算并复用小写检索串、排序键与扩展名，避免每次筛选/排序重复分配；
+ * - 旧 ResourceView 被浅拷贝替换或移除时自动随 GC 回收。
+ */
+const resourceIndexCache = new WeakMap<ResourceView, ResourceIndexEntry>()
+
+const textCollator = new Intl.Collator(undefined)
+
+function getOrCreateIndex(resource: ResourceView): ResourceIndexEntry {
+  let entry = resourceIndexCache.get(resource)
+  if (!entry) {
+    entry = {}
+    resourceIndexCache.set(resource, entry)
+  }
+  return entry
+}
+
+export function getResourceFormat(resource: ResourceView): string {
+  const entry = getOrCreateIndex(resource)
+  if (entry.format === undefined) {
+    entry.format = extractSourceFormat(resource)
+  }
+  return entry.format
+}
+
+export function getResourceTitleLower(resource: ResourceView): string {
+  const entry = getOrCreateIndex(resource)
+  if (entry.titleLower === undefined) {
+    entry.titleLower = resource.title.toLowerCase()
+  }
+  return entry.titleLower
+}
+
+function computeMinLowerTagName(tagNames: readonly string[]): string {
   if (tagNames.length === 0) return ''
   let best = tagNames[0]!.toLowerCase()
   for (let i = 1; i < tagNames.length; i += 1) {
@@ -22,9 +65,40 @@ function minLowerTagName(tagNames: string[]): string {
   return best
 }
 
+export function getResourceMinLowerTagName(resource: ResourceView): string {
+  const entry = getOrCreateIndex(resource)
+  if (entry.minLowerTagName === undefined) {
+    entry.minLowerTagName = computeMinLowerTagName(resource.tagNames)
+  }
+  return entry.minLowerTagName
+}
+
+function buildResourceSearchText(resource: ResourceView, titleLower: string): string {
+  const parts: string[] = [titleLower]
+  if (resource.note) parts.push(resource.note.toLowerCase())
+  for (let i = 0; i < resource.tagNames.length; i += 1) {
+    parts.push(resource.tagNames[i]!.toLowerCase())
+  }
+  for (let i = 0; i < resource.sources.length; i += 1) {
+    const location = resource.sources[i]!.location
+    if (location) parts.push(location.toLowerCase())
+  }
+  return parts.join('\0')
+}
+
+export function matchesResourceSearchQuery(resource: ResourceView, normalizedLowerQuery: string): boolean {
+  if (!normalizedLowerQuery) return true
+  const entry = getOrCreateIndex(resource)
+  if (entry.searchText === undefined) {
+    const titleLower = entry.titleLower ?? (entry.titleLower = resource.title.toLowerCase())
+    entry.searchText = buildResourceSearchText(resource, titleLower)
+  }
+  return entry.searchText.includes(normalizedLowerQuery)
+}
+
 export function compareByTagName(a: ResourceView, b: ResourceView): number {
-  const tag = minLowerTagName(a.tagNames).localeCompare(minLowerTagName(b.tagNames))
-  return tag || a.title.toLowerCase().localeCompare(b.title.toLowerCase())
+  const tag = textCollator.compare(getResourceMinLowerTagName(a), getResourceMinLowerTagName(b))
+  return tag || textCollator.compare(getResourceTitleLower(a), getResourceTitleLower(b))
 }
 
 /**
@@ -70,11 +144,13 @@ export function applyAiFilterAndSort(
     useAiOrder?: boolean
     sort: SortOption
     sortDirection: SortDirection
+    /** 内部优化：调用方刚新建了专属数组时允许就地排序，避免二次拷贝 10 万条数组。 */
+    mutateInput?: boolean
   }
 ): ResourceView[] {
   const aiIds = options.aiFilter?.resourceIds
   let idRank: Map<string, number> | null = null
-  let matched = resources
+  let matched: ResourceView[]
 
   if (aiIds && aiIds.length > 0) {
     idRank = new Map<string, number>()
@@ -84,7 +160,7 @@ export function applyAiFilterAndSort(
     }
     matched = resources.filter(resource => idRank!.has(resource.id))
   } else {
-    matched = [...resources]
+    matched = options.mutateInput ? resources : resources.slice()
   }
 
   if (options.useAiOrder && idRank) {
@@ -93,13 +169,21 @@ export function applyAiFilterAndSort(
     )
   }
 
-  const byName = (a: ResourceView, b: ResourceView) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())
+  const dir = options.sortDirection === 'asc' ? 1 : -1
+  if (options.sort === 'createdAt') {
+    return matched.sort((a, b) => (a.createdAt - b.createdAt) * dir)
+  }
+  if (options.sort === 'updatedAt') {
+    return matched.sort((a, b) => (a.updatedAt - b.updatedAt) * dir)
+  }
+  if (options.sort === 'name') {
+    return matched.sort((a, b) => textCollator.compare(getResourceTitleLower(a), getResourceTitleLower(b)) * dir)
+  }
+  if (options.sort === 'tagName') {
+    return matched.sort((a, b) => compareByTagName(a, b) * dir)
+  }
   return matched.sort((a, b) => {
-    let result: number
-    if (options.sort === 'name') result = byName(a, b)
-    else if (options.sort === 'tagName') result = compareByTagName(a, b)
-    else if (options.sort === 'sizeBytes') result = (a.sizeBytes ?? -1) - (b.sizeBytes ?? -1) || byName(a, b)
-    else result = a[options.sort] - b[options.sort]
-    return options.sortDirection === 'asc' ? result : -result
+    const diff = (a.sizeBytes ?? -1) - (b.sizeBytes ?? -1)
+    return (diff || textCollator.compare(getResourceTitleLower(a), getResourceTitleLower(b))) * dir
   })
 }

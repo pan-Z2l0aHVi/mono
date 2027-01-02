@@ -354,13 +354,16 @@ const count = ref(3)
 
 ### Custom size
 
-Set `--wui-badge-size` (default `18px`) for count badges and `--wui-badge-dot-size` (default `8px`) for dots.
+Set `--wui-badge-size` (default `16px`), `--wui-badge-font-size` (default `var(--wui-font-size-caption, 12px)`), and `--wui-badge-font-scale` (default `0.85`) for count badges, and `--wui-badge-dot-size` (default `8px`) for dots.
 
 ```tsx
 export default function Demo() {
   return (
     <>
-      <web-ui-badge count={8} style={{ '--wui-badge-size': '24px' }}>
+      <web-ui-badge
+        count={8}
+        style={{ '--wui-badge-size': '24px', '--wui-badge-font-size': '14px', '--wui-badge-font-scale': '1' }}
+      >
         <web-ui-button>Messages</web-ui-button>
       </web-ui-badge>
       <web-ui-badge dot style={{ '--wui-badge-dot-size': '12px' }}>
@@ -373,7 +376,9 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-badge :count="8" style="--wui-badge-size: 24px"><web-ui-button>Messages</web-ui-button></web-ui-badge>
+  <web-ui-badge :count="8" style="--wui-badge-size: 24px; --wui-badge-font-size: 14px; --wui-badge-font-scale: 1"
+    ><web-ui-button>Messages</web-ui-button></web-ui-badge
+  >
   <web-ui-badge dot style="--wui-badge-dot-size: 12px"><web-ui-button>Alerts</web-ui-button></web-ui-badge>
 </template>
 ```
@@ -402,11 +407,13 @@ export default function Demo() {
 
 ### CSS Variables
 
-| Name                   | Description                                  | Default                            |
-| ---------------------- | -------------------------------------------- | ---------------------------------- |
-| `--wui-badge-bg`       | Background color of the badge and dot.       | `var(--wui-color-danger, #dc2626)` |
-| `--wui-badge-size`     | Minimum width and height of a numeric badge. | `18px`                             |
-| `--wui-badge-dot-size` | Diameter of the badge in `dot` mode.         | `8px`                              |
+| Name                     | Description                                                                                            | Default                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `--wui-badge-bg`         | Background color of the badge and dot.                                                                 | `var(--wui-color-danger, #dc2626)`   |
+| `--wui-badge-size`       | Minimum width and height of a numeric badge.                                                           | `16px`                               |
+| `--wui-badge-font-size`  | Font size of a numeric badge.                                                                          | `var(--wui-font-size-caption, 12px)` |
+| `--wui-badge-font-scale` | Visual scale factor applied to the numeric text inside the badge (bypasses browser minimum font size). | `0.85`                               |
+| `--wui-badge-dot-size`   | Diameter of the badge in `dot` mode.                                                                   | `8px`                                |
 
 ## FAQ
 

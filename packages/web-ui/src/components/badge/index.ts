@@ -148,7 +148,7 @@ export class WebUiBadge extends LitElement {
                 style=${styleMap(badgeStyle)}
                 role="status"
                 aria-label=${ifDefined(ariaLabel)}
-                >${display}</span
+                >${this.dot ? '' : html`<span class="badge-text">${display}</span>`}</span
               >`
             : ''
         }

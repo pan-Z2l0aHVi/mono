@@ -1,6 +1,9 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
+import { isProxy } from 'vue'
+
+import { extractSourceFormat } from '@/utils/library/format'
 
 import type {
   ResourceDTO,
@@ -660,5 +663,175 @@ describe('useLibraryStore（Pinia 集成）', () => {
     } finally {
       unsubscribe()
     }
+  })
+
+  it('resources 使用浅响应式，不对嵌套 ResourceView/sources/tags 创建深度 Proxy', () => {
+    const store = useLibraryStore()
+    store.setResources([dto({ id: 'r1' })])
+
+    const item = store.resources[0]!
+    expect(isProxy(item)).toBe(false)
+    expect(isProxy(item.sources)).toBe(false)
+    expect(isProxy(item.sources[0])).toBe(false)
+    expect(isProxy(item.tags)).toBe(false)
+    expect(isProxy(item.tags[0])).toBe(false)
+  })
+
+  it('patchResourceTitle 与 updateSourceMediaMeta 以浅拷贝替换触发响应式并刷新检索/排序缓存', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({
+        id: 'r1',
+        title: 'Alpha Original',
+        kind: ResourceKind.ResourceKindImage,
+        sources: [
+          {
+            id: 's1',
+            resource_id: 'r1',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/alpha.png',
+            available: true,
+            is_preferred: true,
+            order_index: 0,
+            width: 0,
+            height: 0
+          }
+        ]
+      })
+    ])
+
+    // 预热检索侧表缓存
+    store.searchQuery = 'original'
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1'])
+
+    const beforeTitle = store.resources[0]!
+    store.patchResourceTitle('r1', 'Zeta Renamed')
+    const afterTitle = store.resources[0]!
+    expect(afterTitle).not.toBe(beforeTitle)
+    expect(afterTitle.title).toBe('Zeta Renamed')
+    // 旧关键词不再命中，新关键词命中（证明 WeakMap 侧表未返回过期缓存）
+    expect(store.filteredResources).toEqual([])
+    store.searchQuery = 'renamed'
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1'])
+
+    const beforeMeta = store.resources[0]!
+    store.updateSourceMediaMeta('s1', 1920, 1080, 0)
+    const afterMeta = store.resources[0]!
+    expect(afterMeta).not.toBe(beforeMeta)
+    expect(afterMeta.sources[0]).toBe(afterMeta.preferred)
+    expect(afterMeta.preferred?.width).toBe(1920)
+    expect(afterMeta.preferred?.height).toBe(1080)
+  })
+
+  it('单遍 derivedFacets 与 pendingDeleteIds、protectedTagNames、availableFormats 保持一致', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({
+        id: 'r1',
+        tags: [
+          { id: 't1', name: 'beta', created_at: 1, color: TagColor.TagColorBlue, protected: true },
+          { id: 't2', name: 'alpha', created_at: 1, color: TagColor.TagColorTeal, protected: false }
+        ],
+        sources: [
+          {
+            id: 's1',
+            resource_id: 'r1',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/doc.PDF',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      }),
+      dto({
+        id: 'r2',
+        tags: [{ id: 't3', name: 'gamma', created_at: 1, color: TagColor.TagColorPink, protected: false }],
+        sources: [
+          {
+            id: 's2',
+            resource_id: 'r2',
+            type: SourceType.SourceTypeURL,
+            location: 'https://example.com/assets/pic.WEBP?v=1#top',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      })
+    ])
+
+    expect(store.allTagNames).toEqual(['alpha', 'beta', 'gamma'])
+    expect(store.availableFormats).toEqual(['pdf', 'webp'])
+    expect(store.tagColors).toEqual({
+      alpha: TagColor.TagColorTeal,
+      beta: TagColor.TagColorBlue,
+      gamma: TagColor.TagColorPink
+    })
+    expect(store.protectedTagNames).toEqual({ beta: true })
+
+    store.markPendingDelete(['r1'])
+    expect(store.allTagNames).toEqual(['gamma'])
+    expect(store.availableFormats).toEqual(['webp'])
+    expect(store.protectedTagNames).toEqual({})
+  })
+
+  it('applySourceAvailability 浅拷贝替换后驱动 filteredResources 可用性过滤与 sizeBytes 排序', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({ id: 'r1', title: 'Alpha', size_bytes: 100 }),
+      dto({
+        id: 'r2',
+        title: 'Beta',
+        size_bytes: 200,
+        sources: [
+          {
+            id: 's2',
+            resource_id: 'r2',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/beta.png',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      })
+    ])
+
+    store.filterAvailability = 'available'
+    store.setSort('sizeBytes')
+    store.setSortDirection('desc')
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2', 'r1'])
+
+    const before = store.resources[0]!
+    store.applySourceAvailability('s1', true, 500)
+    expect(store.resources[0]).not.toBe(before)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1', 'r2'])
+
+    store.applySourceAvailability('s1', false, 500)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2'])
+  })
+
+  it('extractSourceFormat 覆盖目录带点、隐藏文件、尾点、反斜杠路径与非法 URL 边界', () => {
+    const make = (type: 'file' | 'url', location: string) => ({
+      preferred: {
+        id: 's1',
+        type,
+        location,
+        available: true,
+        isPreferred: true,
+        orderIndex: 0,
+        mediaUrl: null,
+        thumbnailUrl: null,
+        metadata: null
+      }
+    })
+    expect(extractSourceFormat(make('file', '/dir.v1/README'))).toBe('')
+    expect(extractSourceFormat(make('file', '/workspace/.env'))).toBe('')
+    expect(extractSourceFormat(make('file', '/workspace/file.'))).toBe('')
+    expect(extractSourceFormat(make('file', 'C:\\pics\\hero.PNG'))).toBe('png')
+    expect(extractSourceFormat(make('url', 'https://example.com/a/photo.WEBP///?v=1#top'))).toBe('webp')
+    expect(extractSourceFormat(make('url', 'http://[invalid/img.JPG?x=1#y'))).toBe('jpg')
+    expect(extractSourceFormat({ preferred: null })).toBe('')
   })
 })

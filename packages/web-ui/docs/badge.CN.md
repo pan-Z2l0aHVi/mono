@@ -354,13 +354,16 @@ const count = ref(3)
 
 ### 自定义尺寸
 
-通过 `--wui-badge-size`（默认 `18px`）和 `--wui-badge-dot-size`（默认 `8px`）分别调整数字角标与圆点的尺寸。
+通过 `--wui-badge-size`（默认 `16px`）、`--wui-badge-font-size`（默认 `var(--wui-font-size-caption, 12px)`）和 `--wui-badge-font-scale`（默认 `0.85`）调整数字角标的尺寸、字号与文字缩放，通过 `--wui-badge-dot-size`（默认 `8px`）调整圆点的尺寸。
 
 ```tsx
 export default function Demo() {
   return (
     <>
-      <web-ui-badge count={8} style={{ '--wui-badge-size': '24px' }}>
+      <web-ui-badge
+        count={8}
+        style={{ '--wui-badge-size': '24px', '--wui-badge-font-size': '14px', '--wui-badge-font-scale': '1' }}
+      >
         <web-ui-button>消息</web-ui-button>
       </web-ui-badge>
       <web-ui-badge dot style={{ '--wui-badge-dot-size': '12px' }}>
@@ -373,7 +376,9 @@ export default function Demo() {
 
 ```vue
 <template>
-  <web-ui-badge :count="8" style="--wui-badge-size: 24px"><web-ui-button>消息</web-ui-button></web-ui-badge>
+  <web-ui-badge :count="8" style="--wui-badge-size: 24px; --wui-badge-font-size: 14px; --wui-badge-font-scale: 1"
+    ><web-ui-button>消息</web-ui-button></web-ui-badge
+  >
   <web-ui-badge dot style="--wui-badge-dot-size: 12px"><web-ui-button>提醒</web-ui-button></web-ui-badge>
 </template>
 ```
@@ -402,11 +407,13 @@ export default function Demo() {
 
 ### CSS 变量
 
-| 名称                   | 说明                     | 默认值                             |
-| ---------------------- | ------------------------ | ---------------------------------- |
-| `--wui-badge-bg`       | 徽标与圆点的背景色。     | `var(--wui-color-danger, #dc2626)` |
-| `--wui-badge-size`     | 数字徽标的最小宽与高度。 | `18px`                             |
-| `--wui-badge-dot-size` | `dot` 模式下圆点的直径。 | `8px`                              |
+| 名称                     | 说明                                                   | 默认值                               |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------ |
+| `--wui-badge-bg`         | 徽标与圆点的背景色。                                   | `var(--wui-color-danger, #dc2626)`   |
+| `--wui-badge-size`       | 数字徽标的最小宽与高度。                               | `16px`                               |
+| `--wui-badge-font-size`  | 数字徽标的字号。                                       | `var(--wui-font-size-caption, 12px)` |
+| `--wui-badge-font-scale` | 数字徽标内文字的视觉缩放系数（可绕过浏览器最小字号）。 | `0.85`                               |
+| `--wui-badge-dot-size`   | `dot` 模式下圆点的直径。                               | `8px`                                |
 
 ## FAQ
 

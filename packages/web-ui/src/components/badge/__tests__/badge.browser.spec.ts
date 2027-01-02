@@ -65,6 +65,33 @@ describe('web-ui-badge 尺寸（浏览器）', () => {
     expect(dotCenterY - hostBox.top).toBeGreaterThan(1)
     expect(dotBox.top).toBeLessThan(hostBox.top)
   })
+
+  it('--wui-badge-size 默认 16px，--wui-badge-font-size 与 --wui-badge-font-scale 可独立覆盖数字字号与缩放，且不影响 dot 模式', async () => {
+    const el = createBadge()
+    await el.updateComplete
+    const status = query<HTMLElement>(el.shadowRoot, '[role="status"]')
+    const text = query<HTMLElement>(el.shadowRoot, '.badge-text')
+
+    expect(status.offsetHeight).toBe(16)
+    expect(status.offsetWidth).toBeGreaterThanOrEqual(16)
+    expect(getComputedStyle(status).fontSize).toBe('12px')
+    expect(getComputedStyle(text).transform).toBe('matrix(0.85, 0, 0, 0.85, 0, 0)')
+
+    el.style.setProperty('--wui-font-size-caption', '14px')
+    await el.updateComplete
+    expect(getComputedStyle(status).fontSize).toBe('14px')
+
+    el.style.setProperty('--wui-badge-font-size', '15px')
+    el.style.setProperty('--wui-badge-font-scale', '1')
+    await el.updateComplete
+    expect(getComputedStyle(status).fontSize).toBe('15px')
+    expect(getComputedStyle(text).transform).toBe('matrix(1, 0, 0, 1, 0, 0)')
+
+    el.dot = true
+    await el.updateComplete
+    expect(getComputedStyle(status).fontSize).toBe('0px')
+    expect(el.shadowRoot?.querySelector('.badge-text')).toBeNull()
+  })
 })
 
 describe('web-ui-badge 的默认插槽定位（浏览器）', () => {
