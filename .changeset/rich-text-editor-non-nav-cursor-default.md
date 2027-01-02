@@ -2,4 +2,4 @@
 '@greypan/interweave-ext-rich-text-editor': patch
 ---
 
-Use default cursor on non-navigation editor controls instead of pointer cursor.
+Fix non-navigation editor controls (color swatch, callout toggle, and retry button) incorrectly showing a pointer cursor instead of the default cursor.

@@ -214,4 +214,117 @@ describe('PreviewDrawer 失败态空视图垂直居中布局', () => {
       host.remove()
     }
   })
+
+  it('空态与失败态动作按是否跳转区分光标：外链打开保留 pointer，找回资源使用 default', async () => {
+    const readEmptyActionCursor = async (
+      resource: {
+        id: string
+        title: string
+        available: boolean
+        kind: ResourceKind
+        source: {
+          id: string
+          type: 'url' | 'file'
+          location: string
+          available: boolean
+          isPreferred: boolean
+          orderIndex: number
+          mediaUrl: string
+          thumbnailUrl: null
+          metadata: null
+        }
+      },
+      expectedActionLabel: string
+    ) => {
+      const host = document.createElement('div')
+      document.body.append(host)
+      const app = createApp({
+        render: () =>
+          h(PreviewDrawer, {
+            open: true,
+            mobile: false,
+            openExternal: async () => {},
+            resource: {
+              id: resource.id,
+              title: resource.title,
+              note: '',
+              createdAt: 0,
+              updatedAt: 0,
+              sources: [resource.source],
+              preferred: resource.source,
+              tags: [],
+              tagNames: [],
+              available: resource.available,
+              kind: resource.kind,
+              sizeBytes: null
+            }
+          })
+      })
+      try {
+        app.mount(host)
+        await nextTick()
+
+        const drawer = host.querySelector('web-ui-drawer')!
+        const panel = query<HTMLDialogElement>(drawer.shadowRoot, 'dialog')
+        await waitFor(() => panel.open, 'drawer panel open')
+        await waitFor(
+          () => host.querySelector('web-ui-empty web-ui-button')?.textContent?.includes(expectedActionLabel) ?? false,
+          `empty action: ${expectedActionLabel}`
+        )
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+        const actionBtn = host.querySelector<HTMLElement>('web-ui-empty web-ui-button')!
+        expect(actionBtn).toBeTruthy()
+        const nativeBtn = query<HTMLButtonElement>(actionBtn.shadowRoot, 'button')
+        return getComputedStyle(nativeBtn).cursor
+      } finally {
+        app.unmount()
+        host.remove()
+      }
+    }
+
+    const externalCursor = await readEmptyActionCursor(
+      {
+        id: 'r-ext-cursor',
+        title: '外链失败态',
+        available: true,
+        kind: ResourceKind.ResourceKindImage,
+        source: {
+          id: 's-ext-cursor',
+          type: 'url',
+          location: 'https://example.invalid/nonexistent.webp',
+          available: true,
+          isPreferred: true,
+          orderIndex: 0,
+          mediaUrl: 'data:image/webp;base64,INVALID_CORRUPT_PAYLOAD',
+          thumbnailUrl: null,
+          metadata: null
+        }
+      },
+      '在系统默认应用中打开'
+    )
+    expect(externalCursor).toBe('pointer')
+
+    const recoverCursor = await readEmptyActionCursor(
+      {
+        id: 'r-recover-cursor',
+        title: '丢失文件',
+        available: false,
+        kind: ResourceKind.ResourceKindImage,
+        source: {
+          id: 's-recover-cursor',
+          type: 'file',
+          location: '/tmp/missing.png',
+          available: false,
+          isPreferred: true,
+          orderIndex: 0,
+          mediaUrl: '',
+          thumbnailUrl: null,
+          metadata: null
+        }
+      },
+      '找回资源'
+    )
+    expect(recoverCursor).toBe('default')
+  })
 })
