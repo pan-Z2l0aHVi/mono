@@ -1,13 +1,15 @@
 import { buildCanonicalUrl, normalizeBasePath, normalizeSiteOrigin } from '@greypan/monorepo-kit/vite'
 import type { HtmlTagDescriptor, Plugin } from 'vite-plus'
 
+import { DEMO_META_DESCRIPTION_ZH } from './seo-description'
+
 export interface InterweaveDemoSeoMetaOptions {
   readonly siteOrigin?: string
   readonly basePath?: string
 }
 
 const DEMO_TITLE = 'Interweave · 在线交互演示'
-const DEMO_DESCRIPTION = '即时互动演示，界面交互一目了然。'
+const DEMO_DESCRIPTION = DEMO_META_DESCRIPTION_ZH
 
 function resolveNormalizedBase(basePath?: string): string {
   const trimmed = (basePath ?? '').trim()

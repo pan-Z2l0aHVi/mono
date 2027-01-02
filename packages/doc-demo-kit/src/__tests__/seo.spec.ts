@@ -111,7 +111,7 @@ describe('resolveWebUiRouteSeoDescription', () => {
   it('returns localized route-specific descriptions for shell, component, and subdoc routes', () => {
     const enHome = resolveWebUiRouteSeoDescription({ framework: 'React 19', locale: 'en', pathname: '/home' })
     const zhHome = resolveWebUiRouteSeoDescription({ framework: 'React 19', locale: 'zh-CN', pathname: '/home' })
-    expect(enHome).toContain('React 19')
+    expect(enHome).toBe('Web UI component library demo built with React 19 — every component at a glance.')
     expect(enHome).not.toMatch(/[\u4e00-\u9fff]/)
     expect(zhHome).toContain('React 19')
     expect(zhHome).toMatch(/[\u4e00-\u9fff]/)
