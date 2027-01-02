@@ -187,7 +187,7 @@ export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
                 <web-ui-button
                   full
                   variant="ghost"
-                  className="[--wui-button-cursor:pointer] [--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:items-start [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
+                  className="[--wui-font-size:17px] [&::part(button)]:h-auto [&::part(button)]:items-start [&::part(button)]:justify-between [&::part(button)]:gap-4 [&::part(button)]:rounded-xl [&::part(button)]:px-2 [&::part(button)]:py-2.5 [&::part(button)]:text-left [&::part(button)]:whitespace-normal"
                 >
                   <span className="text-[17px] font-semibold leading-[1.45] tracking-[-0.015em] text-[var(--site-ink)]">
                     {item.question}
@@ -217,7 +217,7 @@ export function FaqSection({ activeHash = '' }: FaqSectionProps = {}) {
                   variant="ghost"
                   data-faq-copy-index={index + 1}
                   aria-label={`复制第 ${index + 1} 题链接`}
-                  className="[--wui-button-cursor:pointer] text-[var(--site-ink-muted)] hover:text-[var(--site-ink)]"
+                  className="text-[var(--site-ink-muted)] hover:text-[var(--site-ink)]"
                   onClick={() => void handleCopyLink(index)}
                 >
                   <web-ui-icon

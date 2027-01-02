@@ -29,7 +29,6 @@ const CALLOUT_STYLES = `
   background: var(--callout-bg, var(--wui-color-surface-subtle, rgba(59, 130, 246, 0.08)));
   color: var(--wui-color-text, inherit);
   line-height: 1.6;
-  cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 

@@ -134,7 +134,7 @@ export function LiveDemoSection() {
               variant="secondary"
               size="36"
               onClick={resetSize}
-              className="hidden [--wui-button-cursor:pointer] [--wui-button-px:14px] font-medium sm:inline-flex"
+              className="hidden [--wui-button-px:14px] font-medium sm:inline-flex"
             >
               恢复默认
             </web-ui-button>

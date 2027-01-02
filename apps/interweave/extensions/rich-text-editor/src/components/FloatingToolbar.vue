@@ -655,8 +655,6 @@ defineExpose({ close, syncToolbar })
 }
 
 .iw-rte-color-swatch {
-  cursor: pointer;
-
   display: inline-flex;
   align-items: center;
   justify-content: center;

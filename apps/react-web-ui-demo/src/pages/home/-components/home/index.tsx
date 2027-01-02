@@ -283,7 +283,7 @@ function Home() {
           <web-ui-theme appearance={previewAppearance} className="block">
             <button
               type="button"
-              className="flex w-auto max-w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
+              className="flex w-auto max-w-full items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
               onClick={() => setPreviewThemeOverride(previewAppearance === 'light' ? 'dark' : 'light')}
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--wui-color-surface-secondary)">
@@ -427,7 +427,7 @@ function Home() {
           <button
             type="button"
             aria-label="打开弹窗预览"
-            className="wui-glass flex w-full max-w-[260px] cursor-pointer flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+            className="wui-glass flex w-full max-w-[260px] flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
             onClick={() => setDialogOpen(true)}
           >
             <div className="flex items-center justify-between gap-2">
@@ -453,7 +453,7 @@ function Home() {
           <button
             type="button"
             aria-label="打开抽屉预览"
-            className="relative flex h-26 w-full max-w-[280px] cursor-pointer overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
+            className="relative flex h-26 w-full max-w-[280px] overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
             onClick={() => setDrawerOpen(true)}
           >
             <div className="flex flex-1 flex-col justify-center gap-1.5 p-3 opacity-45">
@@ -498,7 +498,7 @@ function Home() {
           <button
             type="button"
             aria-labelledby={toastPreviewId}
-            className="wui-glass flex w-full max-w-[300px] cursor-pointer items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+            className="wui-glass flex w-full max-w-[300px] items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
             onClick={() => toast.success('已保存更改', { message: '最新设置已同步生效' })}
           >
             <web-ui-icon icon={lucideCheck} size={16} className="shrink-0 text-(--wui-color-success)"></web-ui-icon>

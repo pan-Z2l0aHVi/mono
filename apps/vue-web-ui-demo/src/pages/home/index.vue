@@ -461,7 +461,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
               <web-ui-theme v-else-if="link.path === '/components/theme'" :appearance="previewAppearance" class="block">
                 <button
                   type="button"
-                  class="flex w-auto max-w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
+                  class="flex w-auto max-w-full items-center justify-center gap-2.5 rounded-2xl border border-(--wui-color-border)/70 bg-(--wui-color-surface) px-5 py-3 text-(--wui-color-text) shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none"
                   @click="togglePreviewAppearance"
                 >
                   <span
@@ -585,7 +585,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 v-else-if="link.path === '/components/dialog'"
                 type="button"
                 aria-label="打开弹窗预览"
-                class="wui-glass flex w-full max-w-[260px] cursor-pointer flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                class="wui-glass flex w-full max-w-[260px] flex-col gap-2.5 rounded-[24px] bg-(--wui-color-surface-overlay) p-4 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:24px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
                 @click="dialogOpen = true"
               >
                 <div class="flex items-center justify-between gap-2">
@@ -614,7 +614,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
                 v-else-if="link.path === '/components/drawer'"
                 type="button"
                 aria-label="打开抽屉预览"
-                class="relative flex h-26 w-full max-w-[280px] cursor-pointer overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
+                class="relative flex h-26 w-full max-w-[280px] overflow-hidden rounded-2xl border border-(--wui-color-border)/60 bg-black/14 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none dark:bg-black/45"
                 @click="drawerOpen = true"
               >
                 <div class="flex flex-1 flex-col justify-center gap-1.5 p-3 opacity-45">
@@ -660,7 +660,7 @@ const logoSrc = `${import.meta.env.BASE_URL}bo-transparent.png`
               <button
                 v-else-if="link.path === '/components/toast'"
                 type="button"
-                class="wui-glass flex w-full max-w-[300px] cursor-pointer items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
+                class="wui-glass flex w-full max-w-[300px] items-center gap-2.5 rounded-[22px] bg-(--wui-color-surface-overlay) px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--wui-color-accent) motion-reduce:transition-none [--wui-glass-corner-radius:22px] [--wui-glass-shadow:var(--wui-shadow-panel)]"
                 @click="triggerToast"
               >
                 <web-ui-icon :icon="lucideCheck" :size="16" class="shrink-0 text-(--wui-color-success)"></web-ui-icon>

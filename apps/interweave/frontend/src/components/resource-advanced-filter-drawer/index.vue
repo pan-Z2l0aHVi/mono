@@ -256,7 +256,7 @@ function handleTagClick(tag: string) {
             <button
               type="button"
               data-tag-filter-toggle
-              class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--wui-color-text) [font:inherit] enabled:hover:bg-(--wui-color-state-layer-hover) enabled:active:bg-(--wui-color-state-layer-active) disabled:cursor-not-allowed disabled:opacity-50"
+              class="group flex min-h-11 w-full items-center justify-between gap-3 border-0 bg-transparent px-4 py-2 text-left text-sm font-medium text-(--wui-color-text) [font:inherit] enabled:hover:bg-(--wui-color-state-layer-hover) enabled:active:bg-(--wui-color-state-layer-active) disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span class="flex min-w-0 items-center gap-2">
                 <span>标签筛选</span>
