@@ -2,4 +2,4 @@
 '@greypan/interweave-ext-code-editor': minor
 ---
 
-BREAKING: 升级清单至 Manifest v1（纯 `locales`、`entry: "dist/index.mjs"`、`fileExtensions`），补齐基于 `host.context.locale` 的自包含中英文译文，并将模板样式改为组件内 scoped CSS 内联。
+BREAKING: upgrade manifest to Manifest v1 (`locales` only, `entry: "dist/index.mjs"`, `fileExtensions`), add self-contained `zh-CN`/`en` i18n driven by `host.context.locale`, and migrate template styles to scoped CSS inlined into the entry bundle.
