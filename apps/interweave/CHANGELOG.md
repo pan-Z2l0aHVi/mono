@@ -1,5 +1,23 @@
 # @greypan/interweave
 
+## 0.6.0
+
+### Minor Changes
+
+- 5b8d305: Add incremental core library primitives for extension ingestion, resource origin and scope tracking, scoped protected tags, post-commit lifecycle hooks, and optional `extensionId` filtering in library search and MCP `library_search_resources` while keeping existing RSS behavior unchanged.
+- a5a60c1: Add the subprocess NDJSON JSON-RPC backend runtime for extensions, `HostLibraryAPI` facade, SSRF-safe controlled outbound fetching (`ExtensionFetcher`), dynamic MCP tool bridging with JSON Schema pre-compilation and namespace isolation, dedicated `extensions:custom-event` Wails event channel, `Service.Invoke` string JSON contract, `ExtraProtectedDirs` support, dynamic library extension settings slots, and quick-open settings navigation from the extension detail drawer and MCP `ui_navigate`.
+- b290540: BREAKING: upgrade extension host to Manifest v1, remove the `builtin-components.ts` static loader and `builtin:` pseudo-entry protocol, stop bundling built-in editor assets into the main frontend, and fix `import.go` backend binary path validation/permissions, `assets.go` module access control, `transformIndexHtml` importmap placement, and relative `base: './'` dynamic `import()` resolution in `interweave-demo`.
+
+### Patch Changes
+
+- ac98197: Refine the `AI 筛选` filter chip into an Apple Siri-inspired liquid fluid style aligned with `TagPill` typography and height, using three-layer GPU-composited radial glow waves and bare muted result counts.
+- 620753c: Hide non-batch resource context menu items in multi-select mode, group batch tag actions under a `标签` submenu (`批量添加` / `批量移除`) with the `lucide:tag-cog` icon, and read macOS global `AppleLanguages` before POSIX env vars so `System Default` locale resolves accurately in dev and packaged builds.
+- 3d96a60: Remove hover and active `background-color` and text `color` transitions across resource rows, extension cards, upload dropzones, settings entries, RSS feed rows, map search candidates, map focus pill, and Windows title bar buttons so interactive states switch instantaneously.
+- 5f3f4a6: Fix the frontend MCP UI command event guard (`isUIFilterCommandEvent`) so `ui_navigate`, `ui_open_drawer`, and `ui_close_drawer` commands are accepted and executed instead of being silently dropped.
+- b67d5e3: Fix non-navigation interactive controls incorrectly showing a pointer cursor instead of the default cursor (retaining pointer cursor only for navigation and external-link actions).
+- 20c3b67: Optimize Interweave library and gallery scroll hotpaths: remove scroll-time DOM geometry measurement and lazily bind edit-mode scroll clamping, switch list row checked lookups to O(1) `Set.has`, deduplicate gallery masonry scroll signals, apply `contain: layout style` to list rows and gallery cards, trailing-throttle page scroll position recording with synchronous leave flush, and skip ResizeObserver/DOM reads for fixed-size thumbnails.
+- 9912282: Optimize shared library and gallery store reactivity, indexing, and search debouncing for 100k-scale collections (shallow-reactive resource store, lazy WeakMap search/sort key cache with shared `Intl.Collator`, single-pass derived facets, and 120ms debounced search input).
+
 ## 0.5.0
 
 ### Minor Changes

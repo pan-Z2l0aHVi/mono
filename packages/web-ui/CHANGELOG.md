@@ -1,5 +1,19 @@
 # @greypan/web-ui
 
+## 19.2.0
+
+### Minor Changes
+
+- 092e1bd: - `web-ui-badge`: expose `--wui-badge-font-size` (default `var(--wui-font-size-caption, 12px)`) and `--wui-badge-font-scale` (default `0.85`) CSS custom properties for numeric badge typography without affecting dot mode, and tighten default `--wui-badge-size` from `18px` to `16px`
+- 3d96a60: Remove `background-color` and `color` transitions on `.token-remove` and `.token-overflow` in shared token-selection styles so hover and active states switch instantaneously.
+
+### Patch Changes
+
+- 91c964c: Optimize `web-ui-middle-ellipsis` text measurement hot path with batched microtask reads and offscreen Canvas 2D measurement (falling back to DOM Range when needed), and short-circuit `HeaderGlowScrollController` deep-scroll updates to avoid repeated `getBoundingClientRect()` calls during steady-state scrolling.
+- 620753c: Prevent hovering or pressing inner token controls (`+N` overflow pill, token pills/remove buttons, and clear button) in `web-ui-multi-select` and `web-ui-combobox` from darkening or highlighting the outer control container.
+- Updated dependencies [620753c]
+  - @greypan/icons@0.3.0
+
 ## 19.1.0
 
 ### Minor Changes
