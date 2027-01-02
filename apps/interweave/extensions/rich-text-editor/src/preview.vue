@@ -9,7 +9,7 @@ import {
   CLEAR_HISTORY_COMMAND,
   type LexicalEditor
 } from 'lexical'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, toRef, watch } from 'vue'
 
 import BlockGutter from './components/BlockGutter.vue'
 import ChecklistControls from './components/ChecklistControls.vue'
@@ -23,7 +23,9 @@ import { updateWebComponentBlock } from './editor/block-ops'
 import { createRichTextEditor, type RichTextEditorInstance } from './editor/create-rich-editor'
 import type { LossySyntaxKind } from './editor/markdown/fidelity'
 import { RICH_TEXT_TRANSFORMERS } from './editor/markdown/transformers'
+import { setEditorImageLocale } from './editor/nodes/image-node'
 import { WEB_COMPONENT_EDIT_EVENT, type WebComponentEditRequest } from './editor/nodes/web-component-node'
+import { resolveLocale, RTE_LOCALE_KEY, translate, type MessageKey } from './i18n'
 
 const props = defineProps<{
   host: ExtensionHost
@@ -46,8 +48,20 @@ let editorInstance: RichTextEditorInstance | null = null
 let unregisterEditorUpdate: (() => void) | null = null
 let pendingHydration: { markdown: string; interactive: boolean } | null = null
 
-const editorAriaLabel = computed(() => '富文本编辑器')
-const editorPlaceholder = computed(() => '开始输入内容，或输入 / 插入块…')
+const locale = computed(() => resolveLocale(props.host.context.locale))
+provide(RTE_LOCALE_KEY, locale)
+const t = (key: MessageKey, params?: ReadonlyArray<string | number>) => translate(locale.value, key, params)
+
+watch(
+  [editorRef, locale],
+  ([editor, nextLocale]) => {
+    if (editor) setEditorImageLocale(editor, nextLocale)
+  },
+  { immediate: true }
+)
+
+const editorAriaLabel = computed(() => t('editorAriaLabel'))
+const editorPlaceholder = computed(() => t('editorPlaceholder'))
 const editorCaretColor = computed(() => props.host.ui.theme.tokens.accent)
 
 function readEditorMarkdown(): string {
@@ -104,48 +118,48 @@ function closeAllPopovers() {
 function formatErrorToast(code: DocumentErrorCode, rawDetail?: string): string {
   switch (code) {
     case 'file_too_large':
-      return '文件超过 512KB 上限，无法在编辑器中打开'
+      return t('fileTooLarge')
     case 'save_too_large':
-      return '文件内容超过 512KB 上限，无法自动保存'
+      return t('saveTooLarge')
     case 'conflict':
-      return '文件已被外部修改，自动保存已暂停'
+      return t('conflictPaused')
     case 'unavailable':
-      return '当前文件不可用，无法打开编辑'
+      return t('fileUnavailable')
     case 'read_failed':
-      return rawDetail ? `加载文件失败：${rawDetail}` : '加载文件失败'
+      return rawDetail ? t('readFailedWithDetail', [rawDetail]) : t('readFailed')
     case 'save_failed':
-      return rawDetail ? `自动保存失败：${rawDetail}` : '自动保存失败'
+      return rawDetail ? t('saveFailedWithDetail', [rawDetail]) : t('saveFailed')
   }
 }
 
 function labelForLossyKind(kind: LossySyntaxKind): string {
   switch (kind) {
     case 'frontmatter':
-      return 'Frontmatter 元数据'
+      return t('lossyFrontmatter')
     case 'image':
-      return '图片语法'
+      return t('lossyImage')
     case 'html_comment':
-      return 'HTML 注释'
+      return t('lossyHtmlComment')
     case 'footnote':
-      return '脚注'
+      return t('lossyFootnote')
     case 'reference_link':
-      return '引用式链接'
+      return t('lossyReferenceLink')
     case 'indented_code':
-      return '缩进代码块'
+      return t('lossyIndentedCode')
     case 'setext_heading':
-      return 'Setext 下划线标题'
+      return t('lossySetextHeading')
     case 'autolink':
-      return '尖括号自动链接'
+      return t('lossyAutolink')
     case 'table_br':
-      return '表格内换行标签'
+      return t('lossyTableBr')
     case 'table_alignment':
-      return '表格列对齐'
+      return t('lossyTableAlignment')
     case 'raw_html':
-      return '原始 HTML 标签'
+      return t('lossyRawHtml')
     case 'web_component_extra_attrs':
-      return '自定义组件未声明属性'
+      return t('lossyWcExtraAttrs')
     case 'web_component_nested_html':
-      return '自定义组件嵌套 HTML'
+      return t('lossyWcNestedHtml')
   }
 }
 
@@ -177,10 +191,12 @@ const loadErrorMessage = computed(() => {
 const showEditorCanvas = computed(() => doc.phase.value !== 'loading' && doc.phase.value !== 'error')
 
 async function handleRequestUnlock() {
-  const details = doc.lossyFindings.value.map(f => `• ${labelForLossyKind(f.kind)}（${f.count} 处）`).join('\n')
+  const details = doc.lossyFindings.value
+    .map(f => t('unlockFindingItem', [labelForLossyKind(f.kind), f.count]))
+    .join('\n')
   const confirmed = await props.host.ui.confirm({
-    title: '检测到未完全建模的 Markdown 语法',
-    message: `继续使用富文本编辑保存可能会改写或简化以下语法：\n${details}\n\n确认要解锁并继续编辑吗？`
+    title: t('unlockTitle'),
+    message: t('unlockMessage', [details])
   })
   if (confirmed) {
     doc.unlockProtectedMode()
@@ -190,8 +206,8 @@ async function handleRequestUnlock() {
 async function handleReloadConflict() {
   if (doc.hasUnsavedChanges.value) {
     const confirmed = await props.host.ui.confirm({
-      title: '重新加载文件',
-      message: '当前存在未保存的修改，重新加载将丢弃本地未保存更改，确认继续吗？'
+      title: t('reloadFileTitle'),
+      message: t('reloadFileMessage')
     })
     if (!confirmed) return
   }
@@ -320,7 +336,7 @@ defineExpose({
     />
 
     <div v-if="doc.phase.value === 'loading'" class="iw-rte-state-view" data-testid="state-loading">
-      <span>正在加载文档…</span>
+      <span>{{ t('loadingDocument') }}</span>
     </div>
 
     <div
@@ -335,7 +351,7 @@ defineExpose({
         class="iw-rte-retry-btn"
         @click="doc.reload"
       >
-        重试加载
+        {{ t('retryLoad') }}
       </button>
     </div>
 

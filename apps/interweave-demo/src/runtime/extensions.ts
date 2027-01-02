@@ -3,6 +3,7 @@ import { MAX_TEXT_FILE_BYTES } from '@greypan/interweave-extension-sdk'
 
 import {
   buildExtensionAssetUrl,
+  resolveExtensionManifestText,
   type ExtensionEvent,
   type ExtensionManifest,
   type ExtensionManifestLocale,
@@ -10,9 +11,10 @@ import {
   type ExtensionState,
   type ExtensionsRuntime,
   type ExtensionUpdateInfo,
-  type FrontendSlotConfig,
+  type FrontendSlots,
   type ImportExtensionResult,
   type ResourceTextDocument,
+  type SettingsSlotSection,
   type UpdateExtensionResult,
   type WriteResourceTextInput,
   type WriteResourceTextResult
@@ -41,10 +43,13 @@ export {
   type ExtensionUpdateInfo,
   type ExtensionUninstalledPayload,
   type ExtensionsRuntime,
-  type FrontendSlotConfig,
+  type FrontendSlots,
   type ImportExtensionResult,
+  type PreviewSlotConfig,
   type ResolvedExtensionManifestText,
   type ResourceTextDocument,
+  type SettingsSlotConfig,
+  type SettingsSlotSection,
   type UpdateExtensionResult,
   type WriteResourceTextInput,
   type WriteResourceTextResult
@@ -76,58 +81,62 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function normalizeLocales(raw: unknown): Record<string, ExtensionManifestLocale> | undefined {
-  if (!isRecord(raw)) return undefined
-  const entries: [string, ExtensionManifestLocale][] = []
+function normalizeLocales(raw: unknown): Record<string, ExtensionManifestLocale> {
+  if (!isRecord(raw)) return {}
+  const result: Record<string, ExtensionManifestLocale> = {}
   for (const [locale, value] of Object.entries(raw)) {
     if (!isRecord(value)) continue
-    entries.push([
-      locale,
-      {
-        name: typeof value.name === 'string' && value.name ? value.name : undefined,
-        summary: typeof value.summary === 'string' && value.summary ? value.summary : undefined,
-        description: typeof value.description === 'string' && value.description ? value.description : undefined
-      }
-    ])
+    result[locale] = {
+      name: typeof value.name === 'string' ? value.name : '',
+      summary: typeof value.summary === 'string' && value.summary ? value.summary : undefined,
+      description: typeof value.description === 'string' ? value.description : ''
+    }
   }
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+  return result
 }
 
-function normalizeFrontend(raw: unknown): Record<string, FrontendSlotConfig> | undefined {
+function normalizeFrontend(raw: unknown): FrontendSlots | undefined {
   if (!isRecord(raw)) return undefined
-  const entries: [string, FrontendSlotConfig][] = []
-  for (const [slot, value] of Object.entries(raw)) {
-    if (!isRecord(value) || typeof value.entry !== 'string' || !value.entry.trim()) continue
-    const config: FrontendSlotConfig = { entry: value.entry }
-    if (value.arg1 !== undefined) config.arg1 = value.arg1
-    if (value.arg2 !== undefined) config.arg2 = value.arg2
-    if (value.arg3 !== undefined) config.arg3 = value.arg3
-    entries.push([slot, config])
+  const slots: FrontendSlots = {}
+  if (isRecord(raw.preview) && typeof raw.preview.entry === 'string' && raw.preview.entry.trim()) {
+    const fileExtensions = Array.isArray(raw.preview.fileExtensions)
+      ? raw.preview.fileExtensions.filter((ext): ext is string => typeof ext === 'string' && ext.trim().length > 0)
+      : []
+    slots.preview = {
+      entry: raw.preview.entry.trim(),
+      fileExtensions
+    }
   }
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+  if (isRecord(raw.settings) && typeof raw.settings.entry === 'string' && raw.settings.entry.trim()) {
+    slots.settings = {
+      entry: raw.settings.entry.trim(),
+      section: (typeof raw.settings.section === 'string' ? raw.settings.section : 'library') as SettingsSlotSection
+    }
+  }
+  return slots.preview || slots.settings ? slots : undefined
 }
 
 function normalizeCatalogManifest(raw: unknown): ExtensionManifest | null {
   if (!isRecord(raw)) return null
   const id = typeof raw.id === 'string' ? raw.id.trim() : ''
-  const name = typeof raw.name === 'string' ? raw.name.trim() : ''
   const version = typeof raw.version === 'string' ? raw.version.trim() : ''
-  if (!id || !name || !version) return null
+  if (!id || !version) return null
+
+  const locales = normalizeLocales(raw.locales)
+  const resolved = resolveExtensionManifestText({ locales }, 'en')
+  if (!resolved.name) return null
 
   const rawBackend = raw.backend
   const backend =
     isRecord(rawBackend) && typeof rawBackend.entry === 'string' && rawBackend.entry.trim()
       ? { entry: rawBackend.entry.trim() }
-      : null
+      : undefined
 
   return {
     schemaVersion: typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
     id,
-    name,
     version,
-    summary: typeof raw.summary === 'string' && raw.summary ? raw.summary : undefined,
-    description: typeof raw.description === 'string' ? raw.description : '',
-    locales: normalizeLocales(raw.locales),
+    locales,
     logo: typeof raw.logo === 'string' && raw.logo ? raw.logo : undefined,
     connectivity: raw.connectivity === 'online' ? 'online' : 'offline',
     frontend: normalizeFrontend(raw.frontend),
@@ -144,7 +153,7 @@ const manifestModules = import.meta.glob<unknown>('../../../interweave/extension
 
 const BUILTIN_CATALOG: readonly ExtensionManifest[] = Object.values(manifestModules)
   .map(normalizeCatalogManifest)
-  .filter((manifest): manifest is ExtensionManifest => manifest !== null)
+  .filter((manifest): manifest is ExtensionManifest => manifest !== null && !manifest.backend?.entry)
   .sort((a, b) => a.id.localeCompare(b.id))
 
 function cloneManifest(manifest: ExtensionManifest): ExtensionManifest {
@@ -268,7 +277,8 @@ class DemoExtensionsRuntime implements ExtensionsRuntime {
     }
     const persisted = readPersistedState()
     if (!persisted[id]?.installed) {
-      throw new Error(`扩展「${manifest.name}」尚未安装，无法${enabled ? '启用' : '禁用'}`)
+      const displayName = resolveExtensionManifestText(manifest, 'zh-CN').name || id
+      throw new Error(`扩展「${displayName}」尚未安装，无法${enabled ? '启用' : '禁用'}`)
     }
     persisted[id] = { installed: true, enabled }
     writePersistedState(persisted)
@@ -394,8 +404,12 @@ class DemoExtensionsRuntime implements ExtensionsRuntime {
 
   async loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule> {
     const url = buildExtensionAssetUrl(extensionId, entry, version)
-    return (await import(/* @vite-ignore */ url)) as ExtensionModule
+    return (await import(/* @vite-ignore */ resolveExtensionModuleUrl(url))) as ExtensionModule
   }
+}
+
+export function resolveExtensionModuleUrl(url: string): string {
+  return typeof document !== 'undefined' ? new URL(url, document.baseURI).href : url
 }
 
 let demoExtensionsRuntime: DemoExtensionsRuntime | null = null

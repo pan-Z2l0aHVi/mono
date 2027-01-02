@@ -734,4 +734,34 @@ describe('builtin.code-editor preview UI & lifecycle', () => {
 
     app.unmount()
   })
+
+  it('switches UI copy reactively when host.context.locale changes to en', async () => {
+    const baseHost = makeHost({
+      readonly: true,
+      context: {
+        ...makeHost().context,
+        locale: 'en'
+      }
+    })
+    const activeHost = ref<ExtensionHost>(baseHost)
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp({ render: () => h(CodeEditor, { host: activeHost.value }) })
+    app.mount(container)
+    await flushMicrotasks()
+
+    expect(container.querySelector('[data-testid="status-readonly"]')?.textContent?.trim()).toBe('Read-only')
+    expect(getEditorView(container).contentDOM.getAttribute('aria-label')).toBe('Code editor')
+
+    activeHost.value = {
+      ...baseHost,
+      context: { ...baseHost.context, locale: 'zh-CN' }
+    }
+    await flushMicrotasks()
+
+    expect(container.querySelector('[data-testid="status-readonly"]')?.textContent?.trim()).toBe('只读')
+    expect(getEditorView(container).contentDOM.getAttribute('aria-label')).toBe('代码编辑器')
+
+    app.unmount()
+  })
 })

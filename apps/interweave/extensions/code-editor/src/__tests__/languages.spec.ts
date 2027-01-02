@@ -39,19 +39,21 @@ function collectHighlights(lang: Language, source: string): Array<{ text: string
 }
 
 describe('code-editor language coverage & manifest parity', () => {
-  it('covers 100% of host CODE_EXTENSIONS keys in manifest arg1 and language map', () => {
+  it('covers 100% of host CODE_EXTENSIONS keys in manifest fileExtensions and language map', () => {
     const hostExtensions = readHostCodeExtensions()
     expect(hostExtensions.length).toBeGreaterThanOrEqual(40)
 
-    const manifestArg1 = [...manifest.frontend.preview.arg1].sort()
-    expect(manifestArg1).toEqual(hostExtensions)
+    expect(manifest.frontend.preview.entry).toBe('dist/index.mjs')
+    const manifestFileExtensions = [...manifest.frontend.preview.fileExtensions].sort()
+    expect(manifestFileExtensions).toEqual(hostExtensions)
     expect([...SUPPORTED_CODE_EXTENSIONS].sort()).toEqual(hostExtensions)
     expect(manifest.id).toBe('builtin.code-editor')
   })
 
-  it('declares localized manifest summary and description metadata for zh-CN and en', () => {
-    expect(manifest.summary.trim().length).toBeGreaterThan(0)
-    expect(manifest.description.trim().length).toBeGreaterThan(0)
+  it('declares localized manifest metadata for zh-CN and en without top-level duplicated text fields', () => {
+    expect('name' in manifest).toBe(false)
+    expect('summary' in manifest).toBe(false)
+    expect('description' in manifest).toBe(false)
     expect(manifest.locales['zh-CN'].name.trim().length).toBeGreaterThan(0)
     expect(manifest.locales['zh-CN'].summary.trim().length).toBeGreaterThan(0)
     expect(manifest.locales['zh-CN'].description.trim().length).toBeGreaterThan(0)

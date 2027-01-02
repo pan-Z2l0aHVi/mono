@@ -1,10 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "builtin.rich-text-editor",
-  "name": "富文本编辑",
   "version": "0.2.1",
-  "summary": "所见即所得 Markdown 富文本编辑",
-  "description": "块级 Markdown 富文本编辑器，支持选区工具栏、块拖拽排序、斜杠菜单、表格与待办清单。",
   "locales": {
     "zh-CN": {
       "name": "富文本编辑",
@@ -21,8 +18,8 @@
   "connectivity": "offline",
   "frontend": {
     "preview": {
-      "entry": "builtin:preview",
-      "arg1": [".md"]
+      "entry": "dist/index.mjs",
+      "fileExtensions": [".md"]
     }
   }
 }

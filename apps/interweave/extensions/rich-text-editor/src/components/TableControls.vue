@@ -20,6 +20,9 @@ import { $getNearestNodeFromDOMNode, $getNodeByKey, type LexicalEditor } from 'l
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import { resolveTableDragTargetIndex } from '../editor/table-drag'
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
 
 const TABLE_ROW_DND_MIME = 'application/x-interweave-table-row'
 const TABLE_COL_DND_MIME = 'application/x-interweave-table-col'
@@ -388,23 +391,27 @@ onBeforeUnmount(() => {
         data-testid="table-row-handle"
         class="iw-rte-table-bar iw-rte-table-bar-row wui-no-select"
         :style="{ height: `${rowHandleHeightPx}px` }"
-        aria-label="表格行操作（可拖拽排序）"
+        :aria-label="t('tableRowActions')"
         @mousedown.stop
         @dragstart="handleDragStart('row', $event)"
       >
         <web-ui-icon :icon="lucideEllipsisVertical" :size="12" />
       </button>
 
-      <web-ui-dropdown-item @click="insertRow(false)">在上方插入行</web-ui-dropdown-item>
-      <web-ui-dropdown-item @click="insertRow(true)">在下方插入行</web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="insertRow(false)">{{ t('insertRowAbove') }}</web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="insertRow(true)">{{ t('insertRowBelow') }}</web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item :disabled="active.rowIndex <= 0" @click="moveRow(-1)">上移一行</web-ui-dropdown-item>
+      <web-ui-dropdown-item :disabled="active.rowIndex <= 0" @click="moveRow(-1)">{{
+        t('moveRowUp')
+      }}</web-ui-dropdown-item>
       <web-ui-dropdown-item :disabled="active.rowIndex >= active.rowCount - 1" @click="moveRow(1)">
-        下移一行
+        {{ t('moveRowDown') }}
       </web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteRow">删除该行</web-ui-dropdown-item>
-      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteTable">删除表格</web-ui-dropdown-item>
+      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteRow">{{ t('deleteRow') }}</web-ui-dropdown-item>
+      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteTable">{{
+        t('deleteTable')
+      }}</web-ui-dropdown-item>
     </web-ui-dropdown>
 
     <web-ui-dropdown
@@ -423,23 +430,27 @@ onBeforeUnmount(() => {
         data-testid="table-col-handle"
         class="iw-rte-table-bar iw-rte-table-bar-col wui-no-select"
         :style="{ width: `${colHandleWidthPx}px` }"
-        aria-label="表格列操作（可拖拽排序）"
+        :aria-label="t('tableColActions')"
         @mousedown.stop
         @dragstart="handleDragStart('col', $event)"
       >
         <web-ui-icon :icon="lucideEllipsis" :size="12" />
       </button>
 
-      <web-ui-dropdown-item @click="insertColumn(false)">在左侧插入列</web-ui-dropdown-item>
-      <web-ui-dropdown-item @click="insertColumn(true)">在右侧插入列</web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="insertColumn(false)">{{ t('insertColLeft') }}</web-ui-dropdown-item>
+      <web-ui-dropdown-item @click="insertColumn(true)">{{ t('insertColRight') }}</web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item :disabled="active.colIndex <= 0" @click="moveColumn(-1)">左移一列</web-ui-dropdown-item>
+      <web-ui-dropdown-item :disabled="active.colIndex <= 0" @click="moveColumn(-1)">{{
+        t('moveColLeft')
+      }}</web-ui-dropdown-item>
       <web-ui-dropdown-item :disabled="active.colIndex >= active.colCount - 1" @click="moveColumn(1)">
-        右移一列
+        {{ t('moveColRight') }}
       </web-ui-dropdown-item>
       <web-ui-dropdown-divider />
-      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteColumn">删除该列</web-ui-dropdown-item>
-      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteTable">删除表格</web-ui-dropdown-item>
+      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteColumn">{{ t('deleteCol') }}</web-ui-dropdown-item>
+      <web-ui-dropdown-item :style="DANGER_ITEM_STYLE" @click="deleteTable">{{
+        t('deleteTable')
+      }}</web-ui-dropdown-item>
     </web-ui-dropdown>
   </template>
 

@@ -3,6 +3,9 @@ import { lucideCheck, lucideX } from '@greypan/icons/lucide'
 import { computed, ref, watch } from 'vue'
 
 import { getWebComponentDefinition, type WebComponentEditRequest } from '../editor/nodes/web-component-node'
+import { useRteI18n } from '../i18n'
+
+const { t } = useRteI18n()
 
 const props = defineProps<{
   request: WebComponentEditRequest | null
@@ -66,12 +69,12 @@ function handleSubmit() {
     class="iw-rte-wc-popover wui-glass"
     data-testid="web-component-popover"
     role="dialog"
-    aria-label="编辑自定义组件"
+    :aria-label="t('editCustomComponent')"
     :style="{ top: `${topPx}px`, left: `${leftPx}px` }"
   >
     <div class="iw-rte-wc-header">
       <span class="iw-rte-wc-tag">&lt;{{ request.tag }}&gt;</span>
-      <web-ui-button icon variant="ghost" size="24" aria-label="关闭" @click="emit('close')">
+      <web-ui-button icon variant="ghost" size="24" :aria-label="t('close')" @click="emit('close')">
         <web-ui-icon :icon="lucideX" :size="14" />
       </web-ui-button>
     </div>
@@ -97,15 +100,15 @@ function handleSubmit() {
       </label>
 
       <label v-if="definition.hasContent !== false" class="iw-rte-wc-field">
-        <span class="iw-rte-wc-label">内容</span>
+        <span class="iw-rte-wc-label">{{ t('content') }}</span>
         <textarea v-model="draftContent" rows="3" class="iw-rte-wc-textarea" data-testid="wc-content-input" />
       </label>
 
       <div class="iw-rte-wc-actions">
-        <web-ui-button variant="secondary" size="28" @click="emit('close')">取消</web-ui-button>
+        <web-ui-button variant="secondary" size="28" @click="emit('close')">{{ t('cancel') }}</web-ui-button>
         <web-ui-button variant="primary" size="28" data-testid="wc-save-btn" @click="handleSubmit">
           <web-ui-icon slot="prefix" :icon="lucideCheck" :size="14" />
-          保存
+          {{ t('save') }}
         </web-ui-button>
       </div>
     </form>

@@ -78,6 +78,38 @@ function validatePlatformKey(platformKey, hasBackend) {
   return platformKey
 }
 
+function resolveManifestLocaleText(manifest, manifestId) {
+  const rawLocales = manifest?.locales
+  if (!rawLocales || typeof rawLocales !== 'object' || Array.isArray(rawLocales)) {
+    return { name: manifestId, description: '' }
+  }
+  const entries = Object.entries(rawLocales)
+    .filter(([key, value]) => key.trim() && value && typeof value === 'object' && !Array.isArray(value))
+    .map(([key, value]) => [key.trim().replace(/_/g, '-').toLowerCase(), value])
+  if (entries.length === 0) {
+    return { name: manifestId, description: '' }
+  }
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  const enEntry = entries.find(([key]) => key === 'en')
+  const ordered = enEntry
+    ? [enEntry[1], ...entries.filter(([key]) => key !== 'en').map(([, v]) => v)]
+    : entries.map(([, v]) => v)
+
+  const pick = field => {
+    for (const item of ordered) {
+      if (typeof item[field] === 'string' && item[field].trim()) {
+        return item[field].trim()
+      }
+    }
+    return ''
+  }
+
+  return {
+    name: pick('name') || manifestId,
+    description: pick('description')
+  }
+}
+
 export async function uploadExtensionReleaseAssets({
   repository,
   extDir,
@@ -96,7 +128,10 @@ export async function uploadExtensionReleaseAssets({
 
   const manifestId = validateManifestId(manifest.id)
   const version = validateExtensionVersion(manifest.version)
-  const hasBackend = Boolean(manifest.backend)
+  const hasBackend = Boolean(
+    manifest.backend && typeof manifest.backend.entry === 'string' && manifest.backend.entry.trim()
+  )
+  const { name, description } = resolveManifestLocaleText(manifest, manifestId)
   const tagName = `ext/${manifestId}/v${version}`
   const releasePrefix = `${baseUrl}/extensions/${encodeURIComponent(manifestId)}/v${version}`
   const objectPrefix = `extensions/${manifestId}/v${version}`
@@ -162,8 +197,8 @@ export async function uploadExtensionReleaseAssets({
   const descriptor = {
     schemaVersion: EXTENSION_INDEX_SCHEMA_VERSION,
     manifestId,
-    name: typeof manifest.name === 'string' ? manifest.name : manifestId,
-    description: typeof manifest.description === 'string' ? manifest.description : '',
+    name,
+    description,
     connectivity: typeof manifest.connectivity === 'string' ? manifest.connectivity : 'offline',
     hasBackend,
     version,

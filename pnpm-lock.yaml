@@ -881,6 +881,9 @@ importers:
       '@greypan/interweave-ext-code-editor':
         specifier: workspace:*
         version: link:../interweave/extensions/code-editor
+      '@greypan/interweave-ext-rich-text-editor':
+        specifier: workspace:*
+        version: link:../interweave/extensions/rich-text-editor
       '@greypan/interweave-extension-sdk':
         specifier: workspace:*
         version: link:../../packages/interweave-extension-sdk
@@ -1157,12 +1160,6 @@ importers:
       '@greypan/icons':
         specifier: workspace:*
         version: link:../../../packages/icons
-      '@greypan/interweave-ext-code-editor':
-        specifier: workspace:*
-        version: link:../extensions/code-editor
-      '@greypan/interweave-ext-rich-text-editor':
-        specifier: workspace:*
-        version: link:../extensions/rich-text-editor
       '@greypan/interweave-extension-sdk':
         specifier: workspace:*
         version: link:../../../packages/interweave-extension-sdk
@@ -1218,6 +1215,12 @@ importers:
       '@greypan/deps-reload':
         specifier: workspace:*
         version: link:../../../packages/deps-reload
+      '@greypan/interweave-ext-code-editor':
+        specifier: workspace:*
+        version: link:../extensions/code-editor
+      '@greypan/interweave-ext-rich-text-editor':
+        specifier: workspace:*
+        version: link:../extensions/rich-text-editor
       '@greypan/monorepo-kit':
         specifier: workspace:*
         version: link:../../../packages/monorepo-kit
