@@ -94,7 +94,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     <div class="mb-3 grid grid-cols-3 gap-2.5">
       <button
         type="button"
-        class="grid w-full content-center justify-items-center gap-1 rounded-2xl border-0 bg-(--wui-color-surface) py-3 text-(--wui-color-accent) transition-[background-color] duration-(--wui-duration-press) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+        class="grid w-full content-center justify-items-center gap-1 rounded-2xl border-0 bg-(--wui-color-surface) py-3 text-(--wui-color-accent) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
       >
         <span class="text-sm">动作 A</span>
       </button>
@@ -117,7 +117,7 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
     <div :class="singleActionGroupClass">
       <button
         type="button"
-        class="w-full rounded-2xl border-0 bg-transparent px-4 py-2.5 text-left text-(--wui-color-danger) transition-[background-color] duration-(--wui-duration-press) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
+        class="w-full rounded-2xl border-0 bg-transparent px-4 py-2.5 text-left text-(--wui-color-danger) hover:bg-(--wui-color-state-layer-hover) active:bg-(--wui-color-state-layer-active)"
       >
         破坏性操作
       </button>
@@ -149,6 +149,6 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
 ## 5. 焦点框覆盖、动画防闪烁、防裁切与防遮挡
 
 - 推荐把页面级原生 `:focus-visible` 规则写在 `@layer base` 里（见 [`tokens-and-elevation.md`](./tokens-and-elevation.md)），这样可以直接用 Tailwind 的 `focus-visible:outline-none` 覆盖。如果项目里已经存在写在 `@layer` 之外的全局 `:focus-visible` 规则，它的优先级比 `@layer utilities` 高，需要自绘焦点样式的元素必须用专门的 `data-*` 属性在同层后面重写 `outline: none`。
-- 按钮和可点击项的过渡动画只写具体属性，例如 `transition-[background-color,color,opacity]`，不要写 `transition-all`。因为 `outline-color` 默认是 `currentcolor`，写 `transition-all` 会让键盘 Tab 切换时焦点框闪一下。
+- 按钮和可点击项的过渡动画只写具体属性，例如 `transition-[transform,opacity]`，不要写 `transition-all`。因为 `outline-color` 默认是 `currentcolor`，写 `transition-all` 会让键盘 Tab 切换时焦点框闪一下。
 - **防容器截断**：凡带有 `overflow: hidden` / `clip` / `auto` 的容器（滚动区、分组卡片、圆角裁切框），都会裁掉外扩焦点框。优先把 `overflow-hidden` 移到真正需要裁切的子元素上（如背景或缩略图），让交互宿主保留 `overflow: visible`；必须滚动或裁切的容器，四边内边距至少留出 `outline-offset + --wui-focus-ring-width`（`Dialog` 内容区可调 `--wui-dialog-desc-focus-padding`），或在该控件上改用负 `outline-offset` 走内描边。
 - **防元素遮挡**：紧密排列的卡片、分割线行、表格/列表单元格和粘性顶/底栏会盖住相邻控件的外扩焦点框。在可聚焦项的 `:focus-visible` 状态上显式抬升局部层级（例如 `focus-visible:relative focus-visible:z-10`，保持低于 `--wui-layer-*`），让焦点环完整浮在同层兄弟与分割线之上。

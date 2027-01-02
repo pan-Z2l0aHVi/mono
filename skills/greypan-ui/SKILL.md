@@ -15,6 +15,7 @@ description: 用于 `@greypan/web-ui`（别名 `greypan/web-ui`、`greypan-ui`�
 - Vue 项目要在 Vite 插件里把 `web-ui-*` 配进 `isCustomElement`，动态布尔属性和数组或对象属性用 `.propName` 或 `:attr="cond || undefined"` 绑定。React 项目里 `unpluginWebComponents` 排在 `react()` 之前，驼峰 `aria*` 属性通过 `ref` 写入。
 - 滚动容器或 `overflow: hidden` 容器里的 `select`、`combobox`、`multi-select`、`tooltip` 必须加 `portal`，防止浮层被裁切。在 `window` 或 `document` 上监听快捷键时，用 `event.composedPath()` 判断事件是不是来自输入框。
 - 键盘 Tab 必须有可见的 `:focus-visible` 焦点框，只用 `:focus-visible` 避免鼠标点击或移动端触摸误亮焦点框；交互动画不写 `transition-all`；滚动容器边缘和单行全宽按钮卡片上的焦点框保持完整可见（无裁切、无遮挡）。
+- `hover` 和 `active` 状态的 `background-color` 和 `color` 瞬时切换，不加 `transition`。
 - 没有可见文字的按钮和浮层必须写 `aria-label`、`.ariaDialogLabel`、`.ariaCloseLabel` 或 `.ariaLabels`。组件内置无障碍文案只有英文回退，不读 `document.lang`，非英文页面必须显式覆盖。表达状态时加上文字或无障碍标签，不要只靠颜色区分。
 
 ## 2. 默认样式原则
