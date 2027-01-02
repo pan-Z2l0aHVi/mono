@@ -1739,9 +1739,10 @@ function assertPullRequestValidationIsReadOnly(workflow) {
     'backend-deploy.yml deploy step must consume the dry-run output'
   )
   assert.ok(
-    backendDeployJob.includes('^https://[A-Za-z0-9.-]+(:[0-9]+)?$'),
-    'backend-deploy.yml plan step must restrict smoke_url to HTTPS origins'
+    backendDeployJob.includes('bash .github/scripts/normalize-smoke-url.sh'),
+    'backend-deploy.yml plan step must normalize smoke_url through the tested script'
   )
+  assert.ok(!backendDeployJob.includes('s#/*$#'), 'backend-deploy.yml must not inline sed expressions for smoke_url')
 
   assert.ok(!/cache-seed|receipt/i.test(workflowText['changeset-version.yml']))
 }
@@ -2007,7 +2008,8 @@ for (const [file, workflow] of Object.entries(parsed)) {
     'deploy/scripts/bootstrap-host.sh',
     'deploy/nginx/api-greypan.conf',
     'deploy/scripts/deploy-runner.test.mjs',
-    '.github/scripts/backend-deploy-dry-run.sh'
+    '.github/scripts/backend-deploy-dry-run.sh',
+    '.github/scripts/normalize-smoke-url.sh'
   ]) {
     assert.equal(
       matchesWorkflowTriggerPaths(deployFile, backendVerifyPaths),
@@ -2025,7 +2027,8 @@ for (const [file, workflow] of Object.entries(parsed)) {
     'deploy/scripts/deploy-remote.sh',
     'deploy/scripts/deploy-runner.sh',
     'deploy/scripts/bootstrap-host.sh',
-    '.github/scripts/backend-deploy-dry-run.sh'
+    '.github/scripts/backend-deploy-dry-run.sh',
+    '.github/scripts/normalize-smoke-url.sh'
   ]) {
     assert.ok(backendResolveJob.includes(script), `backend-verify.yml resolve job must syntax-check ${script}`)
   }
@@ -2148,6 +2151,16 @@ function nativeTargets(text) {
     /\(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\) \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository/u,
     'wails-verify.yml must restrict self-hosted macOS runner to main workflow_dispatch or same-repo PRs'
   )
+}
+
+// Every workflow `run:` block must be syntactically valid bash: a broken sed
+// expression in a dispatch-only workflow otherwise only fails at runtime.
+{
+  for (const [file, text] of Object.entries(workflowText)) {
+    const script = runTexts(text).join('\n')
+    const result = spawnSync('bash', ['-n'], { input: script || 'true', encoding: 'utf8' })
+    assert.equal(result.status, 0, `${file} run scripts must be valid bash:\n${result.stderr}`)
+  }
 }
 
 // The aggregate package build must continue excluding the host-specific Interweave wrapper.
