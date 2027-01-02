@@ -69,6 +69,7 @@ function findEventsOnViolations(source: string, fileLabel: string): { calls: num
 describe('Wails 生成事件名契约', () => {
   it('生成的全部事件常量与 Go events.go 注册名称一致', () => {
     expect({ ...generatedEvents }).toEqual({
+      ExtensionsCustomEvent: 'extensions:custom-event',
       ExtensionsEvent: 'extensions:event',
       LibraryChanged: 'library:changed',
       LibraryDownloadProgress: 'library:download-progress',
@@ -101,8 +102,8 @@ describe('Wails 生成事件名契约', () => {
       violations.push(...result.violations)
     }
 
-    // 与 services/ 下全部 16 处 Events.On 订阅严格对齐，防扫描失效或静默漏检。
-    expect(totalCalls).toBe(16)
+    // 与 services/ 下全部 17 处 Events.On 订阅严格对齐，防扫描失效或静默漏检。
+    expect(totalCalls).toBe(17)
     expect(violations).toEqual([])
   })
 

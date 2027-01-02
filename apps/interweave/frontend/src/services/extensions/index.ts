@@ -376,7 +376,7 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
 
   onCustomEvent(listener: (event: ExtensionCustomEvent) => void): () => void {
     if (!this.isAvailable) return () => {}
-    return Events.On(EXTENSIONS_CUSTOM_EVENT, event => {
+    return Events.On(ExtensionsCustomEvent, event => {
       const data = event.data as Partial<ExtensionCustomEvent> | undefined
       if (!data || typeof data.extensionId !== 'string' || !data.extensionId || typeof data.event !== 'string') {
         return
