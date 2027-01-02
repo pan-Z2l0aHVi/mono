@@ -499,9 +499,9 @@ export function Root() {
     syncDocumentSeoMeta({
       title: resolvedTitle,
       description,
-      preserveExistingDescription: guard.shouldPreserve(locale, pathname)
+      preserveExistingDescription: guard.shouldPreserve(locale, pathname, Boolean(routeTitle))
     })
-  }, [locale, pathname, resolvedTitle])
+  }, [locale, pathname, resolvedTitle, routeTitle])
 
   return (
     <web-ui-theme appearance={themeAppearance} motion={themeMotion} style={themeAccentStyle}>

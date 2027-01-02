@@ -77,10 +77,10 @@ export function syncDocumentSeoMeta(input: SyncDocumentSeoMetaInput): SyncDocume
 export interface InitialStaticDescriptionGuard {
   /**
    * 返回本次同步是否应保留静态 HTML 中的初始 `description`。
-   * 仅当首次同步且当前语种为默认语种（默认 `zh-CN`）时返回 `true`；
-   * 一旦发生路由跳转或语种切换即永久关闭，避免后续交互被旧静态文案锁定。
+   * 仅当首次同步命中已知路由且当前语种为默认语种（默认 `zh-CN`）时返回 `true`；
+   * 一旦命中未知路由（404）、发生路由跳转或语种切换即永久关闭，避免后续交互被旧静态文案或 404 文案锁定。
    */
-  shouldPreserve(locale: string, pathname: string): boolean
+  shouldPreserve(locale: string, pathname: string, isKnownRoute?: boolean): boolean
 }
 
 export function createInitialStaticDescriptionGuard(defaultLocale = 'zh-CN'): InitialStaticDescriptionGuard {
@@ -88,7 +88,14 @@ export function createInitialStaticDescriptionGuard(defaultLocale = 'zh-CN'): In
   let lockedOut = false
 
   return {
-    shouldPreserve(locale: string, pathname: string): boolean {
+    shouldPreserve(locale: string, pathname: string, isKnownRoute = true): boolean {
+      if (lockedOut) {
+        return false
+      }
+      if (!isKnownRoute) {
+        lockedOut = true
+        return false
+      }
       const normalizedPath = pathname.replace(/\/+$/, '') || '/'
       if (initialPath === null) {
         initialPath = normalizedPath
@@ -98,7 +105,7 @@ export function createInitialStaticDescriptionGuard(defaultLocale = 'zh-CN'): In
         }
         return true
       }
-      if (lockedOut || locale !== defaultLocale || normalizedPath !== initialPath) {
+      if (locale !== defaultLocale || normalizedPath !== initialPath) {
         lockedOut = true
         return false
       }
