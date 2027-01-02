@@ -1,5 +1,19 @@
 # @greypan/interweave-ext-rich-text-editor
 
+## 0.2.1
+
+### Patch Changes
+
+- c485ecb: Prepend the bundled digit font to the rich-text preview font stack and remove the local numeric segment splitter and monospace overrides.
+- Updated dependencies [b83ab6c]
+- Updated dependencies [4469da5]
+- Updated dependencies [20f5f8c]
+- Updated dependencies [87cbdcb]
+- Updated dependencies [75a75e0]
+- Updated dependencies [b37dac1]
+- Updated dependencies [fae3272]
+  - @greypan/web-ui@19.1.0
+
 ## 0.2.0
 
 ### Minor Changes

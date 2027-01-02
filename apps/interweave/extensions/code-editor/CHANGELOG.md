@@ -1,5 +1,23 @@
 # @greypan/interweave-ext-code-editor
 
+## 0.3.0
+
+### Minor Changes
+
+- e7f9a39: Show indentation guides and highlight the active indentation block in the code editor.
+- 9d50ed3: Wrap long lines in the code editor without horizontal scrolling.
+
+### Patch Changes
+
+- Updated dependencies [b83ab6c]
+- Updated dependencies [4469da5]
+- Updated dependencies [20f5f8c]
+- Updated dependencies [87cbdcb]
+- Updated dependencies [75a75e0]
+- Updated dependencies [b37dac1]
+- Updated dependencies [fae3272]
+  - @greypan/web-ui@19.1.0
+
 ## 0.2.0
 
 ### Minor Changes

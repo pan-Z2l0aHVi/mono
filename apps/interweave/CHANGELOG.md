@@ -1,5 +1,31 @@
 # @greypan/interweave
 
+## 0.5.0
+
+### Minor Changes
+
+- 247195a: Support batch adding and removing tags from the resource list and gallery card context menus in multi-select mode.
+- 260f463: Align Interweave MCP with all backend batch APIs, core non-batch capabilities, and GUI navigation/drawer controls (`ui_navigate`, `ui_open_drawer`, `ui_close_drawer`, and expanded `ui_get_view_state`).
+
+### Patch Changes
+
+- 4469da5: Allow collapsing and expanding the tag selection panel from the advanced filter drawer header, and redesign the AI filter chip with a distinct gradient AI badge separated from the filter condition plus animated halo, ripples, sheen, and sparkle effects that respect reduced motion and forced colors.
+- 8d5053c: Guard `mcpUIViewBridge.dispatch` against overwriting already-ACKed frontend state, guard map detail rename after async open, and remove redundant `openWebPreview` and `navigateSettings` leftovers.
+- c485ecb: Replace the MonoDigits DOM splitting and manual monospace overrides with a bundled digit-only `@font-face` subset (`unicode-range`), and apply the same digit font to star-map Canvas labels.
+- 83c2d7e: Polish empty-state copy and controls across Library, Gallery, Extensions, Restore Dialog, and RSS Subscriptions settings, move the import format hint in the Add Dialog into a header `HelpTooltip`, and remove the top quick-action "Replace resource" button from the Detail Drawer.
+- d4de8ff: Switch the bundled Interweave Digits subset from JetBrains Mono to Geist Mono and ship its OFL license.
+- b83ab6c: Pass the stored image `width` and `height` from the library row to the image preview so thumbnail placeholders and full images keep the same rendered size while loading.
+- 48b793e: Consolidate `mcpUIViewBridge` command dispatching into a single internal `dispatch` helper and ensure `OpenDrawer` optimistically closes `Settings.Open` to match the frontend state machine.
+- 4b76fed: Upgrade macOS native video thumbnail track loading to the modern asynchronous `AVAsset.loadTracksWithMediaType:completionHandler:` API to eliminate macOS 15+ deprecation warnings.
+- 87cbdcb: Remove the extensions-page local focus-ring workaround (`suppressCardFocusRingId`) and align unlayered Light DOM `[data-wui-pointer-focus]:focus-visible` suppression in `global.css` so closing pointer-opened extension card context menus and detail drawers no longer flashes a focus ring.
+- 4a49549: Unify resource preview, detail, and web preview drawer state, route-leave/deactivation cleanup, and MCP drawer command dispatch into a single `useResourceDrawerHost` composable across Library, Gallery, and Map pages, enforcing strict preview/detail mutual exclusion.
+- 10de938: Add per-section "Restore defaults" controls to settings, batch resource delete and restore APIs with microtask-batched frontend execution, native macOS Login Items registration via SMAppService with legacy LaunchAgent migration, more varied multi-star system rotation with an optimized star-map kinematics path, and browser-kit storage for persisted gallery preferences.
+- 9cf604d: Convert `SettingsDialog` to a controlled `v-model:open` / `v-model:tab` / `v-model:library-sub-page` component with `AppLayout` as the single source of truth, removing the dual-sequence navigation handshake flags and synchronous echo watchers.
+- b37dac1: Switch the settings dialog "恢复默认" buttons to left-aligned grey `web-ui-button` (`variant="ghost"`) inside the white card container, rename the advanced filter drawer tag section copy to "标签筛选" and "仅筛选无标签", and nest the untagged toggle inside the collapsible tag filter card while collapsing only the inner tag selection controls when untagged-only is enabled.
+- a37fa15: Rename Appearance resource font-size labels to "文字大小" (Text Size) and "代码大小" (Code Size), narrow both `web-ui-input-number` controls to `120px`, and move the "恢复默认" reset icon from `prefix` to `suffix` on both General and Appearance tabs.
+- 20f5f8c: Render the Settings dialog bottom "Restore defaults" button directly as a ghost button with `fluent:arrow-reset-20-filled` prefix icon (removing the outer card wrapper), and merge video thumbnail random-frame capture into the renamed "资源" (Resources) group in the Appearance tab.
+- 2784687: Halve the interweave starmap galactic spiral arm rotation speed (`-0.025` to `-0.0125` rad/s) and increase per-star angular speed differentiation within multi-star systems by raising inner cluster speeds and linear speed budgets, preserving node speed jitter under linear caps, assigning independent clockwise/counter-clockwise spin directions to inner clusters, and enhancing leaf star tangential/radial wobble without regressing 10k-scale layout or per-frame kinematics performance.
+
 ## 0.4.0
 
 ### Minor Changes
