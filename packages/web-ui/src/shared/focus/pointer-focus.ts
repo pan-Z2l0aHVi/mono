@@ -5,13 +5,40 @@
  * 仍可能让 `:focus-visible` 命中新聚焦元素，导致点击打开/关闭 drawer、dialog、context-menu、
  * dropdown、popover 时自动出现 focus ring。这里记录最近一次指针输入，并在 focusin 时沿
  * `composedPath()` 穿透 Shadow DOM 为实际聚焦元素及其所有宿主打上 `data-wui-pointer-focus`
- * 标记；组件样式与 Light DOM 规则用该标记抑制 focus ring，导航/上下文键（Tab/方向键/Enter/
- * Space/Home/End/PageUp/PageDown/ContextMenu/Shift+F10）会清除标记并恢复可见。
+ * 标记；组件样式与 Light DOM 规则用该标记抑制 focus ring，排除纯修饰键/锁键、Escape、
+ * Ctrl/Meta/Alt 组合键及媒体键后的有效键盘输入（含 Shift+F10、普通字符/编辑/功能键及
+ * Unidentified）会清除标记并恢复可见。
  */
 
 import { canUseDOM } from '@greypan/browser-kit/env'
 
 const POINTER_FOCUS_WINDOW_MS = 1000
+
+const IGNORED_KEYBOARD_MODALITY_KEYS = new Set([
+  // 纯修饰键
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'AltGraph',
+  'OS',
+  'Super',
+  'Hyper',
+  'Fn',
+  'Symbol',
+  // 锁键
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'FnLock',
+  'SymbolLock',
+  // Escape：指针打开浮层后按 Escape 关闭不应切回键盘态，避免归还焦点时闪现焦点环
+  'Escape',
+  // 媒体音量兼容键名
+  'VolumeUp',
+  'VolumeDown',
+  'VolumeMute'
+])
 
 export type FocusModality = 'pointer' | 'keyboard'
 
@@ -74,19 +101,21 @@ function syncPointerFocusForTarget(focused: EventTarget | null) {
   }
 }
 
+function isMediaKey(key: string): boolean {
+  return key.startsWith('Media') || key.startsWith('Audio')
+}
+
+function shouldSwitchToKeyboardModality(event: KeyboardEvent): boolean {
+  const { key } = event
+  if (!key) return false
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  if (IGNORED_KEYBOARD_MODALITY_KEYS.has(key)) return false
+  if (isMediaKey(key)) return false
+  return true
+}
+
 function onKeyDown(event: KeyboardEvent) {
-  if (
-    event.key === 'Tab' ||
-    event.key.startsWith('Arrow') ||
-    event.key === 'Enter' ||
-    event.key === ' ' ||
-    event.key === 'Home' ||
-    event.key === 'End' ||
-    event.key === 'PageUp' ||
-    event.key === 'PageDown' ||
-    event.key === 'ContextMenu' ||
-    (event.key === 'F10' && event.shiftKey)
-  ) {
+  if (shouldSwitchToKeyboardModality(event)) {
     markKeyboard()
     clearAllPointerFocusMarks()
   }
@@ -98,7 +127,7 @@ function onFocusIn(event: FocusEvent) {
 }
 
 /**
- * 读取当前输入模态：近期（1000ms 内）发生过指针交互且未被导航/上下文键清除时返回 `'pointer'`，
+ * 读取当前输入模态：近期（1000ms 内）发生过指针交互且未被有效键盘输入清除时返回 `'pointer'`，
  * 否则返回 `'keyboard'`。用于弹出层打开瞬间快照会话模态。
  */
 export function getCurrentFocusModality(): FocusModality {
@@ -122,7 +151,7 @@ export function syncPointerFocusForActiveElement(): void {
  * 在同步关闭/归还焦点回调期间临时绕过 1000ms 时间窗，强制将本次归还的焦点元素及其宿主链
  * 标记为 `data-wui-pointer-focus="true"`。
  *
- * 支持嵌套重入与异常安全释放；不修改全局 `pointerActive`，下一次导航/上下文键或非指针
+ * 支持嵌套重入与异常安全释放；不修改全局 `pointerActive`，下一次有效键盘输入或非指针
  * `focusin` 会立即清除标记。
  */
 export function runWithPointerFocusSuppressed<T>(fn: () => T): T {
@@ -141,10 +170,10 @@ export function runWithPointerFocusSuppressed<T>(fn: () => T): T {
 /**
  * 按打开会话模态与当前指针态决定是否抑制焦点环，并执行归还焦点/关闭回调。
  *
- * 仅当打开模态为 `'pointer'` 且未被后续导航/上下文键切回键盘态（`pointerActive` 仍为 true，
- * 不受 1000ms 时间窗限制，确保指针打开超过 1000ms 后按 Escape 关闭仍不显示焦点环）时施加抑制；
- * 若用户在指针打开浮层后改用 Tab / 方向键 / Enter / Space 等切换为键盘交互再关闭，
- * 则保留正常的 `:focus-visible` 焦点环。
+ * 仅当打开模态为 `'pointer'` 且未被后续有效键盘输入切回键盘态（`pointerActive` 仍为 true，
+ * 不受 1000ms 时间窗限制，确保指针打开超过 1000ms 后按 Escape 或非导航系统键关闭仍不显示
+ * 焦点环）时施加抑制；若用户在指针打开浮层后改用普通字符、编辑、功能或导航键切换为键盘交互
+ * 再关闭，则保留正常的 `:focus-visible` 焦点环。
  */
 export function runWithRestoredFocusModality<T>(modality: FocusModality | undefined, fn: () => T): T {
   if (modality === 'pointer' && pointerActive) {
