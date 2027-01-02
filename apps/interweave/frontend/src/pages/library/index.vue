@@ -67,12 +67,25 @@ const store = useLibraryStore()
 
 // 记住整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
 // 离开前锁定位置（早于 KeepAlive 摘除 DOM 导致短页把 scrollY 归零），再次激活或重挂后恢复。
+const SCROLL_RECORD_THROTTLE_MS = 120
 let isLibraryActive = true
 let restoreScrollFrame = 0
+let recordScrollTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRecordLibraryScrollTimer() {
+  if (recordScrollTimer !== null) {
+    clearTimeout(recordScrollTimer)
+    recordScrollTimer = null
+  }
+}
 
 function recordLibraryScroll() {
-  if (!isLibraryActive) return
-  store.scrollY = window.scrollY
+  if (!isLibraryActive || recordScrollTimer !== null) return
+  recordScrollTimer = setTimeout(() => {
+    recordScrollTimer = null
+    if (!isLibraryActive) return
+    store.scrollY = window.scrollY
+  }, SCROLL_RECORD_THROTTLE_MS)
 }
 
 function scheduleRestoreLibraryScroll() {
@@ -93,6 +106,7 @@ function scheduleRestoreLibraryScroll() {
 }
 
 onBeforeRouteLeave(() => {
+  clearRecordLibraryScrollTimer()
   if (isLibraryActive) store.scrollY = window.scrollY
   isLibraryActive = false
   batchTagsDialog.closeOnLeave()
@@ -100,6 +114,8 @@ onBeforeRouteLeave(() => {
 })
 
 onDeactivated(() => {
+  clearRecordLibraryScrollTimer()
+  if (isLibraryActive) store.scrollY = window.scrollY
   isLibraryActive = false
   batchTagsDialog.closeOnLeave()
   exitSelectionMode()
@@ -115,6 +131,7 @@ onActivated(() => {
 })
 
 onScopeDispose(() => {
+  clearRecordLibraryScrollTimer()
   window.removeEventListener('scroll', recordLibraryScroll)
   if (restoreScrollFrame) {
     cancelAnimationFrame(restoreScrollFrame)

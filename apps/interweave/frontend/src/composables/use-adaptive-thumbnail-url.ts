@@ -30,6 +30,8 @@ export interface UseAdaptiveThumbnailOptions {
   sourceHeight?: MaybeRefOrGetter<number | undefined>
   version?: MaybeRefOrGetter<number | undefined>
   skip?: MaybeRefOrGetter<boolean>
+  /** 固定尺寸缩略图可关闭 ResizeObserver 与挂载期 DOM 尺寸读取，直接使用 fallbackWidth/fallbackHeight 计算档位（默认 true，仅在初始化时读取）。 */
+  observeResize?: boolean
   debounceMs?: number
   onLoad?: (loaded: LoadedAdaptiveThumbnail) => void
   onError?: () => void
@@ -191,6 +193,7 @@ export function resetAdaptiveThumbnailGlobalsForTest() {
 
 export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
   const debounceMs = options.debounceMs ?? 150
+  const observeResize = options.observeResize ?? true
 
   retainDprObserver()
 
@@ -286,38 +289,40 @@ export function useAdaptiveThumbnailUrl(options: UseAdaptiveThumbnailOptions) {
     }
   )
 
-  // 监听 targetRef 绑定共享 ResizeObserver
+  // 监听 targetRef 绑定共享 ResizeObserver（固定尺寸缩略图可通过 observeResize: false 跳过 DOM 尺寸读取与观察）
   let observedEl: HTMLElement | null = null
-  watch(
-    options.targetRef,
-    el => {
-      if (observedEl) {
-        unobserveElementResize(observedEl)
-        observedEl = null
-      }
-      measuredSize.value = null
-      if (el) {
-        observedEl = el
-        if (el.clientWidth > 0 && el.clientHeight > 0) {
-          measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
+  if (observeResize) {
+    watch(
+      options.targetRef,
+      el => {
+        if (observedEl) {
+          unobserveElementResize(observedEl)
+          observedEl = null
         }
-        observeElementResize(el, (width, height) => {
-          if (width <= 0 || height <= 0) return
-          measuredSize.value = { width, height }
-          scheduleTierRecompute()
-        })
-      }
-    },
-    { flush: 'post', immediate: true }
-  )
+        measuredSize.value = null
+        if (el) {
+          observedEl = el
+          if (el.clientWidth > 0 && el.clientHeight > 0) {
+            measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
+          }
+          observeElementResize(el, (width, height) => {
+            if (width <= 0 || height <= 0) return
+            measuredSize.value = { width, height }
+            scheduleTierRecompute()
+          })
+        }
+      },
+      { flush: 'post', immediate: true }
+    )
 
-  onMounted(() => {
-    const el = options.targetRef.value
-    if (el && el.clientWidth > 0 && el.clientHeight > 0) {
-      measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
-      recomputeTierImmediate()
-    }
-  })
+    onMounted(() => {
+      const el = options.targetRef.value
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        measuredSize.value = { width: el.clientWidth, height: el.clientHeight }
+        recomputeTierImmediate()
+      }
+    })
+  }
 
   // 双槽位 A/B 状态机
   const slots = ref<[ThumbnailSlotState, ThumbnailSlotState]>([

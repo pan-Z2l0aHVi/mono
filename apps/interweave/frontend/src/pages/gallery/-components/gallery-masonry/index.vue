@@ -342,14 +342,7 @@ useEditorFocusRestore(() => props.editingNameKey ?? null, {
       :class="{ 'pointer-events-none': isScrolling && !selectionMode && !editingNameKey }"
       @pointerdown="event => sweep.handlePointerDown(event)"
     >
-      <WindowMasonry
-        v-if="lanes !== null"
-        :data="resources"
-        :lanes="lanes"
-        :gap="GAP"
-        :buffer-size="320"
-        @scroll="markScrolling"
-      >
+      <WindowMasonry v-if="lanes !== null" :data="resources" :lanes="lanes" :gap="GAP" :buffer-size="320">
         <template #default="{ item }">
           <GalleryCard
             :key="item.id"

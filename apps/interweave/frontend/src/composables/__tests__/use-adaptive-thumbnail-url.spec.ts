@@ -386,4 +386,54 @@ describe('useAdaptiveThumbnailUrl', () => {
       host.remove()
     }
   })
+
+  it('observeResize: false 时不注册 ResizeObserver 也不读 DOM 尺寸，且档位与 URL 一致', async () => {
+    let api!: ReturnType<typeof useAdaptiveThumbnailUrl>
+    const elRef = ref<HTMLElement | null>(null)
+    const fallbackEdge = ref(40)
+    const clientWidthGetter = vi.fn<() => number>(() => 40)
+    const clientHeightGetter = vi.fn<() => number>(() => 40)
+
+    const Comp = defineComponent({
+      setup() {
+        api = useAdaptiveThumbnailUrl({
+          targetRef: elRef,
+          baseUrl: '/resource-thumbnail/fixed-row',
+          fallbackWidth: fallbackEdge,
+          fallbackHeight: fallbackEdge,
+          observeResize: false
+        })
+        return () => h('div')
+      }
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const targetEl = document.createElement('div')
+    Object.defineProperty(targetEl, 'clientWidth', { configurable: true, get: clientWidthGetter })
+    Object.defineProperty(targetEl, 'clientHeight', { configurable: true, get: clientHeightGetter })
+    host.append(targetEl)
+    elRef.value = targetEl
+
+    const app = createApp(Comp)
+    app.mount(host)
+
+    try {
+      await nextTick()
+      expect(MockResizeObserver.instances).toHaveLength(0)
+      expect(clientWidthGetter).not.toHaveBeenCalled()
+      expect(clientHeightGetter).not.toHaveBeenCalled()
+      expect(api.sizeTier.value).toBe(80)
+      expect(api.targetUrl.value).toBe('/resource-thumbnail/fixed-row?size=80')
+
+      // fallback 变化时仍会立即更新档位（500px 落入 640 档位）
+      fallbackEdge.value = 500
+      await nextTick()
+      expect(api.sizeTier.value).toBe(640)
+      expect(api.targetUrl.value).toBe('/resource-thumbnail/fixed-row?size=640')
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
 })

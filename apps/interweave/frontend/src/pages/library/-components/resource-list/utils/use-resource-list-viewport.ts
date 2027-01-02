@@ -1,5 +1,5 @@
 import type { WindowVirtualizer } from 'virtua/vue'
-import { computed, onBeforeUnmount, onMounted, ref, type Ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, type Ref, watch } from 'vue'
 
 import { useEditorFocusRestore } from '@/composables/use-editor-focus-restore'
 import type { ResourceView } from '@/stores/library'
@@ -21,8 +21,8 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
    * 把「列表内偏移」换算成文档坐标用的。
    *
    * 量的是 getBoundingClientRect().top 加当前 window.scrollY——rect.top 是视口坐标，
-   * 文档坐标要加上已经滚过的那一段。同时听 ResizeObserver、window resize 与 scroll：
-   * header 变高时包裹层位置跟着变，scroll 时 rect.top 与 scrollY 同步变化。
+   * 文档坐标要加上已经滚过的那一段。纯滚动时 rect.top 与 scrollY 等量反相变化、和值恒定，
+   * 因此仅监听 ResizeObserver 与 window resize，不在 scroll 热路径上重复读几何。
    */
   const listOffset = ref(0)
   // 懒建：模块顶层 new ResizeObserver 会早于测试的 stubLayout 执行，那一刻 jsdom 还没有这个全局。
@@ -48,10 +48,12 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
 
   watch(listSizerRef, (sizer, previous) => {
     if (previous && listOffsetObserver) listOffsetObserver.unobserve(previous)
-    if (!sizer) return
+    if (!sizer) {
+      window.removeEventListener('resize', scheduleListOffsetMeasure)
+      return
+    }
     listOffsetObserver ??= new ResizeObserver(scheduleListOffsetMeasure)
     listOffsetObserver.observe(sizer)
-    window.addEventListener('scroll', scheduleListOffsetMeasure, { passive: true })
     window.addEventListener('resize', scheduleListOffsetMeasure)
     measureListOffset()
   })
@@ -59,7 +61,6 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
   onBeforeUnmount(() => {
     listOffsetObserver?.disconnect()
     listOffsetObserver = null
-    window.removeEventListener('scroll', scheduleListOffsetMeasure)
     window.removeEventListener('resize', scheduleListOffsetMeasure)
     if (listOffsetFrame) cancelAnimationFrame(listOffsetFrame)
   })
@@ -107,10 +108,45 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
     selector: ''
   })
 
-  watch(editingIndex, clampEditingRowIntoView, { immediate: true })
-  watch(rowsRef, () => clampEditingRowIntoView(), { immediate: true })
-  onMounted(() => window.addEventListener('scroll', clampEditingRowIntoView, { passive: true }))
-  onBeforeUnmount(() => window.removeEventListener('scroll', clampEditingRowIntoView))
+  let isViewportActive = true
+  let clampScrollBound = false
+  function syncClampScrollListener(active: boolean) {
+    if (active && !clampScrollBound) {
+      window.addEventListener('scroll', clampEditingRowIntoView, { passive: true })
+      clampScrollBound = true
+    } else if (!active && clampScrollBound) {
+      window.removeEventListener('scroll', clampEditingRowIntoView)
+      clampScrollBound = false
+    }
+  }
+
+  watch(
+    editingIndex,
+    index => {
+      syncClampScrollListener(isViewportActive && index >= 0)
+      if (isViewportActive) clampEditingRowIntoView()
+    },
+    { immediate: true }
+  )
+  watch(
+    rowsRef,
+    () => {
+      if (isViewportActive) clampEditingRowIntoView()
+    },
+    { immediate: true }
+  )
+  onActivated(() => {
+    isViewportActive = true
+    syncClampScrollListener(editingIndex.value >= 0)
+  })
+  onDeactivated(() => {
+    isViewportActive = false
+    syncClampScrollListener(false)
+  })
+  onBeforeUnmount(() => {
+    isViewportActive = false
+    syncClampScrollListener(false)
+  })
 
   return {
     scrollIndexIntoView

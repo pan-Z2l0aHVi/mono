@@ -258,7 +258,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
           :buffer-size="VIRTUAL_BUFFER"
         >
           <template #default="{ item: resource, index }">
-            <div :key="resource.id" class="pointer-events-auto">
+            <div :key="resource.id" class="pointer-events-auto [contain:layout_style]">
               <ResourceRow
                 :resource="resource"
                 :media-url="resource.preferred?.mediaUrl ?? null"
@@ -266,7 +266,7 @@ function handleRenameChange(resource: ResourceView, event: WebUiEvent<WebUiEdita
                 :index="index"
                 :total="resources.length"
                 :active="!selectionMode && activeResourceId === resource.id"
-                :checked="checkedIds.includes(resource.id)"
+                :checked="checkedSet.has(resource.id)"
                 :checked-above="checkedAbove(index)"
                 :checked-below="checkedBelow(index)"
                 :selection-mode="selectionMode"

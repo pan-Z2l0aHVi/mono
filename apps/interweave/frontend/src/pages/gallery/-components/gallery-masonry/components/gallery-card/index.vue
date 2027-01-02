@@ -409,7 +409,7 @@ const mediaBadgeClass =
     ref="cardRef"
     data-gallery-card
     :data-resource-id="resource.id"
-    class="group relative w-full min-w-0 cursor-default select-none rounded-[18px]"
+    class="group relative w-full min-w-0 cursor-default select-none rounded-[18px] [contain:layout_style]"
     @click="handleCardClick"
     @contextmenu.prevent.stop="handleCardContextMenu"
     @pointerenter="handlePointerEnter"

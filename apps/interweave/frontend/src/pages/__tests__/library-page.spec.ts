@@ -1878,7 +1878,9 @@ describe('LibraryPage：拷贝资源与滚动位置记忆', () => {
     try {
       window.scrollTo({ top: 360 })
       expect(window.scrollY).toBe(360)
-      routeLeaveGuards.at(-1)?.()
+      // 滚动热路径节流写入，不会在每次 scroll 同步写 Pinia；离页瞬间须同步写入精确 scrollY
+      expect(useLibraryStore(sharedPinia).scrollY).toBe(0)
+      for (const guard of routeLeaveGuards) guard()
       expect(useLibraryStore(sharedPinia).scrollY).toBe(360)
     } finally {
       await first.close()
