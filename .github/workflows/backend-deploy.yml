@@ -152,11 +152,7 @@ jobs:
           done
 
           # smoke_url must be a bare HTTPS origin; the path is fixed by the runner (/health/live).
-          SMOKE_URL="$(printf '%s' "$INPUT_SMOKE_URL" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$#')"
-          if [ -n "$SMOKE_URL" ] && ! [[ "$SMOKE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
-            echo "::error::smoke_url must be an HTTPS origin such as https://api.example.com (no path, query or wildcard); got '${INPUT_SMOKE_URL}'"
-            exit 1
-          fi
+          SMOKE_URL="$(INPUT_SMOKE_URL="$INPUT_SMOKE_URL" bash .github/scripts/normalize-smoke-url.sh)" || exit 1
 
           echo "specs=${DEPLOY_SPECS[*]}" >> "$GITHUB_OUTPUT"
           echo "skip-config-sync=${INPUT_SKIP_CONFIG_SYNC}" >> "$GITHUB_OUTPUT"

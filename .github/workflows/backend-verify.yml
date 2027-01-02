@@ -9,6 +9,7 @@ on:
       - '.github/workflows/backend-images.yml'
       - '.github/workflows/backend-deploy.yml'
       - '.github/scripts/backend-deploy-dry-run.sh'
+      - '.github/scripts/normalize-smoke-url.sh'
       # Covers deploy/ scripts, compose and nginx files; contract tests under
       # deploy/ intentionally still trigger resolve (paths filters use `!` as
       # exclusion, not re-inclusion), while DEPLOY_FILES in resolve excludes
@@ -68,7 +69,7 @@ jobs:
           }
 
           # Verify deploy script syntax and production compose schema/env interpolation.
-          for script in deploy/scripts/deploy-remote.sh deploy/scripts/deploy-runner.sh deploy/scripts/bootstrap-host.sh .github/scripts/backend-deploy-dry-run.sh; do
+          for script in deploy/scripts/deploy-remote.sh deploy/scripts/deploy-runner.sh deploy/scripts/bootstrap-host.sh .github/scripts/backend-deploy-dry-run.sh .github/scripts/normalize-smoke-url.sh; do
             bash -n "$script"
           done
           docker compose --env-file deploy/.env.example -f deploy/compose.yaml config -q
