@@ -490,7 +490,7 @@ export function isUIFilterCommandEvent(value: unknown): value is UIFilterCommand
 
   switch (cmd.action) {
     case 'apply':
-      if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery') return false
+      if (cmd.targetView !== 'library' && cmd.targetView !== 'gallery' && cmd.targetView !== 'all') return false
       if (
         cmd.criteria !== undefined &&
         cmd.criteria !== null &&

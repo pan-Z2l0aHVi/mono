@@ -78,6 +78,7 @@ describe('isUIFilterCommandEvent（MCP UI 控制指令载荷守卫）', () => {
     ).toBe(true)
     expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'gallery', criteria: null })).toBe(true)
     expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'gallery' })).toBe(true)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'all' })).toBe(true)
 
     expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'library' })).toBe(true)
     expect(isUIFilterCommandEvent({ ...header, action: 'clear', targetView: 'gallery', resetKind: true })).toBe(true)
@@ -168,8 +169,9 @@ describe('isUIFilterCommandEvent（MCP UI 控制指令载荷守卫）', () => {
   })
 
   it('拒绝各 action 下不满足契约的字段取值', () => {
-    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'all' })).toBe(false)
     expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'map' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'settings' })).toBe(false)
+    expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: '' })).toBe(false)
     expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'library', criteria: [] })).toBe(false)
     expect(isUIFilterCommandEvent({ ...header, action: 'apply', targetView: 'library', criteria: 'bad' })).toBe(false)
 
