@@ -95,7 +95,10 @@ func (s *Library) AddSource(
 		probe:      outcome,
 		beforeTx:   beforeTx,
 		afterTx: func(tx *sql.Tx, _ int64) error {
-			return s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID)
+			if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resourceID); err != nil {
+				return err
+			}
+			return s.extStore.MarkUserEditedIfExtension(ctx, tx, resourceID)
 		},
 	}
 	if emptyOnlySourceID != "" {
@@ -195,6 +198,7 @@ func (s *Library) ReplaceSourceWithOptions(
 	var detachedFolderIDs []string
 	var displacedResourceIDs []string
 	var displacedSourceIDs []string
+	var sourceChangedEvents []SourceChangedHookEvent
 	fpStore := storage.FingerprintStore{}
 
 	if _, err := s.ingest.write(ctx, ingestWrite{
@@ -244,6 +248,22 @@ func (s *Library) ReplaceSourceWithOptions(
 				if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, c.ID, c.ResourceID, now); err != nil {
 					return err
 				}
+				if extScopes, sErr := s.extStore.ListScopesBySource(ctx, tx, c.ID); sErr != nil {
+					return sErr
+				} else if len(extScopes) > 0 {
+					if err := s.extStore.DeleteScopesBySource(ctx, tx, c.ID); err != nil {
+						return err
+					}
+					sourceChangedEvents = append(sourceChangedEvents, SourceChangedHookEvent{
+						Action:     "replaced",
+						ResourceID: c.ResourceID,
+						SourceID:   c.ID,
+						Scopes:     extScopes,
+					})
+				}
+				if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, c.ResourceID); err != nil {
+					return err
+				}
 				if count > 1 {
 					if err := s.sources.Delete(ctx, tx, c.ID); err != nil {
 						return err
@@ -274,6 +294,22 @@ func (s *Library) ReplaceSourceWithOptions(
 				}
 			}
 			if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, sourceID, existing.ResourceID, now); err != nil {
+				return err
+			}
+			if extScopes, sErr := s.extStore.ListScopesBySource(ctx, tx, sourceID); sErr != nil {
+				return sErr
+			} else if len(extScopes) > 0 {
+				if err := s.extStore.DeleteScopesBySource(ctx, tx, sourceID); err != nil {
+					return err
+				}
+				sourceChangedEvents = append(sourceChangedEvents, SourceChangedHookEvent{
+					Action:     "replaced",
+					ResourceID: existing.ResourceID,
+					SourceID:   sourceID,
+					Scopes:     extScopes,
+				})
+			}
+			if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, existing.ResourceID); err != nil {
 				return err
 			}
 			link, ok, err := s.sync.GetSourceLink(ctx, tx, sourceID)
@@ -318,6 +354,9 @@ func (s *Library) ReplaceSourceWithOptions(
 		ResourceIDs: changedResourceIDs,
 		Origin:      origin,
 	})
+	for _, ev := range sourceChangedEvents {
+		s.emitSourceChanged(ctx, ev)
+	}
 
 	currentView, err := s.GetResource(ctx, existing.ResourceID)
 	if err != nil {
@@ -471,6 +510,7 @@ func (s *Library) SetPreferredSource(ctx context.Context, resourceID string, sou
 func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...MutationOption) (*ResourceView, error) {
 	var resourceID string
 	var affectedFolderID string
+	var extScopes []storage.ExtensionResourceScopeModel
 	now := time.Now().UnixMilli()
 	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		src, err := s.sources.Get(ctx, tx, sourceID)
@@ -502,6 +542,18 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 		}
 
 		if err := s.tombstoneAndUnbindRSSSourceTx(ctx, tx, sourceID, src.ResourceID, now); err != nil {
+			return err
+		}
+		extScopes, err = s.extStore.ListScopesBySource(ctx, tx, sourceID)
+		if err != nil {
+			return err
+		}
+		if len(extScopes) > 0 {
+			if err := s.extStore.DeleteScopesBySource(ctx, tx, sourceID); err != nil {
+				return err
+			}
+		}
+		if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, src.ResourceID); err != nil {
 			return err
 		}
 		if err := s.sources.Delete(ctx, tx, sourceID); err != nil {
@@ -536,6 +588,14 @@ func (s *Library) RemoveSource(ctx context.Context, sourceID string, opts ...Mut
 		ResourceIDs: []string{resourceID},
 		Origin:      resolveMutationOrigin(opts),
 	})
+	if len(extScopes) > 0 {
+		s.emitSourceChanged(ctx, SourceChangedHookEvent{
+			Action:     "removed",
+			ResourceID: resourceID,
+			SourceID:   sourceID,
+			Scopes:     extScopes,
+		})
+	}
 	return s.GetResource(ctx, resourceID)
 }
 

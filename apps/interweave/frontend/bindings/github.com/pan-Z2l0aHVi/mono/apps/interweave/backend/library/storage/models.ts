@@ -17,6 +17,7 @@ export enum IngestionOrigin {
     IngestionOriginManual = "manual",
     IngestionOriginSyncFolder = "sync_folder",
     IngestionOriginRSS = "rss",
+    IngestionOriginExtension = "extension",
 };
 
 /**

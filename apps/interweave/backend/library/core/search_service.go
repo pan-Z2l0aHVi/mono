@@ -49,6 +49,7 @@ type SearchResourcesQuery struct {
 	SourceTypePreferredOnly bool
 	Origin                  storage.IngestionOrigin
 	Origins                 []storage.IngestionOrigin // 可选多选入库方式，与 Origin 取去重并集
+	ExtensionID             string                    // 可选按扩展 ID 精确过滤
 	Available               *bool
 	GalleryOnly             bool
 	ResourceIDs             []string
@@ -363,6 +364,7 @@ type NormalizedSearchQuery struct {
 	SourceType   storage.SourceType
 	Origin       storage.IngestionOrigin
 	Origins      []storage.IngestionOrigin
+	ExtensionID  string
 	Available    *bool
 	ResourceIDs  []string
 	SortBy       string
@@ -483,6 +485,7 @@ func NormalizeSearchQuery(query SearchResourcesQuery) (NormalizedSearchQuery, er
 		SourceType:   sourceType,
 		Origin:       normalizedOrigin,
 		Origins:      normalizedOrigins,
+		ExtensionID:  strings.TrimSpace(query.ExtensionID),
 		Available:    avail,
 		ResourceIDs:  normalizedResourceIDs,
 		SortBy:       sortBy,
@@ -539,6 +542,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
 			IngestionOrigin:         norm.Origin,
 			IngestionOrigins:        norm.Origins,
+			ExtensionID:             norm.ExtensionID,
 			Available:               query.Available,
 			SortColumn:              sortBy,
 			SortDesc:                sortDesc,
@@ -582,6 +586,7 @@ func (s *Library) SearchResources(ctx context.Context, query SearchResourcesQuer
 			SourceTypePreferredOnly: query.SourceTypePreferredOnly,
 			IngestionOrigin:         norm.Origin,
 			IngestionOrigins:        norm.Origins,
+			ExtensionID:             norm.ExtensionID,
 			Available:               sqlAvailable,
 			SortColumn:              sqlSortCol,
 			SortDesc:                sortDesc,

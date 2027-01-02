@@ -51,6 +51,7 @@ const (
 	IngestionOriginManual     = storage.IngestionOriginManual
 	IngestionOriginSyncFolder = storage.IngestionOriginSyncFolder
 	IngestionOriginRSS        = storage.IngestionOriginRSS
+	IngestionOriginExtension  = storage.IngestionOriginExtension
 )
 
 // RSSFeedStatus 是 RSS 订阅的健康状态闭集。
@@ -178,7 +179,7 @@ type ResourceDTO struct {
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
 	// Manual 区分用户手动导入（true）与目录自动同步导入（false）。
 	Manual bool `json:"manual"`
-	// IngestionOrigin 标识资源入库方式：manual | sync_folder | rss。
+	// IngestionOrigin 标识资源入库方式：manual | sync_folder | rss | extension。
 	IngestionOrigin IngestionOrigin `json:"ingestion_origin"`
 	Note            string          `json:"note"`
 	CreatedAt       int64           `json:"created_at"`

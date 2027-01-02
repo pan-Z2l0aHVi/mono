@@ -198,6 +198,9 @@ func (s *Library) BatchAddTagsToResources(
 				if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resID); err != nil {
 					return err
 				}
+				if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, resID); err != nil {
+					return err
+				}
 			}
 			if resourceChanged {
 				touchedIDs = append(touchedIDs, resID)
@@ -291,6 +294,9 @@ func (s *Library) BatchRemoveTagsFromResources(
 			}
 			if resourceTouched {
 				if err := s.rss.MarkUserEditedIfRSS(ctx, tx, resID); err != nil {
+					return err
+				}
+				if err := s.extStore.MarkUserEditedIfExtension(ctx, tx, resID); err != nil {
 					return err
 				}
 				touchedIDs = append(touchedIDs, resID)

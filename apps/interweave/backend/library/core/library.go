@@ -14,10 +14,11 @@ import (
 type MutationOrigin string
 
 const (
-	MutationOriginGUI  MutationOrigin = "gui"
-	MutationOriginMCP  MutationOrigin = "mcp"
-	MutationOriginSync MutationOrigin = "sync"
-	MutationOriginRSS  MutationOrigin = "rss"
+	MutationOriginGUI       MutationOrigin = "gui"
+	MutationOriginMCP       MutationOrigin = "mcp"
+	MutationOriginSync      MutationOrigin = "sync"
+	MutationOriginRSS       MutationOrigin = "rss"
+	MutationOriginExtension MutationOrigin = "extension"
 )
 
 // LibraryChangeScope 描述粗粒度 library:changed 事件的影响范围。
@@ -119,16 +120,20 @@ type PendingPreviewStore interface {
 // Library 聚合资源库核心领域规则（Resource、Source、Tag、Map 与找回扫描）。
 // 存储实现留在 storage，监听协调由 watch 通过窄接口接入。
 type Library struct {
-	db         *storage.DB
-	ingest     *ingestion
-	views      viewAssembler
-	resources  storage.ResourceStore
-	sources    storage.SourceStore
-	tags       storage.TagStore
-	taggings   storage.TaggingStore
-	mapQueries storage.MapStore
-	sync       storage.SyncStore
-	rss        storage.RSSStore
+	db             *storage.DB
+	ingest         *ingestion
+	views          viewAssembler
+	resources      storage.ResourceStore
+	sources        storage.SourceStore
+	tags           storage.TagStore
+	taggings       storage.TaggingStore
+	mapQueries     storage.MapStore
+	sync           storage.SyncStore
+	rss            storage.RSSStore
+	extStore       storage.ExtensionStore
+	hooksMu        sync.RWMutex
+	nextHookID     uint64
+	lifecycleHooks map[uint64]LifecycleHooks
 	// indexSync、previews、onLibraryChanged、safeFetcher 与 protectedDirs 只在装配期注入一次（runtime.go），运行期只读。
 	indexSync              SourceIndexSync
 	previews               PendingPreviewStore
@@ -154,14 +159,15 @@ type Library struct {
 // NewLibrary 构造核心资源库领域服务，保持领域规则与持久化实现解耦。
 func NewLibrary(db *storage.DB, fetcher *remote.Fetcher) *Library {
 	lib := &Library{
-		db:         db,
-		ingest:     newIngestion(db, fetcher),
-		views:      viewAssembler{},
-		resources:  storage.ResourceStore{},
-		sources:    storage.SourceStore{},
-		tags:       storage.TagStore{},
-		taggings:   storage.TaggingStore{},
-		mapQueries: storage.MapStore{},
+		db:             db,
+		ingest:         newIngestion(db, fetcher),
+		views:          viewAssembler{},
+		resources:      storage.ResourceStore{},
+		sources:        storage.SourceStore{},
+		tags:           storage.TagStore{},
+		taggings:       storage.TaggingStore{},
+		mapQueries:     storage.MapStore{},
+		lifecycleHooks: make(map[uint64]LifecycleHooks),
 	}
 	lib.recovery = NewRecoveryScanRunner(lib.ScanRecovery)
 	lib.hashBackfill = NewHashBackfillRunner(lib.ingest.fingerprints.BackfillMissingHashes)
