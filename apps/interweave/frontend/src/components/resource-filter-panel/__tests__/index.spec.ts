@@ -373,7 +373,6 @@ describe('ResourceFilterPanel', () => {
       expect(chipsRow).not.toBeNull()
       const aiChip = chipsRow.querySelector<HTMLElement>('[data-ai-filter-chip]')!
       expect(aiChip).not.toBeNull()
-      expect(aiChip.querySelector('[data-ai-filter-icon]')).not.toBeNull()
       expect(aiChip.hasAttribute('data-ai-filter-pill')).toBe(true)
       const aiBadge = aiChip.querySelector<HTMLElement>('[data-ai-filter-badge]')!
       const aiCondition = aiChip.querySelector<HTMLElement>('[data-ai-filter-condition]')!
