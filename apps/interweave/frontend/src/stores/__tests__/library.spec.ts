@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { isProxy } from 'vue'
 
+import { extractSourceFormat } from '@/utils/library/format'
+
 import type {
   ResourceDTO,
   SourceDTO
@@ -772,5 +774,64 @@ describe('useLibraryStore（Pinia 集成）', () => {
     expect(store.allTagNames).toEqual(['gamma'])
     expect(store.availableFormats).toEqual(['webp'])
     expect(store.protectedTagNames).toEqual({})
+  })
+
+  it('applySourceAvailability 浅拷贝替换后驱动 filteredResources 可用性过滤与 sizeBytes 排序', () => {
+    const store = useLibraryStore()
+    store.setResources([
+      dto({ id: 'r1', title: 'Alpha', size_bytes: 100 }),
+      dto({
+        id: 'r2',
+        title: 'Beta',
+        size_bytes: 200,
+        sources: [
+          {
+            id: 's2',
+            resource_id: 'r2',
+            type: SourceType.SourceTypeFile,
+            location: '/tmp/beta.png',
+            available: true,
+            is_preferred: true,
+            order_index: 0
+          }
+        ]
+      })
+    ])
+
+    store.filterAvailability = 'available'
+    store.setSort('sizeBytes')
+    store.setSortDirection('desc')
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2', 'r1'])
+
+    const before = store.resources[0]!
+    store.applySourceAvailability('s1', true, 500)
+    expect(store.resources[0]).not.toBe(before)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r1', 'r2'])
+
+    store.applySourceAvailability('s1', false, 500)
+    expect(store.filteredResources.map(r => r.id)).toEqual(['r2'])
+  })
+
+  it('extractSourceFormat 覆盖目录带点、隐藏文件、尾点、反斜杠路径与非法 URL 边界', () => {
+    const make = (type: 'file' | 'url', location: string) => ({
+      preferred: {
+        id: 's1',
+        type,
+        location,
+        available: true,
+        isPreferred: true,
+        orderIndex: 0,
+        mediaUrl: null,
+        thumbnailUrl: null,
+        metadata: null
+      }
+    })
+    expect(extractSourceFormat(make('file', '/dir.v1/README'))).toBe('')
+    expect(extractSourceFormat(make('file', '/workspace/.env'))).toBe('')
+    expect(extractSourceFormat(make('file', '/workspace/file.'))).toBe('')
+    expect(extractSourceFormat(make('file', 'C:\\pics\\hero.PNG'))).toBe('png')
+    expect(extractSourceFormat(make('url', 'https://example.com/a/photo.WEBP///?v=1#top'))).toBe('webp')
+    expect(extractSourceFormat(make('url', 'http://[invalid/img.JPG?x=1#y'))).toBe('jpg')
+    expect(extractSourceFormat({ preferred: null })).toBe('')
   })
 })

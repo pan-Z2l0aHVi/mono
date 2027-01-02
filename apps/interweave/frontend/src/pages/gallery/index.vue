@@ -70,7 +70,8 @@ const { searchInput, updateSearchInput } = useDebouncedSearchQuery(
   value => {
     galleryStore.markUserFilterChange()
     galleryStore.searchQuery = value
-  }
+  },
+  { resetSignal: () => galleryStore.filterSyncVersion }
 )
 const runtime = props.runtime ?? createLibraryRuntime()
 

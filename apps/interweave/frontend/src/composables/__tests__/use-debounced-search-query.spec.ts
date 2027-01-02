@@ -47,7 +47,7 @@ describe('useDebouncedSearchQuery', () => {
     }
   })
 
-  it('清空为空串时立即同步提交并取消挂起的防抖定时器', () => {
+  it('清空为空串或 delayMs <= 0 时立即同步提交并取消挂起的防抖定时器', () => {
     vi.useFakeTimers()
     const storeQuery = ref('old')
     const commits: string[] = []
@@ -75,6 +75,52 @@ describe('useDebouncedSearchQuery', () => {
 
       vi.advanceTimersByTime(500)
       expect(commits).toEqual([''])
+
+      const immediateCommits: string[] = []
+      const immediateApi = scope.run(() =>
+        useDebouncedSearchQuery(
+          () => storeQuery.value,
+          value => immediateCommits.push(value),
+          0
+        )
+      )!
+      immediateApi.updateSearchInput('instant')
+      expect(immediateCommits).toEqual(['instant'])
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it('外部同值重置（resetSignal 变化而 source 仍为 ""）时取消挂起定时器并清空草稿，避免旧草稿反写', async () => {
+    vi.useFakeTimers()
+    const storeQuery = ref('')
+    const resetVersion = ref(0)
+    const commits: string[] = []
+    const scope = effectScope()
+
+    try {
+      const api = scope.run(() =>
+        useDebouncedSearchQuery(
+          () => storeQuery.value,
+          value => {
+            commits.push(value)
+            storeQuery.value = value
+          },
+          { delayMs: 120, resetSignal: () => resetVersion.value }
+        )
+      )!
+
+      api.updateSearchInput('abc')
+      expect(api.searchInput.value).toBe('abc')
+
+      // 模拟 resetFilters() / MCP 推送 searchQuery: ''（与 store 当前值 '' 相同）
+      resetVersion.value += 1
+      await nextTick()
+
+      expect(api.searchInput.value).toBe('')
+      vi.advanceTimersByTime(300)
+      expect(commits).toEqual([])
+      expect(storeQuery.value).toBe('')
     } finally {
       scope.stop()
     }

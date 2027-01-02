@@ -188,6 +188,7 @@ export const useGalleryStore = defineStore('gallery', () => {
   const sortDirection = ref<SortDirection>('desc')
   const cardSize = ref<GalleryCardSize>(readPersistedCardSize())
   const scrollY = ref(0)
+  const filterSyncVersion = ref(0)
 
   watch(
     cardSize,
@@ -337,6 +338,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     sort.value = patch.sort
     sortDirection.value = patch.sortDirection
     filterOrigin.value = 'mcp'
+    filterSyncVersion.value += 1
   }
 
   function clearMcpFilter(resetKind = false) {
@@ -356,6 +358,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     aiFilter.value = null
     useAiOrder.value = false
     filterOrigin.value = 'user'
+    filterSyncVersion.value += 1
   }
 
   return {
@@ -375,6 +378,7 @@ export const useGalleryStore = defineStore('gallery', () => {
     sortDirection,
     cardSize,
     scrollY,
+    filterSyncVersion,
     allGalleryResources,
     allMediaTagNames,
     availableFormats,

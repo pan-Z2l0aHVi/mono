@@ -331,6 +331,7 @@ export const useLibraryStore = defineStore('library', () => {
   const sort = ref<SortOption>('createdAt')
   const sortDirection = ref<SortDirection>('desc')
   const scrollY = ref(0)
+  const filterSyncVersion = ref(0)
 
   const pendingDeleteIdSet = computed<ReadonlySet<string>>(() => new Set(pendingDeleteIds.value))
 
@@ -670,6 +671,7 @@ export const useLibraryStore = defineStore('library', () => {
     sort.value = patch.sort
     sortDirection.value = patch.sortDirection
     filterOrigin.value = 'mcp'
+    filterSyncVersion.value += 1
   }
 
   function clearMcpFilter() {
@@ -690,6 +692,7 @@ export const useLibraryStore = defineStore('library', () => {
     aiFilter.value = null
     useAiOrder.value = false
     filterOrigin.value = 'user'
+    filterSyncVersion.value += 1
   }
 
   return {
@@ -712,6 +715,7 @@ export const useLibraryStore = defineStore('library', () => {
     sort,
     sortDirection,
     scrollY,
+    filterSyncVersion,
     pendingDeleteIdSet,
     activeResources,
     allTagNames,

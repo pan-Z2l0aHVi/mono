@@ -70,7 +70,8 @@ const { searchInput, updateSearchInput } = useDebouncedSearchQuery(
   value => {
     store.markUserFilterChange()
     store.searchQuery = value
-  }
+  },
+  { resetSignal: () => store.filterSyncVersion }
 )
 
 // 记住整页滚动位置：仅在页面处于激活态时记录 window.scrollY，
