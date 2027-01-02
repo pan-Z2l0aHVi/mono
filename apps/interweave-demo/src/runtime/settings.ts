@@ -11,6 +11,7 @@ import type {
   Snapshot,
   ZoomPreset
 } from '../../../interweave/frontend/src/services/settings/types'
+import { syncDemoMetaDescription } from '../seo-description'
 
 export type {
   AccentPreset,
@@ -137,6 +138,7 @@ class DemoSettingsRuntime implements SettingsRuntime {
       zoomPresets: buildZoomPresets(resolvedLocale),
       appearance: query.appearance ?? PLACEHOLDER_SNAPSHOT.appearance
     }
+    syncDemoMetaDescription(resolvedLocale)
   }
 
   getSnapshotSync(): Snapshot {
@@ -176,6 +178,7 @@ class DemoSettingsRuntime implements SettingsRuntime {
       ...(patch.mcpEnabled === undefined ? {} : { mcpEnabled: patch.mcpEnabled }),
       ...(patch.mcpPort === undefined ? {} : { mcpPort: patch.mcpPort })
     }
+    syncDemoMetaDescription(this.snapshot.resolvedLocale)
     for (const listener of this.listeners) listener(this.snapshot)
     return this.snapshot
   }
@@ -214,6 +217,7 @@ class DemoSettingsRuntime implements SettingsRuntime {
       }
     }
     this.snapshot = next
+    syncDemoMetaDescription(this.snapshot.resolvedLocale)
     for (const listener of this.listeners) listener(this.snapshot)
     return this.snapshot
   }
