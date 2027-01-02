@@ -434,6 +434,8 @@ func TestProxyStripsRSSHubSelfLinkKeyAndBlocksUnexpectedLeaks(t *testing.T) {
 			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self" type="application/rss+xml"/><title>Test 1</title></channel></rss>`))
 		case "/rss-public-origin-key":
 			_, _ = w.Write([]byte(`<rss><channel><atom:link href="https://rss.greypan.com/test/1?key=` + encodedKey + `&amp;limit=5" rel="self"/></channel></rss>`))
+		case "/rss-non-keyed-before-keyed":
+			_, _ = w.Write([]byte(`<rss><channel><link>` + upstreamURL + `/</link><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self"/></channel></rss>`))
 		case "/rss-key-first":
 			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `&amp;limit=5&amp;mode=full" rel="self"/></channel></rss>`))
 		case "/rss-key-middle":
@@ -451,6 +453,8 @@ func TestProxyStripsRSSHubSelfLinkKeyAndBlocksUnexpectedLeaks(t *testing.T) {
 			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?foo=` + encodedKey + `" rel="self"/></channel></rss>`))
 		case "/self-link-plus-body-leak":
 			_, _ = w.Write([]byte(`<rss><channel><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self"/><description>leak ` + accessKey + `</description></channel></rss>`))
+		case "/leak-before-non-keyed-and-keyed":
+			_, _ = w.Write([]byte(`<rss><channel><description>leak ` + accessKey + `</description><link>` + upstreamURL + `/</link><atom:link href="` + upstreamURL + `/test/1?key=` + encodedKey + `" rel="self"/></channel></rss>`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -479,6 +483,10 @@ func TestProxyStripsRSSHubSelfLinkKeyAndBlocksUnexpectedLeaks(t *testing.T) {
 		{
 			path: "/rss-public-origin-key",
 			want: `<rss><channel><atom:link href="https://rss.greypan.com/test/1?limit=5" rel="self"/></channel></rss>`,
+		},
+		{
+			path: "/rss-non-keyed-before-keyed",
+			want: `<rss><channel><link>` + upstreamURL + `/</link><atom:link href="` + upstreamURL + `/test/1" rel="self"/></channel></rss>`,
 		},
 		{
 			path: "/rss-key-first",
@@ -512,7 +520,7 @@ func TestProxyStripsRSSHubSelfLinkKeyAndBlocksUnexpectedLeaks(t *testing.T) {
 		}
 	}
 
-	for _, blockedPath := range []string{"/external-url-key", "/embedded-prefix-bypass", "/non-key-param", "/self-link-plus-body-leak"} {
+	for _, blockedPath := range []string{"/external-url-key", "/embedded-prefix-bypass", "/non-key-param", "/self-link-plus-body-leak", "/leak-before-non-keyed-and-keyed"} {
 		w := do(blockedPath)
 		if w.Code != http.StatusBadGateway || w.Body.Len() != 0 {
 			t.Fatalf("%s: expected empty 502, got %d %q", blockedPath, w.Code, w.Body.String())

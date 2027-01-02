@@ -498,18 +498,15 @@ func buildOriginPrefixes(base *url.URL) []string {
 // untouched so the subsequent containsAnyBytes scan remains fail-closed.
 func stripRSSHubSelfLinkKey(body []byte, prefixes []string, keySet map[string]struct{}) []byte {
 	var out bytes.Buffer
-	pos := 0
+	scan := 0
+	lastWritten := 0
 	n := len(body)
 	modified := false
 
-	for pos < n {
-		matchStart, prefixLen := findNextPrefixASCIIFold(body, pos, prefixes)
+	for scan < n {
+		matchStart, prefixLen := findNextPrefixASCIIFold(body, scan, prefixes)
 		if matchStart < 0 {
-			if !modified {
-				return body
-			}
-			out.Write(body[pos:])
-			return out.Bytes()
+			break
 		}
 
 		urlEnd := scanURLEnd(body, matchStart+prefixLen)
@@ -520,16 +517,16 @@ func stripRSSHubSelfLinkKey(body []byte, prefixes []string, keySet map[string]st
 				out.Grow(len(body))
 				modified = true
 			}
-			out.Write(body[pos:matchStart])
+			out.Write(body[lastWritten:matchStart])
 			out.Write(cleaned)
-		} else if modified {
-			out.Write(body[pos:urlEnd])
+			lastWritten = urlEnd
 		}
-		pos = urlEnd
+		scan = urlEnd
 	}
 	if !modified {
 		return body
 	}
+	out.Write(body[lastWritten:])
 	return out.Bytes()
 }
 
