@@ -44,7 +44,9 @@ const {
   onInitialized: handleListScrollbarsInitialized,
   onDestroyed: handleListScrollbarsDestroyed
 } = useOverlayScrollbarsViewport()
-const resourceSectionTitle = computed(() => (props.mode?.kind === 'bridge' ? '共同资源' : '关联资源'))
+const resourceSectionTitle = computed(() =>
+  props.mode?.kind === 'bridge' ? '共同资源' : props.mode?.kind === 'untagged' ? '未分类资源' : '关联资源'
+)
 const noopEditorRef = () => {}
 const {
   onPointerDown: handleListPointerDown,
@@ -102,6 +104,14 @@ function handleOpenChange(event: WebUiEvent<WebUiDrawer, 'open-change'>) {
           class="min-w-0 truncate text-title leading-[var(--wui-line-height-tight,1.2)] font-semibold text-(--wui-color-text)"
         >
           {{ mode.tagAName }} × {{ mode.tagBName }}
+        </span>
+      </template>
+
+      <template v-else-if="mode?.kind === 'untagged'">
+        <span
+          class="min-w-0 truncate text-title leading-[var(--wui-line-height-tight,1.2)] font-semibold text-(--wui-color-text)"
+        >
+          未分类资源
         </span>
       </template>
     </div>

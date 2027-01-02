@@ -49,6 +49,7 @@ const emit = defineEmits<{
   previewResource: [resourceId: string]
   contextmenuResource: [resourceId: string, event: MouseEvent]
   viewStateChange: [state: { canZoomOut: boolean; canZoomIn: boolean; canFitView: boolean }]
+  visibleSystemsChange: [systemIds: number[], lod: 'macro' | 'meso' | 'micro']
 }>()
 
 const containerRef = ref<HTMLDivElement | null>(null)
@@ -78,6 +79,7 @@ let didMoveBeyondThreshold = false
 let isPanning = false
 let lastClickMeta: { targetKey: string; time: number; x: number; y: number } | null = null
 let lastViewState = { canZoomOut: true, canZoomIn: true, canFitView: false }
+let lastVisibleSystemsSig = ''
 
 const focusedStar = computed(() =>
   props.focusedTarget?.kind === 'star'
@@ -144,6 +146,30 @@ function updateOverlays(camera: CameraState, viewport: ViewportSize, positions: 
   }
   if (hoveredOrbitPlanetId.value !== null && !canHoverPlanetOrbits(camera.zoom, nextLod)) {
     hoveredOrbitPlanetId.value = null
+  }
+  // 视口相交星系按需行星加载通知（仅在离开宏观 LOD 或单星系屏幕半径 ≥ 24px 时收集，避免每帧重复触发）
+  const halfW = (viewport.width * 0.5) / camera.zoom
+  const halfH = (viewport.height * 0.5) / camera.zoom
+  const marginX = halfW * 0.25
+  const marginY = halfH * 0.25
+  const visMinX = camera.x - halfW - marginX
+  const visMaxX = camera.x + halfW + marginX
+  const visMinY = camera.y - halfH - marginY
+  const visMaxY = camera.y + halfH + marginY
+  const neededSystemIds: number[] = []
+  for (const sys of props.universe.systems) {
+    if (nextLod === 'macro' && sys.boundingRadius * camera.zoom < 24) continue
+    const sp = positions.systems.get(sys.id)
+    if (!sp) continue
+    const pad = sys.boundingRadius + 60
+    if (sp.x + pad >= visMinX && sp.x - pad <= visMaxX && sp.y + pad >= visMinY && sp.y - pad <= visMaxY) {
+      neededSystemIds.push(sys.id)
+    }
+  }
+  const sig = `${nextLod}:${neededSystemIds.join(',')}`
+  if (sig !== lastVisibleSystemsSig) {
+    lastVisibleSystemsSig = sig
+    emit('visibleSystemsChange', neededSystemIds, nextLod)
   }
   if (renderer) {
     const minZoom = renderer.getMinZoom()

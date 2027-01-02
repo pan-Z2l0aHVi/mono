@@ -691,6 +691,59 @@ export class LocalMapDTO {
 }
 
 /**
+ * MapSearchResourceDTO 表示星图搜索命中的单条轻量资源定位结果（含所属星系 ID 或未分类标记）。
+ */
+export class MapSearchResourceDTO {
+    "resource_id": string;
+    "title": string;
+    "kind": ResourceKind;
+    "thumbnail_url"?: string;
+    "available": boolean;
+    "system_id": number;
+    "star_ids": string[];
+    "untagged": boolean;
+
+    /** Creates a new MapSearchResourceDTO instance. */
+    constructor($$source: Partial<MapSearchResourceDTO> = {}) {
+        if (!("resource_id" in $$source)) {
+            this["resource_id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = storage$0.ResourceKind.$zero;
+        }
+        if (!("available" in $$source)) {
+            this["available"] = false;
+        }
+        if (!("system_id" in $$source)) {
+            this["system_id"] = 0;
+        }
+        if (!("star_ids" in $$source)) {
+            this["star_ids"] = [];
+        }
+        if (!("untagged" in $$source)) {
+            this["untagged"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MapSearchResourceDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MapSearchResourceDTO {
+        const $$createField6_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("star_ids" in $$parsedSource) {
+            $$parsedSource["star_ids"] = $$createField6_0($$parsedSource["star_ids"]);
+        }
+        return new MapSearchResourceDTO($$parsedSource as Partial<MapSearchResourceDTO>);
+    }
+}
+
+/**
  * OrbitDTO 描述单颗行星的静态开普勒椭圆轨道参数；前端仅按连续公转时钟 t 做三角求值。
  */
 export class OrbitDTO {
@@ -2852,6 +2905,180 @@ export class UniverseDTO {
     }
 }
 
+/**
+ * UniverseSkeletonDTO 仅携带 /map 首屏骨架（星系、恒星、层级树节点、引力线与宇宙元信息），
+ * 不含行星与彗星全量列表，用于大幅降低首屏 IPC 载荷。
+ */
+export class UniverseSkeletonDTO {
+    "systems": StarSystemDTO[];
+    "stars": StarDTO[];
+    "nodes": StarNodeDTO[];
+    "gravity_links": GravityLinkDTO[];
+    "systems_envelope_radius": number;
+    "max_spiral_t": number;
+    "galactic_angular_speed": number;
+    "total_resource_count": number;
+    "total_comet_count": number;
+    "bounds": UniverseBoundsDTO;
+    "topology_hash": string;
+
+    /** Creates a new UniverseSkeletonDTO instance. */
+    constructor($$source: Partial<UniverseSkeletonDTO> = {}) {
+        if (!("systems" in $$source)) {
+            this["systems"] = [];
+        }
+        if (!("stars" in $$source)) {
+            this["stars"] = [];
+        }
+        if (!("nodes" in $$source)) {
+            this["nodes"] = [];
+        }
+        if (!("gravity_links" in $$source)) {
+            this["gravity_links"] = [];
+        }
+        if (!("systems_envelope_radius" in $$source)) {
+            this["systems_envelope_radius"] = 0;
+        }
+        if (!("max_spiral_t" in $$source)) {
+            this["max_spiral_t"] = 0;
+        }
+        if (!("galactic_angular_speed" in $$source)) {
+            this["galactic_angular_speed"] = 0;
+        }
+        if (!("total_resource_count" in $$source)) {
+            this["total_resource_count"] = 0;
+        }
+        if (!("total_comet_count" in $$source)) {
+            this["total_comet_count"] = 0;
+        }
+        if (!("bounds" in $$source)) {
+            this["bounds"] = (new UniverseBoundsDTO());
+        }
+        if (!("topology_hash" in $$source)) {
+            this["topology_hash"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UniverseSkeletonDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UniverseSkeletonDTO {
+        const $$createField0_0 = $$createType43;
+        const $$createField1_0 = $$createType45;
+        const $$createField2_0 = $$createType47;
+        const $$createField3_0 = $$createType53;
+        const $$createField9_0 = $$createType54;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("systems" in $$parsedSource) {
+            $$parsedSource["systems"] = $$createField0_0($$parsedSource["systems"]);
+        }
+        if ("stars" in $$parsedSource) {
+            $$parsedSource["stars"] = $$createField1_0($$parsedSource["stars"]);
+        }
+        if ("nodes" in $$parsedSource) {
+            $$parsedSource["nodes"] = $$createField2_0($$parsedSource["nodes"]);
+        }
+        if ("gravity_links" in $$parsedSource) {
+            $$parsedSource["gravity_links"] = $$createField3_0($$parsedSource["gravity_links"]);
+        }
+        if ("bounds" in $$parsedSource) {
+            $$parsedSource["bounds"] = $$createField9_0($$parsedSource["bounds"]);
+        }
+        return new UniverseSkeletonDTO($$parsedSource as Partial<UniverseSkeletonDTO>);
+    }
+}
+
+/**
+ * UniverseSystemPlanetsDTO 表示按需拉取的指定星系集合内行星切片；
+ * 若前端持有的 topology_hash 与服务端当前拓扑不一致则返回 Stale=true。
+ */
+export class UniverseSystemPlanetsDTO {
+    "topology_hash": string;
+    "stale": boolean;
+    "system_ids": number[];
+    "planets": PlanetDTO[];
+    "total": number;
+    "has_more": boolean;
+
+    /** Creates a new UniverseSystemPlanetsDTO instance. */
+    constructor($$source: Partial<UniverseSystemPlanetsDTO> = {}) {
+        if (!("topology_hash" in $$source)) {
+            this["topology_hash"] = "";
+        }
+        if (!("stale" in $$source)) {
+            this["stale"] = false;
+        }
+        if (!("system_ids" in $$source)) {
+            this["system_ids"] = [];
+        }
+        if (!("planets" in $$source)) {
+            this["planets"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("has_more" in $$source)) {
+            this["has_more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UniverseSystemPlanetsDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UniverseSystemPlanetsDTO {
+        const $$createField2_0 = $$createType55;
+        const $$createField3_0 = $$createType49;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("system_ids" in $$parsedSource) {
+            $$parsedSource["system_ids"] = $$createField2_0($$parsedSource["system_ids"]);
+        }
+        if ("planets" in $$parsedSource) {
+            $$parsedSource["planets"] = $$createField3_0($$parsedSource["planets"]);
+        }
+        return new UniverseSystemPlanetsDTO($$parsedSource as Partial<UniverseSystemPlanetsDTO>);
+    }
+}
+
+/**
+ * UntaggedResourcesDTO 表示无标签（未分类）资源的分页列表，用于星图外环星尘带抽屉浏览。
+ */
+export class UntaggedResourcesDTO {
+    "resources": ResourceDTO[];
+    "total": number;
+    "has_more": boolean;
+
+    /** Creates a new UntaggedResourcesDTO instance. */
+    constructor($$source: Partial<UntaggedResourcesDTO> = {}) {
+        if (!("resources" in $$source)) {
+            this["resources"] = [];
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("has_more" in $$source)) {
+            this["has_more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UntaggedResourcesDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UntaggedResourcesDTO {
+        const $$createField0_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("resources" in $$parsedSource) {
+            $$parsedSource["resources"] = $$createField0_0($$parsedSource["resources"]);
+        }
+        return new UntaggedResourcesDTO($$parsedSource as Partial<UntaggedResourcesDTO>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = SyncFolderDTO.createFrom;
 const $$createType1 = SyncExclusionInputDTO.createFrom;
@@ -2908,3 +3135,4 @@ const $$createType51 = $Create.Array($$createType50);
 const $$createType52 = GravityLinkDTO.createFrom;
 const $$createType53 = $Create.Array($$createType52);
 const $$createType54 = UniverseBoundsDTO.createFrom;
+const $$createType55 = $Create.Array($Create.Any);

@@ -42,6 +42,46 @@ export function GetUniverse(): $CancellablePromise<$models.UniverseDTO | null> {
     });
 }
 
+/**
+ * GetUniverseSkeleton 仅返回星系骨架（星系、恒星、层级树节点、引力线与宇宙边界/计数），
+ * 不下发全量行星与彗星列表；同时在服务端缓存槽位中建立按星系分片的行星索引供后续按需拉取。
+ */
+export function GetUniverseSkeleton(): $CancellablePromise<$models.UniverseSkeletonDTO | null> {
+    return $Call.ByID(407732128).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
+ * GetUniverseSystemPlanets 从已缓存的星系布局中按 systemIDs 切出专属与共享行星并补齐轻量资源元数据。
+ * 若前端传入的 topologyHash 与服务端缓存不一致，返回 Stale=true 供前端静默重拉骨架；
+ * limit > 0 时按 offset/limit 分页或截断，避免超大单星系一次下发过多行星。
+ */
+export function GetUniverseSystemPlanets(topologyHash: string, systemIDs: number[], limit: number, offset: number): $CancellablePromise<$models.UniverseSystemPlanetsDTO | null> {
+    return $Call.ByID(584014837, topologyHash, systemIDs, limit, offset).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
+ * GetUntaggedResources 分页返回无标签（未分类）资源列表，支撑外环星尘带点击后在抽屉内浏览。
+ */
+export function GetUntaggedResources(limit: number, offset: number): $CancellablePromise<$models.UntaggedResourcesDTO | null> {
+    return $Call.ByID(3535363168, limit, offset).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
+ * SearchMapResources 为星图搜索栏提供轻量后端资源检索（避免前端维护全量 10 万条搜索候选数组），
+ * 并附带命中的所属星系 ID（或 Untagged 标记）供前端飞跃定位与按需加载。
+ */
+export function SearchMapResources(query: string, limit: number): $CancellablePromise<$models.MapSearchResourceDTO[]> {
+    return $Call.ByID(3616443051, query, limit).then(($result: any) => {
+        return $$createType13($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.BridgeResourcesDTO.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
@@ -49,3 +89,11 @@ const $$createType2 = $models.LocalMapDTO.createFrom;
 const $$createType3 = $Create.Nullable($$createType2);
 const $$createType4 = $models.UniverseDTO.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = $models.UniverseSkeletonDTO.createFrom;
+const $$createType7 = $Create.Nullable($$createType6);
+const $$createType8 = $models.UniverseSystemPlanetsDTO.createFrom;
+const $$createType9 = $Create.Nullable($$createType8);
+const $$createType10 = $models.UntaggedResourcesDTO.createFrom;
+const $$createType11 = $Create.Nullable($$createType10);
+const $$createType12 = $models.MapSearchResourceDTO.createFrom;
+const $$createType13 = $Create.Array($$createType12);

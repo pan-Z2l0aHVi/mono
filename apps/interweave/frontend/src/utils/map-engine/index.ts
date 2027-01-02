@@ -26,6 +26,7 @@ export type {
   EvaluatedUniversePositions,
   LodTier,
   MapTheme,
+  RenderPlanet,
   RenderUniverse,
   UniverseFocusTarget,
   UniverseHitTarget,

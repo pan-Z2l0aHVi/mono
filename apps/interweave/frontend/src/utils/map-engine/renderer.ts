@@ -14,6 +14,8 @@ import {
   drawHierarchyStructure,
   drawHighlightedCometOrbits,
   drawHighlightedPlanetOrbits,
+  drawMacroStarDustAndHalos,
+  drawOuterCometDustBand,
   drawSpiralBackground,
   drawStars,
   getHierarchyNodeIndex,
@@ -580,6 +582,7 @@ export const defineMapCanvasRenderer = () =>
     let cachedStarById = new Map<string, RenderStar>()
     let cachedStarsBySystem = new Map<number, RenderStar[]>()
     let cachedPlanetsBySystem = new Map<number, RenderPlanet[]>()
+    let cachedPlanetById = new Map<string, RenderPlanet>()
     let cachedHighlightSets: HighlightSets | null = null
     let cachedHighlightLod: LodTier | null = null
     let cachedHighlightCanHoverOrbit = false
@@ -747,30 +750,38 @@ export const defineMapCanvasRenderer = () =>
 
       sysClockKeyById = nextSysKeyById
       if (nextUniverse !== prevUniverse) {
-        cachedStarById = new Map()
-        cachedStarsBySystem = new Map()
-        for (const s of nextUniverse.stars) {
-          cachedStarById.set(s.id, s)
-          let starsBucket = cachedStarsBySystem.get(s.systemId)
-          if (!starsBucket) {
-            starsBucket = []
-            cachedStarsBySystem.set(s.systemId, starsBucket)
+        if (nextUniverse.stars !== prevUniverse.stars || nextUniverse.topologyHash !== prevUniverse.topologyHash) {
+          cachedStarById = new Map()
+          cachedStarsBySystem = new Map()
+          for (const s of nextUniverse.stars) {
+            cachedStarById.set(s.id, s)
+            let starsBucket = cachedStarsBySystem.get(s.systemId)
+            if (!starsBucket) {
+              starsBucket = []
+              cachedStarsBySystem.set(s.systemId, starsBucket)
+            }
+            starsBucket.push(s)
           }
-          starsBucket.push(s)
         }
-        cachedPlanetsBySystem = new Map()
-        let maxR = 8
-        for (const pl of nextUniverse.planets) {
-          if (pl.radius > maxR) maxR = pl.radius
-          let planetsBucket = cachedPlanetsBySystem.get(pl.systemId)
-          if (!planetsBucket) {
-            planetsBucket = []
-            cachedPlanetsBySystem.set(pl.systemId, planetsBucket)
+        if (nextUniverse.nodes !== prevUniverse.nodes || nextUniverse.topologyHash !== prevUniverse.topologyHash) {
+          hierarchyStructure = buildHierarchyRenderStructure(nextUniverse)
+        }
+        if (nextUniverse.planets !== prevUniverse.planets || nextUniverse.topologyHash !== prevUniverse.topologyHash) {
+          cachedPlanetsBySystem = new Map()
+          cachedPlanetById = new Map()
+          let maxR = 8
+          for (const pl of nextUniverse.planets) {
+            cachedPlanetById.set(pl.id, pl)
+            if (pl.radius > maxR) maxR = pl.radius
+            let planetsBucket = cachedPlanetsBySystem.get(pl.systemId)
+            if (!planetsBucket) {
+              planetsBucket = []
+              cachedPlanetsBySystem.set(pl.systemId, planetsBucket)
+            }
+            planetsBucket.push(pl)
           }
-          planetsBucket.push(pl)
+          maxPlanetRadius = maxR
         }
-        hierarchyStructure = buildHierarchyRenderStructure(nextUniverse)
-        maxPlanetRadius = maxR
       }
       cachedHighlightSets = null
       state = next
@@ -947,43 +958,25 @@ export const defineMapCanvasRenderer = () =>
     function recomputePositions(): void {
       const clocks = buildClockState()
       const transitionOffsets = computeActiveTransitionOffsets()
-      const canCullByViewport =
-        viewport.width > 0 && viewport.height > 0 && transitionProgress >= 1 && cameraSprings === null
-      const skipSubpixelPlanets =
-        currentLod === 'macro' &&
-        maxPlanetRadius * 2 * camera.zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX &&
+      const canCullByViewport = viewport.width > 0 && viewport.height > 0 && transitionProgress >= 1
+      // 宏观（macro）LOD 统一跳过普通行星与彗星的开普勒轨道求值，改由恒星星尘与外环星尘带表达；
+      // 中观/微观（meso/micro）仅对与视口相交的已加载星系求值。
+      const skipMacroBodies =
+        (currentLod === 'macro' || maxPlanetRadius * 2 * camera.zoom < MACRO_PLANET_CULL_MIN_DIAMETER_PX) &&
         transitionProgress >= 1
 
-      if (!canCullByViewport && !skipSubpixelPlanets) {
+      if (!canCullByViewport && !skipMacroBodies) {
         lastVisibleSystemIds = null
         lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets, { reuseBuffers: true })
         return
       }
 
       const includedPlanetIds = new Set<string>(state.searchPreviewIds)
-      const activeStarIds = new Set<string>()
+      const includedCometIds = new Set<string>(state.searchPreviewIds)
       for (const t of [state.focusedTarget, state.hoveredTarget, flyToTrackTarget]) {
         if (!t) continue
         if (t.kind === 'planet') includedPlanetIds.add(t.id)
-        else if (t.kind === 'star') activeStarIds.add(t.id)
-        else if (t.kind === 'gravityLink') {
-          activeStarIds.add(t.sourceId)
-          activeStarIds.add(t.targetId)
-        }
-      }
-      if (skipSubpixelPlanets && activeStarIds.size > 0) {
-        const activeSysIds = new Set<number>()
-        for (const sid of activeStarIds) {
-          const st = cachedStarById.get(sid)
-          if (st) activeSysIds.add(st.systemId)
-        }
-        for (const sysId of activeSysIds) {
-          const sysPlanets = cachedPlanetsBySystem.get(sysId)
-          if (!sysPlanets) continue
-          for (const pl of sysPlanets) {
-            if (pl.starIds.some(sid => activeStarIds.has(sid))) includedPlanetIds.add(pl.id)
-          }
-        }
+        else if (t.kind === 'comet') includedCometIds.add(t.id)
       }
 
       if (canCullByViewport) {
@@ -995,9 +988,11 @@ export const defineMapCanvasRenderer = () =>
         const vis = computeVisibleSystemIds(state.universe, coarse, computeViewBounds(camera, viewport))
         lastVisibleSystemIds = vis
         lastPositions = evaluateUniversePositions(state.universe, clocks, transitionOffsets, {
-          skipPlanets: skipSubpixelPlanets,
+          skipPlanets: skipMacroBodies,
+          skipComets: skipMacroBodies,
           visibleSystemIds: vis,
           includedPlanetIds,
+          includedCometIds,
           precomputedSystems: coarse.systems,
           precomputedStars: coarse.stars,
           precomputedNodes: coarse.nodes,
@@ -1009,7 +1004,9 @@ export const defineMapCanvasRenderer = () =>
       lastVisibleSystemIds = null
       lastPositions = evaluateUniversePositions(state.universe, clocks, undefined, {
         skipPlanets: true,
+        skipComets: true,
         includedPlanetIds,
+        includedCometIds,
         reuseBuffers: true
       })
     }
@@ -1166,21 +1163,39 @@ export const defineMapCanvasRenderer = () =>
             }
           }
         }
-        const sysPlanets = cachedPlanetsBySystem.get(sysId)
-        if (sysPlanets) {
-          for (let i = 0; i < sysPlanets.length; i++) {
-            const pl = sysPlanets[i]!
-            const p = pos.planets.get(pl.id)
-            if (!p) continue
-            const pad = Math.max(pl.radius + 22, 30) + 24 / z
-            if (
-              p.x + pad >= viewBounds.minX &&
-              p.x - pad <= viewBounds.maxX &&
-              p.y + pad >= viewBounds.minY &&
-              p.y - pad <= viewBounds.maxY
-            ) {
-              visiblePlanets.push(pl)
+        if (lod !== 'macro' && pos.planets.size > 0) {
+          const sysPlanets = cachedPlanetsBySystem.get(sysId)
+          if (sysPlanets) {
+            for (let i = 0; i < sysPlanets.length; i++) {
+              const pl = sysPlanets[i]!
+              const p = pos.planets.get(pl.id)
+              if (!p) continue
+              const pad = Math.max(pl.radius + 22, 30) + 24 / z
+              if (
+                p.x + pad >= viewBounds.minX &&
+                p.x - pad <= viewBounds.maxX &&
+                p.y + pad >= viewBounds.minY &&
+                p.y - pad <= viewBounds.maxY
+              ) {
+                visiblePlanets.push(pl)
+              }
             }
+          }
+        }
+      }
+
+      if (lod === 'macro' && pos.planets.size > 0) {
+        for (const [plId, p] of pos.planets) {
+          const pl = cachedPlanetById.get(plId)
+          if (!pl) continue
+          const pad = Math.max(pl.radius + 22, 30) + 24 / z
+          if (
+            p.x + pad >= viewBounds.minX &&
+            p.x - pad <= viewBounds.maxX &&
+            p.y + pad >= viewBounds.minY &&
+            p.y - pad <= viewBounds.maxY
+          ) {
+            visiblePlanets.push(pl)
           }
         }
       }
@@ -1209,6 +1224,7 @@ export const defineMapCanvasRenderer = () =>
       ctx.scale(z, z)
 
       drawSpiralBackground(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, viewBounds)
+      drawOuterCometDustBand(ctx, theme, palette, uni, z, masterTime, galacticPauseOffset, viewBounds)
       drawHierarchyStructure(ctx, palette, pos, z, lod, hl, viewBounds, visibleSystemIds, hierarchyStructure)
       drawHighlightedCometOrbits(ctx, palette, uni, z, focusAlpha, hl.highlightedCometOrbits)
       drawHighlightedPlanetOrbits(
@@ -1226,6 +1242,10 @@ export const defineMapCanvasRenderer = () =>
         sysClockKeyById
       )
       drawGravityLinks(ctx, theme, palette, uni, pos, starById, z, lod, focusAlpha, hl)
+      // 宏观 LOD 绘制恒星能量晕与确定性星尘粒子，替代逐颗行星渲染
+      if (lod === 'macro') {
+        drawMacroStarDustAndHalos(ctx, theme, z, visibleStars, pos, hl)
+      }
       // 原子层级：恒星层（含两层同心几何光晕）整体在下，行星/彗星层（含行星环/卫星）整体在上
       drawStars(ctx, theme, palette, z, lod, visibleStars, pos, hl, state.searchPreviewIds)
       drawCometsAndPlanets(

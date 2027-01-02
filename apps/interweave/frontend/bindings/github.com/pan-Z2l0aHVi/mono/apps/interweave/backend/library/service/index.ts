@@ -34,6 +34,7 @@ export {
     ImportExpansionDTO,
     LibraryChangedEventDTO,
     LocalMapDTO,
+    MapSearchResourceDTO,
     OrbitDTO,
     PlanetDTO,
     RSSFeedDTO,
@@ -75,7 +76,10 @@ export {
     UISettingsStateDTO,
     UIViewStateDTO,
     UniverseBoundsDTO,
-    UniverseDTO
+    UniverseDTO,
+    UniverseSkeletonDTO,
+    UniverseSystemPlanetsDTO,
+    UntaggedResourcesDTO
 } from "./models.js";
 
 export type {

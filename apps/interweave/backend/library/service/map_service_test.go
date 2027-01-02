@@ -176,3 +176,157 @@ func TestMapServiceUniverseBridgeAndLocalPage(t *testing.T) {
 		t.Fatalf("expected cooccurring tag with color: %+v", localPage.CooccurringTags)
 	}
 }
+
+func mustCreateMapFileResource(t *testing.T, lib *core.Library, dir, filename, title string, tags []string) *core.ResourceView {
+	t.Helper()
+	ctx := context.Background()
+	filePath := filepath.Join(dir, filename)
+	if err := os.WriteFile(filePath, []byte(title), 0o600); err != nil {
+		t.Fatalf("write temp file %q: %v", filename, err)
+	}
+	res, err := lib.CreateResource(ctx, core.CreateResourceInput{
+		Kind:     storage.SourceTypeFile,
+		Location: filePath,
+	})
+	if err != nil {
+		t.Fatalf("create resource %q: %v", title, err)
+	}
+	update := core.UpdateResourceInput{Title: &title}
+	if len(tags) > 0 {
+		update.Tags = &tags
+	}
+	updated, err := lib.UpdateResource(ctx, res.Resource.ID, update)
+	if err != nil {
+		t.Fatalf("update resource %q: %v", title, err)
+	}
+	return updated
+}
+
+func TestMapService_SkeletonOnDemandPlanetsUntaggedAndSearch(t *testing.T) {
+	ctx := context.Background()
+	tmpDir := t.TempDir()
+	db, err := storage.Open(filepath.Join(tmpDir, "library.db"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	lib := core.NewLibrary(db, nil)
+	mapSvc := service.NewMapService(lib)
+
+	// 星系 A（2 颗恒星 design + brand，含 2 颗共享行星 + 1 颗专属行星）
+	rShared1 := mustCreateMapFileResource(t, lib, tmpDir, "a.txt", "Poster Alpha", []string{"design", "brand"})
+	_ = mustCreateMapFileResource(t, lib, tmpDir, "b.txt", "Poster Beta", []string{"design", "brand"})
+	_ = mustCreateMapFileResource(t, lib, tmpDir, "c.txt", "Icon Pack", []string{"design"})
+	// 星系 B（独立单星 photo，含 1 颗专属行星）
+	_ = mustCreateMapFileResource(t, lib, tmpDir, "d.txt", "Kyoto Street", []string{"photo"})
+	// 未分类（无标签彗星 2 颗）
+	rComet1 := mustCreateMapFileResource(t, lib, tmpDir, "e.txt", "Orphan Alpha", nil)
+	_ = mustCreateMapFileResource(t, lib, tmpDir, "f.txt", "Orphan Beta", nil)
+
+	// 1. 骨架接口：包含全部星系/恒星/引力线与总计数，不含行星和彗星列表。
+	skel, err := mapSvc.GetUniverseSkeleton(ctx)
+	if err != nil {
+		t.Fatalf("GetUniverseSkeleton: %v", err)
+	}
+	if len(skel.Systems) != 2 || len(skel.Stars) != 3 || len(skel.GravityLinks) != 1 {
+		t.Fatalf("unexpected skeleton topology: systems=%d stars=%d links=%d", len(skel.Systems), len(skel.Stars), len(skel.GravityLinks))
+	}
+	if skel.TotalResourceCount != 6 || skel.TotalCometCount != 2 {
+		t.Fatalf("unexpected skeleton counts: total=%d comets=%d", skel.TotalResourceCount, skel.TotalCometCount)
+	}
+	if skel.TopologyHash == "" {
+		t.Fatalf("expected non-empty topology hash")
+	}
+
+	var multiSysID, soloSysID int
+	for _, sys := range skel.Systems {
+		if sys.MultiStar {
+			multiSysID = sys.ID
+		} else {
+			soloSysID = sys.ID
+		}
+	}
+
+	// 2. 按需行星拉取：仅拉取星系 A（且重复传入 ID 应自动去重）。
+	page1, err := mapSvc.GetUniverseSystemPlanets(ctx, skel.TopologyHash, []int{multiSysID, multiSysID}, 2, 0)
+	if err != nil {
+		t.Fatalf("GetUniverseSystemPlanets page 1: %v", err)
+	}
+	if page1.Stale || page1.Total != 3 || len(page1.Planets) != 2 || !page1.HasMore {
+		t.Fatalf("unexpected system planets page 1: stale=%v total=%d len=%d hasMore=%v", page1.Stale, page1.Total, len(page1.Planets), page1.HasMore)
+	}
+	page2, err := mapSvc.GetUniverseSystemPlanets(ctx, skel.TopologyHash, []int{multiSysID}, 2, 2)
+	if err != nil {
+		t.Fatalf("GetUniverseSystemPlanets page 2: %v", err)
+	}
+	if page2.Stale || page2.Total != 3 || len(page2.Planets) != 1 || page2.HasMore {
+		t.Fatalf("unexpected system planets page 2: stale=%v total=%d len=%d hasMore=%v", page2.Stale, page2.Total, len(page2.Planets), page2.HasMore)
+	}
+	for _, pl := range append(page1.Planets, page2.Planets...) {
+		if pl.SystemID != multiSysID {
+			t.Fatalf("expected planet in system %d, got %d", multiSysID, pl.SystemID)
+		}
+	}
+
+	// 3. 过期 topologyHash 检测：传入错误 hash 返回 Stale=true。
+	staleRes, err := mapSvc.GetUniverseSystemPlanets(ctx, "0000000000000000", []int{soloSysID}, 0, 0)
+	if err != nil {
+		t.Fatalf("GetUniverseSystemPlanets stale check: %v", err)
+	}
+	if !staleRes.Stale || staleRes.TopologyHash != skel.TopologyHash || len(staleRes.Planets) != 0 {
+		t.Fatalf("expected stale=true with current hash %q, got %+v", skel.TopologyHash, staleRes)
+	}
+
+	// 4. 未分类资源分页接口。
+	untagged1, err := mapSvc.GetUntaggedResources(ctx, 1, 0)
+	if err != nil {
+		t.Fatalf("GetUntaggedResources page 1: %v", err)
+	}
+	if untagged1.Total != 2 || len(untagged1.Resources) != 1 || !untagged1.HasMore {
+		t.Fatalf("unexpected untagged page 1: %+v", untagged1)
+	}
+	untagged2, err := mapSvc.GetUntaggedResources(ctx, 1, 1)
+	if err != nil {
+		t.Fatalf("GetUntaggedResources page 2: %v", err)
+	}
+	if untagged2.Total != 2 || len(untagged2.Resources) != 1 || untagged2.HasMore {
+		t.Fatalf("unexpected untagged page 2: %+v", untagged2)
+	}
+
+	// 5. 轻量搜索接口：命中带标签资源返回对应 system_id，命中无标签资源返回 Untagged=true。
+	hits, err := mapSvc.SearchMapResources(ctx, "Alpha", 10)
+	if err != nil {
+		t.Fatalf("SearchMapResources: %v", err)
+	}
+	if len(hits) != 2 {
+		t.Fatalf("expected 2 search hits for Alpha, got %d: %+v", len(hits), hits)
+	}
+	hitByID := make(map[string]service.MapSearchResourceDTO, len(hits))
+	for _, h := range hits {
+		hitByID[h.ResourceID] = h
+	}
+	if h, ok := hitByID[rShared1.Resource.ID]; !ok || h.Untagged || h.SystemID != multiSysID {
+		t.Fatalf("expected tagged hit in system %d, got %+v", multiSysID, h)
+	}
+	if h, ok := hitByID[rComet1.Resource.ID]; !ok || !h.Untagged || h.SystemID != -1 {
+		t.Fatalf("expected untagged hit with system_id=-1, got %+v", h)
+	}
+
+	// 6. 拓扑变更后重新拉取骨架，旧 hash 立即判定 Stale=true。
+	_ = mustCreateMapFileResource(t, lib, tmpDir, "g.txt", "New Solo", []string{"photo"})
+	skel2, err := mapSvc.GetUniverseSkeleton(ctx)
+	if err != nil {
+		t.Fatalf("GetUniverseSkeleton after mutation: %v", err)
+	}
+	if skel2.TopologyHash == skel.TopologyHash {
+		t.Fatalf("expected topology hash to change after adding resource")
+	}
+	staleAfterMutation, err := mapSvc.GetUniverseSystemPlanets(ctx, skel.TopologyHash, []int{soloSysID}, 0, 0)
+	if err != nil {
+		t.Fatalf("GetUniverseSystemPlanets after mutation: %v", err)
+	}
+	if !staleAfterMutation.Stale || staleAfterMutation.TopologyHash != skel2.TopologyHash {
+		t.Fatalf("expected stale=true after topology mutation, got %+v", staleAfterMutation)
+	}
+}

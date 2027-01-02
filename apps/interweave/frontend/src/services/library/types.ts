@@ -16,6 +16,7 @@ import type {
   GravityLinkDTO,
   LibraryChangedEventDTO,
   LocalMapDTO,
+  MapSearchResourceDTO,
   OrbitDTO,
   PlanetDTO,
   ReplaceSourceResultDTO,
@@ -46,7 +47,10 @@ import type {
   UILibraryFilterStateDTO,
   UIViewStateDTO,
   UniverseBoundsDTO,
-  UniverseDTO
+  UniverseDTO,
+  UniverseSkeletonDTO,
+  UniverseSystemPlanetsDTO,
+  UntaggedResourcesDTO
 } from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/library/service'
 import {
   IngestionOrigin,
@@ -113,6 +117,7 @@ export type {
   CooccurringTagDTO,
   GravityLinkDTO,
   LocalMapDTO,
+  MapSearchResourceDTO,
   OrbitDTO,
   PlanetDTO,
   StarDTO,
@@ -123,12 +128,24 @@ export type {
   UILibraryFilterStateDTO,
   UIViewStateDTO,
   UniverseBoundsDTO,
-  UniverseDTO
+  UniverseDTO,
+  UniverseSkeletonDTO,
+  UniverseSystemPlanetsDTO,
+  UntaggedResourcesDTO
 }
 
 /** 星系图谱只读查询能力（原子接口，与后端 MapService 一一对应）。 */
 export interface LibraryMapCapabilities {
   getUniverse(): Promise<UniverseDTO>
+  getUniverseSkeleton?(): Promise<UniverseSkeletonDTO>
+  getUniverseSystemPlanets?(
+    topologyHash: string,
+    systemIds: number[],
+    limit?: number,
+    offset?: number
+  ): Promise<UniverseSystemPlanetsDTO>
+  getUntaggedResources?(limit: number, offset: number): Promise<UntaggedResourcesDTO>
+  searchMapResources?(query: string, limit?: number): Promise<MapSearchResourceDTO[]>
   getLocalMapPage(tagId: string, limit: number, offset: number): Promise<LocalMapDTO>
   getBridgeResources(tagAId: string, tagBId: string, limit: number, offset: number): Promise<BridgeResourcesDTO>
 }

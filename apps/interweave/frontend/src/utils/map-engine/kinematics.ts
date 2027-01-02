@@ -662,11 +662,14 @@ export function evaluateCometPosition(comet: RenderComet, t: number): EvaluatedC
  * 兼容标量时间 t 或分层局部暂停时钟 UniverseClockState，并可叠加拓扑变更过渡位移。
  */
 export interface EvaluateUniverseOptions {
-  /** 为 true 时跳过普通行星运动学求值，仅求值 includedPlanetIds 中的聚焦/悬停/搜索行星（宏观子像素 LOD 优化） */
+  /** 为 true 时跳过普通行星运动学求值，仅求值 includedPlanetIds 中的聚焦/悬停/搜索行星（宏观 LOD 优化） */
   skipPlanets?: boolean
+  /** 为 true 时跳过普通彗星开普勒求值，仅求值 includedCometIds 中的聚焦/悬停/搜索彗星 */
+  skipComets?: boolean
   /** 仅求值该星系集合内的行星（与 includedPlanetIds 取并集），实现视锥前移剔除 */
   visibleSystemIds?: ReadonlySet<number>
   includedPlanetIds?: ReadonlySet<string>
+  includedCometIds?: ReadonlySet<string>
   /** 若提供，则仅求值星系与恒星（用于先算出视口 visibleSystemIds 再二次筛选行星） */
   systemsAndStarsOnly?: boolean
   /** 复用已求值的星系与恒星坐标，避免视锥裁剪二次求值 */
@@ -987,9 +990,12 @@ export function evaluateUniversePositions(
     }
   }
 
+  const skipComets = options?.skipComets === true
+  const includedCometIds = options?.includedCometIds
   const cometList = universe.comets
   const preComets = pre.comets
   for (let i = 0; i < cometList.length; i++) {
+    if (skipComets && !includedCometIds?.has(cometList[i]!.id)) continue
     const comet = cometList[i]!
     const ck = preComets[i]!
     const cTime = hasCometOffsets ? masterTime - (clocks.cometPauseOffsets!.get(comet.id) ?? 0) : masterTime

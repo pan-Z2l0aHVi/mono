@@ -486,6 +486,52 @@ type UniverseDTO struct {
 	TopologyHash          string            `json:"topology_hash"`
 }
 
+// UniverseSkeletonDTO 仅携带 /map 首屏骨架（星系、恒星、层级树节点、引力线与宇宙元信息），
+// 不含行星与彗星全量列表，用于大幅降低首屏 IPC 载荷。
+type UniverseSkeletonDTO struct {
+	Systems               []StarSystemDTO   `json:"systems"`
+	Stars                 []StarDTO         `json:"stars"`
+	Nodes                 []StarNodeDTO     `json:"nodes"`
+	GravityLinks          []GravityLinkDTO  `json:"gravity_links"`
+	SystemsEnvelopeRadius float64           `json:"systems_envelope_radius"`
+	MaxSpiralT            float64           `json:"max_spiral_t"`
+	GalacticAngularSpeed  float64           `json:"galactic_angular_speed"`
+	TotalResourceCount    int               `json:"total_resource_count"`
+	TotalCometCount       int               `json:"total_comet_count"`
+	Bounds                UniverseBoundsDTO `json:"bounds"`
+	TopologyHash          string            `json:"topology_hash"`
+}
+
+// UniverseSystemPlanetsDTO 表示按需拉取的指定星系集合内行星切片；
+// 若前端持有的 topology_hash 与服务端当前拓扑不一致则返回 Stale=true。
+type UniverseSystemPlanetsDTO struct {
+	TopologyHash string      `json:"topology_hash"`
+	Stale        bool        `json:"stale"`
+	SystemIDs    []int       `json:"system_ids"`
+	Planets      []PlanetDTO `json:"planets"`
+	Total        int         `json:"total"`
+	HasMore      bool        `json:"has_more"`
+}
+
+// UntaggedResourcesDTO 表示无标签（未分类）资源的分页列表，用于星图外环星尘带抽屉浏览。
+type UntaggedResourcesDTO struct {
+	Resources []ResourceDTO `json:"resources"`
+	Total     int           `json:"total"`
+	HasMore   bool          `json:"has_more"`
+}
+
+// MapSearchResourceDTO 表示星图搜索命中的单条轻量资源定位结果（含所属星系 ID 或未分类标记）。
+type MapSearchResourceDTO struct {
+	ResourceID   string       `json:"resource_id"`
+	Title        string       `json:"title"`
+	Kind         ResourceKind `json:"kind"`
+	ThumbnailURL string       `json:"thumbnail_url,omitempty"`
+	Available    bool         `json:"available"`
+	SystemID     int          `json:"system_id"`
+	StarIDs      []string     `json:"star_ids"`
+	Untagged     bool         `json:"untagged"`
+}
+
 // 为围绕单个主题的探索提供局部上下文。
 type LocalMapDTO struct {
 	FocusedTag      TagDTO              `json:"focused_tag"`

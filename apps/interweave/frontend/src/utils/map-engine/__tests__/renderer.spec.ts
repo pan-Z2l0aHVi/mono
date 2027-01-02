@@ -944,24 +944,26 @@ describe('map/engine/renderer', () => {
     })
   })
 
-  it('极远景宏观缩放下行星严格按世界半径绘制，不设屏幕最小尺寸保底且不会反超恒星', () => {
+  it('宏观 LOD 跳过普通行星与彗星开普勒求值，仅求值并按世界半径绘制聚焦/搜索行星，同时绘制外环星尘带', () => {
     withMockRaf(queuedFrames => {
       let renderer: MapCanvasRendererApi | null = null
       try {
-        const uni = createSampleUniverse()
-        const maxPlanetWorldRadius = Math.max(...uni.planets.map(p => p.radius))
+        const baseUni = createSampleUniverse()
+        const uni = { ...baseUni, comets: [], totalCometCount: 120 }
+        const targetPlanet = uni.planets[0]!
         const minStarWorldRadius = Math.min(...uni.stars.map(s => s.radius))
-        expect(maxPlanetWorldRadius).toBeLessThan(minStarWorldRadius)
+        expect(targetPlanet.radius).toBeLessThan(minStarWorldRadius)
 
         const { canvas, drawLog } = createMockCanvas()
         renderer = defineMapCanvasRenderer().make({ canvas, theme: 'light' })
         renderer.resize(1200, 800, 1)
-        // 极低缩放进入 macro LOD，旧逻辑 3.6 / 0.05 = 72 会让行星与 cutout 远大于恒星 (25~28)
-        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.05 })
+        renderer.setCameraImmediate({ x: 0, y: 0, zoom: 0.12 })
+
+        // 1. 无聚焦行星时：宏观 LOD 跳过所有普通行星开普勒求值，且外环星尘带产生绘制指令
         renderer.setState({
           universe: uni,
           focusedTarget: null,
-          hoveredTarget: { kind: 'star', id: 'star-a' },
+          hoveredTarget: null,
           searchPreviewIds: new Set(),
           motionEnabled: false,
           pausedByOverlay: false,
@@ -970,29 +972,37 @@ describe('map/engine/renderer', () => {
         drawLog.length = 0
         queuedFrames.shift()?.(16)
 
+        expect(renderer.getLod()).toBe('macro')
+        expect(renderer.getPositions().planets.size).toBe(0)
+        // 外环星尘带与恒星星尘均在宏观层绘制出 arc 粒子
+        expect(drawLog.filter(e => e.op === 'arc').length).toBeGreaterThan(uni.stars.length)
+
+        // 2. 聚焦单颗行星时：仅该行星进入求值，且绘制半径严格等于世界半径（不反超恒星）
+        renderer.setState({
+          universe: uni,
+          focusedTarget: { kind: 'planet', id: targetPlanet.id },
+          hoveredTarget: null,
+          searchPreviewIds: new Set(),
+          motionEnabled: false,
+          pausedByOverlay: false,
+          thumbVersion: 0
+        })
+        drawLog.length = 0
+        queuedFrames.shift()?.(16)
+
+        const evaluatedPlanets = renderer.getPositions().planets
+        expect(evaluatedPlanets.size).toBe(1)
+        const pos = evaluatedPlanets.get(targetPlanet.id)
+        expect(pos).toBeDefined()
         const palette = MAP_PALETTES.light
-        const positions = renderer.getPositions().planets
-        const cutoutArcs = drawLog.filter(e => e.op === 'arc' && e.style === palette.rimCutout)
-        expect(cutoutArcs).toHaveLength(0)
-
-        for (const pl of uni.planets) {
-          const pos = positions.get(pl.id)!
-          const planetArcs = drawLog.filter(
-            e => e.op === 'arc' && Math.abs((e.x ?? NaN) - pos.x) < 1e-6 && Math.abs((e.y ?? NaN) - pos.y) < 1e-6
-          )
-          const planetCutouts = planetArcs.filter(e => e.style === palette.rimCutout)
-          const planetDiscs = planetArcs.filter(e => e.style !== palette.rimCutout)
-
-          // 行星已去掉最外层白环，不再绘制 rimCutout 圆盘
-          expect(planetCutouts).toHaveLength(0)
-
-          // 宏观 LOD 下共享行星也合批为单色圆点；绘制半径严格等于世界半径，没有任何屏幕最小尺寸保底
-          expect(planetDiscs).toHaveLength(1)
-          for (const disc of planetDiscs) {
-            expect(disc.r).toBeCloseTo(pl.radius, 5)
-            expect(disc.r!).toBeLessThan(minStarWorldRadius)
-          }
-        }
+        const planetArcs = drawLog.filter(
+          e => e.op === 'arc' && Math.abs((e.x ?? NaN) - pos!.x) < 1e-6 && Math.abs((e.y ?? NaN) - pos!.y) < 1e-6
+        )
+        const planetCutouts = planetArcs.filter(e => e.style === palette.rimCutout)
+        expect(planetCutouts).toHaveLength(0)
+        const bodyDisc = planetArcs.find(e => Math.abs((e.r ?? 0) - targetPlanet.radius) < 1e-5)
+        expect(bodyDisc).toBeDefined()
+        expect(bodyDisc!.r!).toBeLessThan(minStarWorldRadius)
       } finally {
         renderer?.destroy()
       }

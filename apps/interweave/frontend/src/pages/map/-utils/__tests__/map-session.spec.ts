@@ -2,7 +2,16 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, ref } from 'vue'
 
-import type { LibraryChangedEventDTO, LibraryRuntime, LocalMapDTO, UniverseDTO } from '@/services/library'
+import type {
+  LibraryChangedEventDTO,
+  LibraryRuntime,
+  LocalMapDTO,
+  MapSearchResourceDTO,
+  UniverseDTO,
+  UniverseSkeletonDTO,
+  UniverseSystemPlanetsDTO,
+  UntaggedResourcesDTO
+} from '@/services/library'
 
 import { useMapSession } from '../map-session'
 
@@ -684,5 +693,180 @@ describe('map/mapSession', () => {
 
     session.dispose()
     scope.stop()
+  })
+})
+
+describe('map/useMapSession 骨架与按需行星二层架构', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('优先调用 getUniverseSkeleton 首屏加载，并按需拉取星系行星、处理 stale 哈希与后端搜索/未分类抽屉', async () => {
+    vi.useFakeTimers()
+    const base = makeUniverse()
+    const skeletonV1: UniverseSkeletonDTO = {
+      systems: base.systems,
+      stars: base.stars,
+      nodes: base.nodes,
+      gravity_links: base.gravity_links,
+      systems_envelope_radius: base.systems_envelope_radius,
+      max_spiral_t: base.max_spiral_t,
+      galactic_angular_speed: base.galactic_angular_speed,
+      total_resource_count: 100,
+      total_comet_count: 12,
+      bounds: base.bounds,
+      topology_hash: 'hash-v1'
+    }
+    const skeletonV2: UniverseSkeletonDTO = {
+      systems: base.systems,
+      stars: base.stars,
+      nodes: base.nodes,
+      gravity_links: base.gravity_links,
+      systems_envelope_radius: base.systems_envelope_radius,
+      max_spiral_t: base.max_spiral_t,
+      galactic_angular_speed: base.galactic_angular_speed,
+      total_resource_count: 101,
+      total_comet_count: 12,
+      bounds: base.bounds,
+      topology_hash: 'hash-v2'
+    }
+
+    const getUniverse = vi.fn<MapCaps['getUniverse']>()
+    const getUniverseSkeleton = vi
+      .fn<NonNullable<MapCaps['getUniverseSkeleton']>>()
+      .mockResolvedValueOnce(skeletonV1)
+      .mockResolvedValueOnce(skeletonV2)
+    const getUniverseSystemPlanets = vi
+      .fn<NonNullable<MapCaps['getUniverseSystemPlanets']>>()
+      .mockResolvedValueOnce({
+        topology_hash: 'hash-v1',
+        stale: false,
+        system_ids: [1],
+        planets: base.planets,
+        total: base.planets.length,
+        has_more: false
+      } satisfies UniverseSystemPlanetsDTO)
+      .mockResolvedValueOnce({
+        topology_hash: 'hash-v2',
+        stale: true,
+        system_ids: [2],
+        planets: [],
+        total: 0,
+        has_more: false
+      } satisfies UniverseSystemPlanetsDTO)
+    const getUntaggedResources = vi.fn<NonNullable<MapCaps['getUntaggedResources']>>().mockResolvedValue({
+      resources: [],
+      total: 12,
+      has_more: false
+    } satisfies UntaggedResourcesDTO)
+    const searchMapResources = vi.fn<NonNullable<MapCaps['searchMapResources']>>().mockResolvedValue([
+      fromPartial<MapSearchResourceDTO>({
+        resource_id: 'res-1',
+        title: 'Shared Spec',
+        kind: 'document' as ResourceKind,
+        available: true,
+        system_id: 1,
+        star_ids: ['tag-a', 'tag-b'],
+        untagged: false
+      }),
+      fromPartial<MapSearchResourceDTO>({
+        resource_id: 'res-untagged',
+        title: 'Loose Spec',
+        kind: 'file' as ResourceKind,
+        available: true,
+        system_id: -1,
+        star_ids: [],
+        untagged: true
+      })
+    ])
+
+    const runtime = fromPartial<LibraryRuntime>({
+      isAvailable: true,
+      map: {
+        getUniverse,
+        getUniverseSkeleton,
+        getUniverseSystemPlanets,
+        getUntaggedResources,
+        searchMapResources,
+        getLocalMapPage: vi.fn<MapCaps['getLocalMapPage']>(),
+        getBridgeResources: vi.fn<MapCaps['getBridgeResources']>()
+      },
+      events: {
+        onSyncBatchApplied: () => () => {},
+        onSourceAvailability: () => () => {},
+        onLibraryChanged: () => () => {}
+      }
+    })
+
+    const scope = effectScope()
+    const reportError = vi.fn<(cause: unknown, fallback: string) => void>()
+    const session = scope.run(() =>
+      useMapSession(runtime, {
+        hasOpenOverlays: () => false,
+        reportError
+      })
+    )!
+
+    try {
+      await session.loadUniverse()
+      expect(getUniverseSkeleton).toHaveBeenCalledTimes(1)
+      expect(getUniverse).not.toHaveBeenCalled()
+      expect(session.totalCometCount.value).toBe(12)
+      expect(session.renderUniverse.value.planets).toHaveLength(0)
+      expect(session.renderUniverse.value.totalCometCount).toBe(12)
+      // 骨架模式下同步搜索候选仅含恒星，不塞入行星/彗星
+      expect(session.searchCandidates.value.every(c => c.kind === 'star')).toBe(true)
+
+      // 1. 按需拉取星系 1 的行星
+      session.requestSystemsPlanets([1])
+      await vi.advanceTimersByTimeAsync(80)
+      expect(getUniverseSystemPlanets).toHaveBeenCalledWith('hash-v1', [1], expect.any(Number), 0)
+      expect(session.renderUniverse.value.planets.map(p => p.id)).toEqual(['res-1'])
+
+      // 2. 命中缓存后重复请求星系 1 不再发 IPC
+      session.requestSystemsPlanets([1])
+      await vi.advanceTimersByTimeAsync(80)
+      expect(getUniverseSystemPlanets).toHaveBeenCalledTimes(1)
+
+      // 3. 服务端返回 stale=true 时静默重拉骨架并清空旧行星缓存
+      await session.ensureSystemPlanetsLoaded(2)
+      await Promise.resolve()
+      await nextTick()
+      expect(getUniverseSkeleton).toHaveBeenCalledTimes(2)
+      expect(session.universe.value?.topology_hash).toBe('hash-v2')
+      expect(session.renderUniverse.value.planets).toHaveLength(0)
+
+      // 4. 后端搜索映射 tagged/untagged 候选
+      const hits = await session.searchResources('Spec')
+      expect(searchMapResources).toHaveBeenCalledWith('Spec', 10)
+      expect(hits).toEqual([
+        {
+          kind: 'planet',
+          id: 'res-1',
+          title: 'Shared Spec',
+          resourceKind: 'document',
+          shared: true,
+          systemId: 1
+        },
+        {
+          kind: 'comet',
+          id: 'res-untagged',
+          title: 'Loose Spec',
+          resourceKind: 'file',
+          untagged: true
+        }
+      ])
+
+      // 5. 未分类抽屉通过 getUntaggedResources 拉取
+      session.openUntaggedDrawer()
+      await Promise.resolve()
+      expect(session.drawerOpen.value).toBe(true)
+      expect(session.drawerMode.value).toEqual({ kind: 'untagged', totalCount: 12 })
+      expect(getUntaggedResources).toHaveBeenCalledWith(100, 0)
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      session.dispose()
+      scope.stop()
+    }
   })
 })

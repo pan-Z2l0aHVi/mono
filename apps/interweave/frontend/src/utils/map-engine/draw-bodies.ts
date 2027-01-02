@@ -1958,3 +1958,131 @@ export function drawStars(
 
   for (const s of visibleStars) drawDetailedStar(s)
 }
+
+/**
+ * 宏观（macro）LOD 恒星星尘与能量晕：
+ * 在不逐颗求值或绘制数万颗行星的前提下，按恒星 resourceCount 绘制确定性星尘粒子与柔和能量晕，
+ * 直观传达各主题的资源体量与星系密度。
+ */
+export function drawMacroStarDustAndHalos(
+  ctx: CanvasRenderingContext2D,
+  theme: MapTheme,
+  z: number,
+  visibleStars: readonly RenderStar[],
+  positions: EvaluatedUniversePositions,
+  hl: HighlightSets
+): void {
+  if (visibleStars.length === 0) return
+  const dotRadius = Math.max(1.2 / z, 2.2)
+  const haloAlphaBase = theme === 'dark' ? 0.14 : 0.11
+  const dustAlphaBase = theme === 'dark' ? 0.42 : 0.34
+
+  ctx.save()
+  for (let i = 0; i < visibleStars.length; i++) {
+    const s = visibleStars[i]!
+    if (s.resourceCount <= 0) continue
+    const pos = positions.stars.get(s.id)
+    if (!pos) continue
+    const dimmed = hl.hasActive && !hl.highlightedStars.has(s.id)
+    const spec = getNodeColorSpec(theme, s.color)
+    const scaleFactor = Math.log1p(s.resourceCount)
+    const outerR = Math.min(Math.max(s.envelopeRadius * 0.72, s.radius * 3.4), s.radius * 2.4 + scaleFactor * 26)
+
+    // 柔和能量晕（单次径向填充）
+    const haloAlpha = dimmed ? haloAlphaBase * 0.25 : haloAlphaBase * Math.min(1.6, 0.65 + scaleFactor * 0.12)
+    ctx.fillStyle = hexToRgba(spec.glow, haloAlpha)
+    ctx.beginPath()
+    ctx.arc(pos.x, pos.y, outerR, 0, Math.PI * 2)
+    ctx.fill()
+
+    // 确定性星尘点云（按 resourceCount 对数缩放粒子数，上限 18 颗/星）
+    const dustCount = Math.min(18, Math.max(3, Math.round(scaleFactor * 2.4)))
+    const innerR = s.radius * 2.1
+    const spanR = Math.max(12, outerR - innerR)
+    const seedBase = hashString32(s.id)
+    ctx.fillStyle = hexToRgba(spec.fill, dimmed ? dustAlphaBase * 0.22 : dustAlphaBase)
+    ctx.beginPath()
+    for (let k = 0; k < dustCount; k++) {
+      const h1 = hashUnitByte(seedBase, k * 3 + 1)
+      const h2 = hashUnitByte(seedBase, k * 3 + 2)
+      const angle = ((k + h1 * 0.75) / dustCount) * Math.PI * 2 + s.tiltAngle
+      const dist = innerR + (0.18 + 0.82 * Math.sqrt(h2)) * spanR
+      const px = pos.x + Math.cos(angle) * dist
+      const py = pos.y + Math.sin(angle) * dist
+      ctx.moveTo(px + dotRadius, py)
+      ctx.arc(px, py, dotRadius, 0, Math.PI * 2)
+    }
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+/**
+ * 静态外环未分类星尘带：
+ * 骨架模式下后端不下发数千颗独立无标签彗星，仅返回 totalCometCount；
+ * 前端在银河系外缘渲染一层轻量、缓慢旋转的星尘环带作为“未分类资源带”视觉入口。
+ */
+export function drawOuterCometDustBand(
+  ctx: CanvasRenderingContext2D,
+  theme: MapTheme,
+  palette: CanvasThemePalette,
+  uni: RenderUniverse,
+  z: number,
+  masterTime: number,
+  galacticPauseOffset: number,
+  viewBounds: ViewWorldBounds
+): void {
+  const totalComets = uni.totalCometCount ?? 0
+  if (totalComets <= 0 || uni.comets.length > 0) return
+
+  const baseEnv = Math.max(uni.systemsEnvelopeRadius, 620)
+  const bandRadius = baseEnv + 180
+  const bandHalfWidth = 85
+  const outerBound = bandRadius + bandHalfWidth + 20
+  if (
+    viewBounds.maxX < -outerBound ||
+    viewBounds.minX > outerBound ||
+    viewBounds.maxY < -outerBound ||
+    viewBounds.minY > outerBound
+  ) {
+    return
+  }
+
+  const galacticTime = masterTime - galacticPauseOffset
+  const rotOffset = galacticTime * uni.galacticAngularSpeed * 0.45
+  const particleCount = Math.min(220, Math.max(32, Math.round(Math.log1p(totalComets) * 24)))
+  const dotRadius = Math.max(1.1 / z, 2.0)
+
+  ctx.save()
+  ctx.strokeStyle = hexToRgba(palette.cometBody, theme === 'dark' ? 0.12 : 0.15)
+  ctx.lineWidth = Math.max(1.0 / z, 1.4)
+  ctx.setLineDash([12 / z, 10 / z])
+  ctx.beginPath()
+  ctx.arc(0, 0, bandRadius, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  const seed = hashString32(uni.topologyHash || 'outer-comet-band')
+  ctx.fillStyle = hexToRgba(palette.cometBody, theme === 'dark' ? 0.36 : 0.3)
+  ctx.beginPath()
+  for (let i = 0; i < particleCount; i++) {
+    const u1 = hashUnitByte(seed, i * 2 + 1)
+    const u2 = hashUnitByte(seed, i * 2 + 2)
+    const angle = ((i + u1 * 0.8) / particleCount) * Math.PI * 2 + rotOffset
+    const r = bandRadius + (u2 - 0.5) * 2 * bandHalfWidth
+    const x = Math.cos(angle) * r
+    const y = Math.sin(angle) * r
+    if (
+      x + dotRadius < viewBounds.minX ||
+      x - dotRadius > viewBounds.maxX ||
+      y + dotRadius < viewBounds.minY ||
+      y - dotRadius > viewBounds.maxY
+    ) {
+      continue
+    }
+    ctx.moveTo(x + dotRadius, y)
+    ctx.arc(x, y, dotRadius, 0, Math.PI * 2)
+  }
+  ctx.fill()
+  ctx.restore()
+}

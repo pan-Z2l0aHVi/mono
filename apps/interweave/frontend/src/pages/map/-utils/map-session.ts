@@ -1,11 +1,20 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
 
-import type { CooccurringTagDTO, LibraryRuntime, StarDTO, UniverseDTO } from '@/services/library'
+import type { CooccurringTagDTO, LibraryRuntime, PlanetDTO, StarDTO, UniverseDTO } from '@/services/library'
+
+type UniverseSkeletonLike = Omit<UniverseDTO, 'planets' | 'comets'> & {
+  total_comet_count: number
+}
 import { toResourceView, type ResourceKind, type ResourceView, type TagColor } from '@/stores/library'
-import type { RenderUniverse, UniverseFocusTarget } from '@/utils/map-engine'
+import type { RenderPlanet, RenderUniverse, UniverseFocusTarget } from '@/utils/map-engine'
 
 export const MAP_DRAWER_FETCH_ALL_LIMIT = 0
+export const MAP_UNTAGGED_DRAWER_PAGE_LIMIT = 100
 export const MAP_REFRESH_DEBOUNCE_MS = 200
+export const MAP_PLANETS_FETCH_DEBOUNCE_MS = 60
+export const MAP_MAX_CACHED_SYSTEMS = 24
+export const MAP_MAX_CACHED_PLANETS = 12000
+export const MAP_SYSTEM_PLANETS_BATCH_LIMIT = 4000
 
 export type MapDrawerMode =
   | { kind: 'tag'; tagId: string; tagName: string; tagColor: TagColor }
@@ -18,11 +27,12 @@ export type MapDrawerMode =
       tagBName: string
       tagBColor: TagColor
     }
+  | { kind: 'untagged'; totalCount: number }
 
 export type MapSearchCandidate =
   | { kind: 'star'; id: string; name: string; color: TagColor; resourceCount: number }
-  | { kind: 'planet'; id: string; title: string; resourceKind: ResourceKind; shared: boolean }
-  | { kind: 'comet'; id: string; title: string; resourceKind: ResourceKind }
+  | { kind: 'planet'; id: string; title: string; resourceKind: ResourceKind; shared: boolean; systemId?: number }
+  | { kind: 'comet'; id: string; title: string; resourceKind: ResourceKind; untagged?: boolean }
 
 export interface MapSessionPorts {
   /** 是否存在任意打开的叠层（弹窗/抽屉）；为 true 时将新快照暂存至 pendingUniverse 直至全部关闭 */
@@ -40,11 +50,12 @@ export interface MapSessionPorts {
 export interface MapSession {
   loading: Ref<boolean>
   hasLoadedOnce: Ref<boolean>
-  universe: Ref<UniverseDTO | null>
-  pendingUniverse: Ref<UniverseDTO | null>
+  universe: ShallowRef<UniverseDTO | null>
+  pendingUniverse: ShallowRef<UniverseDTO | null>
   focusedTarget: Ref<UniverseFocusTarget | null>
   stars: ComputedRef<StarDTO[]>
   totalResourceCount: ComputedRef<number>
+  totalCometCount: ComputedRef<number>
   renderUniverse: ComputedRef<RenderUniverse>
   searchCandidates: ComputedRef<MapSearchCandidate[]>
   drawerOpen: Ref<boolean>
@@ -56,11 +67,15 @@ export interface MapSession {
   focusTarget(target: UniverseFocusTarget | null): void
   clearFocus(): void
   loadUniverse(opts?: { silent?: boolean }): Promise<boolean>
+  requestSystemsPlanets(systemIds: readonly number[]): void
+  ensureSystemPlanetsLoaded(systemId: number): Promise<boolean>
+  searchResources(query: string, limit?: number): Promise<MapSearchCandidate[]>
   refreshOpenDrawer(): Promise<void>
   refreshAllSilent(): Promise<void>
   scheduleBackgroundRefresh(): void
   openStarDrawer(tagId: string): void
   openGravityLinkDrawer(sourceId: string, targetId: string): void
+  openUntaggedDrawer(): void
   patchDrawerResource(updated: ResourceView): void
   removeDrawerResource(resourceId: string): void
   pruneCommittedResources(ids: readonly string[]): void
@@ -85,7 +100,50 @@ function emptyUniverseDTO(): UniverseDTO {
   }
 }
 
-export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
+function skeletonToUniverseDTO(skeleton: UniverseSkeletonLike): UniverseDTO {
+  return {
+    systems: skeleton.systems,
+    stars: skeleton.stars,
+    nodes: skeleton.nodes,
+    planets: [],
+    comets: [],
+    gravity_links: skeleton.gravity_links,
+    systems_envelope_radius: skeleton.systems_envelope_radius,
+    max_spiral_t: skeleton.max_spiral_t,
+    galactic_angular_speed: skeleton.galactic_angular_speed,
+    total_resource_count: skeleton.total_resource_count,
+    bounds: skeleton.bounds,
+    topology_hash: skeleton.topology_hash
+  }
+}
+
+export function toRenderPlanet(pl: PlanetDTO): RenderPlanet {
+  return {
+    id: pl.resource_id,
+    title: pl.title,
+    kind: pl.kind,
+    thumbnailUrl: pl.thumbnail_url ?? '',
+    available: pl.available,
+    systemId: pl.system_id,
+    anchorNodeId: pl.anchor_node_id,
+    starIds: pl.star_ids,
+    shared: pl.shared,
+    x: pl.x,
+    y: pl.y,
+    radius: pl.radius,
+    orbit: {
+      kind: pl.orbit.kind === 'shared' ? 'shared' : 'exclusive',
+      semiMajor: pl.orbit.semi_major,
+      semiMinor: pl.orbit.semi_minor,
+      focusShift: pl.orbit.focus_shift,
+      rotation: pl.orbit.rotation,
+      initialPhase: pl.orbit.initial_phase,
+      angularSpeed: pl.orbit.angular_speed
+    }
+  }
+}
+
+export function toRenderUniverse(dto: UniverseDTO | null, totalCometCount?: number): RenderUniverse {
   const src = dto ?? emptyUniverseDTO()
   return {
     systems: src.systems.map(sys => ({
@@ -135,29 +193,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
       x: node.x,
       y: node.y
     })),
-    planets: src.planets.map(pl => ({
-      id: pl.resource_id,
-      title: pl.title,
-      kind: pl.kind,
-      thumbnailUrl: pl.thumbnail_url ?? '',
-      available: pl.available,
-      systemId: pl.system_id,
-      anchorNodeId: pl.anchor_node_id,
-      starIds: pl.star_ids,
-      shared: pl.shared,
-      x: pl.x,
-      y: pl.y,
-      radius: pl.radius,
-      orbit: {
-        kind: pl.orbit.kind === 'shared' ? 'shared' : 'exclusive',
-        semiMajor: pl.orbit.semi_major,
-        semiMinor: pl.orbit.semi_minor,
-        focusShift: pl.orbit.focus_shift,
-        rotation: pl.orbit.rotation,
-        initialPhase: pl.orbit.initial_phase,
-        angularSpeed: pl.orbit.angular_speed
-      }
-    })),
+    planets: src.planets.map(toRenderPlanet),
     comets: src.comets.map(cm => ({
       id: cm.resource_id,
       title: cm.title,
@@ -189,6 +225,7 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
     maxSpiralT: src.max_spiral_t,
     galacticAngularSpeed: src.galactic_angular_speed,
     totalResourceCount: src.total_resource_count,
+    totalCometCount: totalCometCount ?? src.comets.length,
     bounds: {
       minX: src.bounds.min_x,
       maxX: src.bounds.max_x,
@@ -199,7 +236,12 @@ export function toRenderUniverse(dto: UniverseDTO | null): RenderUniverse {
   }
 }
 
-function reconcileFocusTarget(target: UniverseFocusTarget | null, snapshot: UniverseDTO): UniverseFocusTarget | null {
+function reconcileFocusTarget(
+  target: UniverseFocusTarget | null,
+  snapshot: UniverseDTO,
+  skeletonMode: boolean,
+  loadedPlanetsBySystem: ReadonlyMap<number, RenderPlanet[]>
+): UniverseFocusTarget | null {
   if (!target) return null
   if (target.kind === 'star') {
     return snapshot.stars.some(s => s.tag_id === target.id) ? target : null
@@ -207,6 +249,14 @@ function reconcileFocusTarget(target: UniverseFocusTarget | null, snapshot: Univ
   if (target.kind === 'gravityLink') {
     const alive = snapshot.gravity_links.some(l => `${l.source_tag_id}::${l.target_tag_id}` === target.id)
     return alive ? target : null
+  }
+  if (skeletonMode) {
+    if (target.kind === 'planet') {
+      for (const bucket of loadedPlanetsBySystem.values()) {
+        if (bucket.some(p => p.id === target.id)) return target
+      }
+    }
+    return null
   }
   // 资源在行星与彗星之间流转时按稳定 resource_id 无缝延续焦点
   if (snapshot.planets.some(p => p.resource_id === target.id)) {
@@ -283,27 +333,72 @@ function filterUniverseByExcludedIds(dto: UniverseDTO | null, excludedIds: Reado
 }
 
 /**
- * 星系图谱会话：集中管理 GetUniverse 加载序列、叠层打开期间 pendingUniverse 暂存、
- * 焦点存续校验、统一搜索候选构建、探索抽屉刷新与双轨 200ms 防抖后台事件订阅。
+ * 星系图谱会话：
+ * - 优先走二层架构（GetUniverseSkeleton 首屏骨架 + GetUniverseSystemPlanets 按需星系行星 LRU 缓存 + SearchMapResources 后端搜索），
+ *   避免 Vue 深代理与全量 10 万条行星/彗星 IPC；
+ * - 对未实现新接口的旧 mock / demo 自动回退至 GetUniverse 保持兼容。
  */
 export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): MapSession {
   const debounceMs = ports.debounceMs ?? MAP_REFRESH_DEBOUNCE_MS
+  const supportsSkeletonApi = Boolean(
+    runtime.isAvailable &&
+    typeof runtime.map?.getUniverseSkeleton === 'function' &&
+    typeof runtime.map?.getUniverseSystemPlanets === 'function'
+  )
 
   const loading = ref(false)
   const hasLoadedOnce = ref(false)
-  const universe = ref<UniverseDTO | null>(null)
-  const pendingUniverse = ref<UniverseDTO | null>(null)
+  const universe = shallowRef<UniverseDTO | null>(null)
+  const pendingUniverse = shallowRef<UniverseDTO | null>(null)
+  const skeletonCometCount = shallowRef(0)
+  const pendingCometCount = shallowRef<number | null>(null)
   const focusedTarget = ref<UniverseFocusTarget | null>(null)
+
+  // 原生 Map 按星系 ID 维护按需加载的 RenderPlanet[] LRU 缓存（脱离 Vue 深代理）
+  const loadedPlanetsBySystem = new Map<number, RenderPlanet[]>()
+  const inFlightSystemIds = new Set<number>()
+  let lastRequestedVisibleIds: ReadonlySet<number> = new Set()
+  const planetsCacheVersion = ref(0)
 
   const hiddenIds = computed<ReadonlySet<string>>(() => ports.hiddenResourceIds?.() ?? EMPTY_ID_SET)
   const visibleUniverse = computed<UniverseDTO | null>(() =>
-    filterUniverseByExcludedIds(universe.value, hiddenIds.value)
+    supportsSkeletonApi ? universe.value : filterUniverseByExcludedIds(universe.value, hiddenIds.value)
   )
 
   const stars = computed<StarDTO[]>(() => visibleUniverse.value?.stars ?? [])
   const totalResourceCount = computed(() => visibleUniverse.value?.total_resource_count ?? 0)
-  const renderUniverse = computed<RenderUniverse>(() => toRenderUniverse(visibleUniverse.value))
+  const totalCometCount = computed(() =>
+    supportsSkeletonApi ? skeletonCometCount.value : (visibleUniverse.value?.comets.length ?? 0)
+  )
 
+  // 骨架几何仅在 universe 变更时转换一次；按需行星增减时不重复映射 systems/stars/nodes/gravityLinks。
+  const renderSkeletonBase = computed<RenderUniverse>(() =>
+    toRenderUniverse(visibleUniverse.value, totalCometCount.value)
+  )
+
+  const renderUniverse = computed<RenderUniverse>(() => {
+    const base = renderSkeletonBase.value
+    if (!supportsSkeletonApi) return base
+    // 读取版本号触发按需行星更新
+    const cacheVersion = planetsCacheVersion.value
+    if (cacheVersion < 0 || loadedPlanetsBySystem.size === 0) return base
+
+    const hidden = hiddenIds.value
+    const mergedPlanets: RenderPlanet[] = []
+    for (const bucket of loadedPlanetsBySystem.values()) {
+      for (let i = 0; i < bucket.length; i++) {
+        const pl = bucket[i]!
+        if (hidden.size > 0 && hidden.has(pl.id)) continue
+        mergedPlanets.push(pl)
+      }
+    }
+    return {
+      ...base,
+      planets: mergedPlanets
+    }
+  })
+
+  // 骨架模式下仅保留内存恒星作为同步搜索候选，避免前端构造 10 万条大数组；资源搜索走后端防抖接口。
   const searchCandidates = computed<MapSearchCandidate[]>(() => {
     const dto = visibleUniverse.value
     if (!dto) return []
@@ -317,22 +412,25 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
         resourceCount: s.resource_count
       })
     }
-    for (const p of dto.planets) {
-      items.push({
-        kind: 'planet',
-        id: p.resource_id,
-        title: p.title,
-        resourceKind: p.kind,
-        shared: p.shared
-      })
-    }
-    for (const c of dto.comets) {
-      items.push({
-        kind: 'comet',
-        id: c.resource_id,
-        title: c.title,
-        resourceKind: c.kind
-      })
+    if (!supportsSkeletonApi) {
+      for (const p of dto.planets) {
+        items.push({
+          kind: 'planet',
+          id: p.resource_id,
+          title: p.title,
+          resourceKind: p.kind,
+          shared: p.shared,
+          systemId: p.system_id
+        })
+      }
+      for (const c of dto.comets) {
+        items.push({
+          kind: 'comet',
+          id: c.resource_id,
+          title: c.title,
+          resourceKind: c.kind
+        })
+      }
     }
     return items
   })
@@ -364,6 +462,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     universeReqSeq: number
     drawerReqSeq: number
     refreshDebounceTimer: ReturnType<typeof setTimeout> | null
+    planetsFetchTimer: ReturnType<typeof setTimeout> | null
+    queuedSystemIds: Set<number>
     stopSyncBatch: (() => void) | null
     stopAvailability: (() => void) | null
     stopLibraryChanged: (() => void) | null
@@ -373,6 +473,8 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     universeReqSeq: 0,
     drawerReqSeq: 0,
     refreshDebounceTimer: null,
+    planetsFetchTimer: null,
+    queuedSystemIds: new Set(),
     stopSyncBatch: null,
     stopAvailability: null,
     stopLibraryChanged: null,
@@ -380,18 +482,63 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     disposed: false
   }
 
-  function applyUniverseSnapshot(data: UniverseDTO) {
+  function clearPlanetsCache() {
+    loadedPlanetsBySystem.clear()
+    inFlightSystemIds.clear()
+    internal.queuedSystemIds.clear()
+    if (internal.planetsFetchTimer) {
+      clearTimeout(internal.planetsFetchTimer)
+      internal.planetsFetchTimer = null
+    }
+    planetsCacheVersion.value += 1
+  }
+
+  function touchSystemLRU(sysId: number, planets: RenderPlanet[]) {
+    if (loadedPlanetsBySystem.has(sysId)) {
+      loadedPlanetsBySystem.delete(sysId)
+    }
+    loadedPlanetsBySystem.set(sysId, planets)
+  }
+
+  function evictPlanetsLRU() {
+    let totalPlanets = 0
+    for (const bucket of loadedPlanetsBySystem.values()) {
+      totalPlanets += bucket.length
+    }
+    if (loadedPlanetsBySystem.size <= MAP_MAX_CACHED_SYSTEMS && totalPlanets <= MAP_MAX_CACHED_PLANETS) {
+      return
+    }
+    for (const [sysId, bucket] of loadedPlanetsBySystem) {
+      if (loadedPlanetsBySystem.size <= MAP_MAX_CACHED_SYSTEMS && totalPlanets <= MAP_MAX_CACHED_PLANETS) {
+        break
+      }
+      if (lastRequestedVisibleIds.has(sysId)) continue
+      loadedPlanetsBySystem.delete(sysId)
+      totalPlanets -= bucket.length
+    }
+  }
+
+  function applyUniverseSnapshot(data: UniverseDTO, cometCount?: number) {
+    const prevHash = universe.value?.topology_hash ?? ''
+    const nextHash = data.topology_hash
+    if (supportsSkeletonApi && prevHash !== nextHash) {
+      clearPlanetsCache()
+    }
     universe.value = data
     pendingUniverse.value = null
+    if (cometCount !== undefined) {
+      skeletonCometCount.value = cometCount
+    }
+    pendingCometCount.value = null
     hasLoadedOnce.value = true
-    focusedTarget.value = reconcileFocusTarget(focusedTarget.value, data)
+    focusedTarget.value = reconcileFocusTarget(focusedTarget.value, data, supportsSkeletonApi, loadedPlanetsBySystem)
   }
 
   const stopOverlayWatch = watch(
     () => ports.hasOpenOverlays() || drawerOpen.value,
     open => {
       if (!open && pendingUniverse.value) {
-        applyUniverseSnapshot(pendingUniverse.value)
+        applyUniverseSnapshot(pendingUniverse.value, pendingCometCount.value ?? undefined)
       }
     }
   )
@@ -412,6 +559,9 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
   }
 
   function isDrawerModeAliveIn(mode: MapDrawerMode, snapshot: UniverseDTO | null): boolean {
+    if (mode.kind === 'untagged') {
+      return totalCometCount.value > 0
+    }
     const list = snapshot?.stars ?? []
     if (mode.kind === 'tag') {
       return list.some(s => s.tag_id === mode.tagId)
@@ -421,14 +571,23 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
 
   async function loadUniverse(opts?: { silent?: boolean }): Promise<boolean> {
     if (!runtime.isAvailable || !runtime.map) {
-      applyUniverseSnapshot(emptyUniverseDTO())
+      applyUniverseSnapshot(emptyUniverseDTO(), 0)
       return true
     }
 
     const seq = ++internal.universeReqSeq
     if (!opts?.silent && !hasLoadedOnce.value) loading.value = true
     try {
-      const data = await runtime.map.getUniverse()
+      let data: UniverseDTO
+      let cometCount: number | undefined
+      if (supportsSkeletonApi && runtime.map.getUniverseSkeleton) {
+        const skeleton = await runtime.map.getUniverseSkeleton()
+        data = skeletonToUniverseDTO(skeleton)
+        cometCount = skeleton.total_comet_count
+      } else {
+        data = await runtime.map.getUniverse()
+        cometCount = data.comets.length
+      }
       if (internal.disposed || seq !== internal.universeReqSeq) return false
 
       ports.onSnapshotFetched?.(data)
@@ -437,8 +596,9 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       if (hasLoadedOnce.value && overlaysOpen) {
         // 任意叠层打开期间暂存新快照，不立即切动画布；待全部叠层关闭后再应用
         pendingUniverse.value = data
+        pendingCometCount.value = cometCount ?? null
       } else {
-        applyUniverseSnapshot(data)
+        applyUniverseSnapshot(data, cometCount)
       }
       return true
     } catch (cause) {
@@ -447,6 +607,133 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       return false
     } finally {
       if (!internal.disposed && seq === internal.universeReqSeq) loading.value = false
+    }
+  }
+
+  async function fetchSystemsPlanetsNow(systemIds: readonly number[]): Promise<boolean> {
+    if (!supportsSkeletonApi || !runtime.map?.getUniverseSystemPlanets || internal.disposed) return false
+    const currentHash = universe.value?.topology_hash ?? ''
+    if (!currentHash) return false
+
+    const toFetch: number[] = []
+    for (const sid of systemIds) {
+      if (loadedPlanetsBySystem.has(sid)) {
+        // 命中缓存刷新 LRU 顺序
+        touchSystemLRU(sid, loadedPlanetsBySystem.get(sid)!)
+        continue
+      }
+      if (inFlightSystemIds.has(sid)) continue
+      inFlightSystemIds.add(sid)
+      toFetch.push(sid)
+    }
+    if (toFetch.length === 0) return true
+
+    try {
+      const res = await runtime.map.getUniverseSystemPlanets(currentHash, toFetch, MAP_SYSTEM_PLANETS_BATCH_LIMIT, 0)
+      if (internal.disposed) return false
+
+      if (res.stale) {
+        // 服务端拓扑已变更：静默刷新骨架并放弃过期切片
+        void loadUniverse({ silent: true })
+        return false
+      }
+      // 期间若拓扑已切换则丢弃旧结果
+      if ((universe.value?.topology_hash ?? '') !== currentHash) return false
+
+      const grouped = new Map<number, RenderPlanet[]>()
+      for (const sid of toFetch) {
+        grouped.set(sid, [])
+      }
+      for (const pl of res.planets) {
+        const bucket = grouped.get(pl.system_id)
+        if (bucket) {
+          bucket.push(toRenderPlanet(pl))
+        }
+      }
+      for (const [sid, list] of grouped) {
+        touchSystemLRU(sid, list)
+      }
+      evictPlanetsLRU()
+      planetsCacheVersion.value += 1
+      return true
+    } catch (cause) {
+      if (!internal.disposed) {
+        ports.reportError(cause, '加载星系行星失败')
+      }
+      return false
+    } finally {
+      for (const sid of toFetch) {
+        inFlightSystemIds.delete(sid)
+      }
+    }
+  }
+
+  function requestSystemsPlanets(systemIds: readonly number[]) {
+    if (!supportsSkeletonApi || internal.disposed) return
+    lastRequestedVisibleIds = new Set(systemIds)
+    let hasMissing = false
+    for (const sid of systemIds) {
+      if (loadedPlanetsBySystem.has(sid)) {
+        touchSystemLRU(sid, loadedPlanetsBySystem.get(sid)!)
+        continue
+      }
+      if (!inFlightSystemIds.has(sid)) {
+        internal.queuedSystemIds.add(sid)
+        hasMissing = true
+      }
+    }
+    if (!hasMissing) return
+    if (internal.planetsFetchTimer) clearTimeout(internal.planetsFetchTimer)
+    internal.planetsFetchTimer = setTimeout(() => {
+      internal.planetsFetchTimer = null
+      if (internal.queuedSystemIds.size === 0) return
+      const batch = [...internal.queuedSystemIds]
+      internal.queuedSystemIds.clear()
+      void fetchSystemsPlanetsNow(batch)
+    }, MAP_PLANETS_FETCH_DEBOUNCE_MS)
+  }
+
+  async function ensureSystemPlanetsLoaded(systemId: number): Promise<boolean> {
+    if (!supportsSkeletonApi) return true
+    if (loadedPlanetsBySystem.has(systemId)) {
+      touchSystemLRU(systemId, loadedPlanetsBySystem.get(systemId)!)
+      return true
+    }
+    return fetchSystemsPlanetsNow([systemId])
+  }
+
+  async function searchResources(query: string, limit = 10): Promise<MapSearchCandidate[]> {
+    const trimmed = query.trim()
+    if (!trimmed) return []
+    if (!runtime.isAvailable || !runtime.map?.searchMapResources) return []
+    try {
+      const hits = await runtime.map.searchMapResources(trimmed, limit)
+      const hidden = hiddenIds.value
+      const out: MapSearchCandidate[] = []
+      for (const hit of hits) {
+        if (hidden.has(hit.resource_id)) continue
+        if (hit.untagged) {
+          out.push({
+            kind: 'comet',
+            id: hit.resource_id,
+            title: hit.title,
+            resourceKind: hit.kind,
+            untagged: true
+          })
+        } else {
+          out.push({
+            kind: 'planet',
+            id: hit.resource_id,
+            title: hit.title,
+            resourceKind: hit.kind,
+            shared: hit.star_ids.length >= 2,
+            systemId: hit.system_id
+          })
+        }
+      }
+      return out
+    } catch {
+      return []
     }
   }
 
@@ -470,8 +757,14 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
         rawDrawerResources.value = res.resources.map(toResourceView)
         rawDrawerTotal.value = res.total
         drawerCooccurring.value = res.cooccurring_tags
-      } else {
+      } else if (mode.kind === 'bridge') {
         const res = await runtime.map.getBridgeResources(mode.tagAId, mode.tagBId, MAP_DRAWER_FETCH_ALL_LIMIT, 0)
+        if (internal.disposed || seq !== internal.drawerReqSeq) return
+        rawDrawerResources.value = res.resources.map(toResourceView)
+        rawDrawerTotal.value = res.total
+        drawerCooccurring.value = []
+      } else if (runtime.map.getUntaggedResources) {
+        const res = await runtime.map.getUntaggedResources(MAP_UNTAGGED_DRAWER_PAGE_LIMIT, 0)
         if (internal.disposed || seq !== internal.drawerReqSeq) return
         rawDrawerResources.value = res.resources.map(toResourceView)
         rawDrawerTotal.value = res.total
@@ -565,6 +858,23 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     void fetchDrawerAll(mode)
   }
 
+  function openUntaggedDrawer() {
+    const count = totalCometCount.value
+    const mode: MapDrawerMode = {
+      kind: 'untagged',
+      totalCount: count
+    }
+    const preserveContent = drawerOpen.value && rawDrawerResources.value.length > 0
+    drawerMode.value = mode
+    if (!preserveContent) {
+      rawDrawerResources.value = []
+      drawerCooccurring.value = []
+      rawDrawerTotal.value = count
+    }
+    drawerOpen.value = true
+    void fetchDrawerAll(mode)
+  }
+
   function patchDrawerResource(updated: ResourceView) {
     rawDrawerResources.value = rawDrawerResources.value.map(item => (item.id === updated.id ? updated : item))
   }
@@ -582,10 +892,27 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     const idSet = new Set(ids)
     internal.universeReqSeq += 1
     internal.drawerReqSeq += 1
-    universe.value = filterUniverseByExcludedIds(universe.value, idSet)
-    pendingUniverse.value = filterUniverseByExcludedIds(pendingUniverse.value, idSet)
+    if (supportsSkeletonApi) {
+      let prunedAny = false
+      for (const [sysId, bucket] of loadedPlanetsBySystem) {
+        const filtered = bucket.filter(pl => !idSet.has(pl.id))
+        if (filtered.length !== bucket.length) {
+          loadedPlanetsBySystem.set(sysId, filtered)
+          prunedAny = true
+        }
+      }
+      if (prunedAny) planetsCacheVersion.value += 1
+    } else {
+      universe.value = filterUniverseByExcludedIds(universe.value, idSet)
+      pendingUniverse.value = filterUniverseByExcludedIds(pendingUniverse.value, idSet)
+    }
     if (universe.value) {
-      focusedTarget.value = reconcileFocusTarget(focusedTarget.value, universe.value)
+      focusedTarget.value = reconcileFocusTarget(
+        focusedTarget.value,
+        universe.value,
+        supportsSkeletonApi,
+        loadedPlanetsBySystem
+      )
     }
     const beforeDrawer = rawDrawerResources.value.length
     if (beforeDrawer > 0) {
@@ -628,6 +955,10 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
       clearTimeout(internal.refreshDebounceTimer)
       internal.refreshDebounceTimer = null
     }
+    if (internal.planetsFetchTimer) {
+      clearTimeout(internal.planetsFetchTimer)
+      internal.planetsFetchTimer = null
+    }
   }
 
   return {
@@ -638,6 +969,7 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     focusedTarget,
     stars,
     totalResourceCount,
+    totalCometCount,
     renderUniverse,
     searchCandidates,
     drawerOpen,
@@ -649,11 +981,15 @@ export function useMapSession(runtime: LibraryRuntime, ports: MapSessionPorts): 
     focusTarget,
     clearFocus,
     loadUniverse,
+    requestSystemsPlanets,
+    ensureSystemPlanetsLoaded,
+    searchResources,
     refreshOpenDrawer,
     refreshAllSilent,
     scheduleBackgroundRefresh,
     openStarDrawer,
     openGravityLinkDrawer,
+    openUntaggedDrawer,
     patchDrawerResource,
     removeDrawerResource,
     pruneCommittedResources,

@@ -35,6 +35,7 @@ export {
   type LibraryRSSCapabilities,
   type LibraryRuntime,
   type LocalMapDTO,
+  type MapSearchResourceDTO,
   type OrbitDTO,
   type PlanetDTO,
   type ResourceBatchProgressDTO,
@@ -65,7 +66,10 @@ export {
   type UILibraryFilterStateDTO,
   type UIViewStateDTO,
   type UniverseBoundsDTO,
-  type UniverseDTO
+  type UniverseDTO,
+  type UniverseSkeletonDTO,
+  type UniverseSystemPlanetsDTO,
+  type UntaggedResourcesDTO
 } from './types'
 
 export type {

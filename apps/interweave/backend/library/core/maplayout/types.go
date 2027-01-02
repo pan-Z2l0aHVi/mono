@@ -151,8 +151,14 @@ type UniverseLayout struct {
 	SystemsEnvelopeRadius float64
 	MaxSpiralT            float64
 	GalacticAngularSpeed  float64
+	TotalCometCount       int
 	Bounds                UniverseBounds
 	TopologyHash          string
+}
+
+// ComputeOptions 控制星系布局计算的可选裁剪行为（如跳过全量彗星轨道排布以节省骨架阶段开销）。
+type ComputeOptions struct {
+	SkipComets bool
 }
 
 const (

@@ -4,7 +4,7 @@ import { cooliconsHash } from '@greypan/icons/coolicons'
 import { lucideSearch, lucideZoomIn, lucideZoomOut } from '@greypan/icons/lucide'
 import { materialSymbolsMotionSensorActiveRounded } from '@greypan/icons/material-symbols'
 import type { WebUiEvent, WebUiInput, WebUiPopover } from '@greypan/web-ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import PageHistoryNav from '@/components/page-history-nav/index.vue'
 import { focusLitControl } from '@/composables/use-editor-focus-restore'
@@ -15,6 +15,8 @@ import { resourceIcon, tagIconClass } from '@/utils/library/presentation'
 
 const props = defineProps<{
   candidates: readonly MapSearchCandidate[]
+  searchResources?: (query: string) => Promise<MapSearchCandidate[]>
+  untaggedCount?: number
   canGoBack: boolean
   canGoForward: boolean
   motionEnabled: boolean
@@ -33,6 +35,7 @@ const emit = defineEmits<{
   zoomOut: []
   zoomIn: []
   fitView: []
+  openUntaggedDrawer: []
   previewChange: [ids: ReadonlySet<string>]
   commitCandidate: [candidate: MapSearchCandidate]
 }>()
@@ -64,13 +67,50 @@ const starCandidates = computed(() => {
   return matches.slice(0, 6)
 })
 
+const remoteResourceCandidates = ref<Extract<MapSearchCandidate, { kind: 'planet' | 'comet' }>[]>([])
+let remoteSearchTimer: ReturnType<typeof setTimeout> | null = null
+let remoteSearchSeq = 0
+
+watch(searchQuery, raw => {
+  if (remoteSearchTimer) {
+    clearTimeout(remoteSearchTimer)
+    remoteSearchTimer = null
+  }
+  const q = raw.trim()
+  if (!q || !props.searchResources) {
+    remoteSearchSeq += 1
+    remoteResourceCandidates.value = []
+    return
+  }
+  const seq = ++remoteSearchSeq
+  remoteSearchTimer = setTimeout(() => {
+    remoteSearchTimer = null
+    void props.searchResources?.(q).then(hits => {
+      if (seq !== remoteSearchSeq) return
+      remoteResourceCandidates.value = hits.filter(
+        (c): c is Extract<MapSearchCandidate, { kind: 'planet' | 'comet' }> => c.kind !== 'star'
+      )
+    })
+  }, 150)
+})
+
+onBeforeUnmount(() => {
+  if (remoteSearchTimer) {
+    clearTimeout(remoteSearchTimer)
+    remoteSearchTimer = null
+  }
+})
+
 const resourceCandidates = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   if (!q) return []
-  const resources = props.candidates.filter(
+  const localResources = props.candidates.filter(
     (c): c is Extract<MapSearchCandidate, { kind: 'planet' | 'comet' }> => c.kind !== 'star'
   )
-  const matches = resources.filter(r => r.title.toLowerCase().includes(q))
+  if (localResources.length === 0 && remoteResourceCandidates.value.length > 0) {
+    return remoteResourceCandidates.value.slice(0, 10)
+  }
+  const matches = localResources.filter(r => r.title.toLowerCase().includes(q))
   matches.sort((a, b) => {
     const aPrefix = a.title.toLowerCase().startsWith(q) ? 0 : 1
     const bPrefix = b.title.toLowerCase().startsWith(q) ? 0 : 1
@@ -197,6 +237,21 @@ defineExpose({
       />
 
       <div ref="controlsRef" class="relative ml-auto flex min-w-0 items-center gap-3">
+        <web-ui-tooltip
+          v-if="(untaggedCount ?? 0) > 0 && !(searchOpen && mobile)"
+          :content="`查看 ${untaggedCount} 项未分类资源`"
+          portal
+        >
+          <web-ui-button
+            size="small"
+            class="[--wui-button-cursor:pointer]"
+            data-testid="map-untagged-btn"
+            @click="emit('openUntaggedDrawer')"
+          >
+            未分类 · {{ untaggedCount }}
+          </web-ui-button>
+        </web-ui-tooltip>
+
         <web-ui-tooltip v-if="!(searchOpen && mobile)" :content="motionEnabled ? '静止' : '运动'" portal>
           <web-ui-button
             icon

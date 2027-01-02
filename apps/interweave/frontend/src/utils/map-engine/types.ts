@@ -136,6 +136,7 @@ export interface RenderUniverse {
   maxSpiralT: number
   galacticAngularSpeed: number
   totalResourceCount: number
+  totalCometCount?: number
   bounds: UniverseBounds
   topologyHash: string
 }

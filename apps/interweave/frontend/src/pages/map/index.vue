@@ -162,8 +162,10 @@ const session = useMapSession(rt, {
     toast.error(userErrorMessage(cause, fallback))
   },
   onSnapshotFetched: snapshot => {
-    // 正在预览或查看详情的资源被外部删除时自动关闭对应抽屉并轻提示
+    // 骨架模式不下发全量行星/彗星，仅在旧全量快照模式下做存在性校验
+    const isFullSnapshot = snapshot.planets.length > 0 || snapshot.comets.length > 0
     if (
+      isFullSnapshot &&
       (previewOpen.value || detailOpen.value) &&
       drawerResource.value &&
       !snapshotContainsResource(snapshot, drawerResource.value.id)
@@ -182,6 +184,7 @@ const {
   focusedTarget,
   stars,
   totalResourceCount,
+  totalCometCount,
   renderUniverse,
   searchCandidates,
   drawerOpen,
@@ -193,7 +196,8 @@ const {
   focusTarget,
   clearFocus,
   openStarDrawer,
-  openGravityLinkDrawer
+  openGravityLinkDrawer,
+  openUntaggedDrawer
 } = session
 
 const hasAnyModalOpen = computed(() => hasExternalModalOpen.value || drawerOpen.value)
@@ -273,7 +277,15 @@ function handleSwitchTag(tagId: string) {
   openStarDrawer(tagId)
 }
 
-function handleCommitSearchCandidate(candidate: MapSearchCandidate) {
+async function handleCommitSearchCandidate(candidate: MapSearchCandidate) {
+  if (candidate.kind === 'comet' && (candidate.untagged || renderUniverse.value.comets.length === 0)) {
+    await handlePreviewResourceById(candidate.id)
+    return
+  }
+  if (candidate.kind === 'planet' && candidate.systemId !== undefined && candidate.systemId >= 0) {
+    await session.ensureSystemPlanetsLoaded(candidate.systemId)
+    await nextTick()
+  }
   const target: UniverseFocusTarget =
     candidate.kind === 'star'
       ? { kind: 'star', id: candidate.id }
@@ -282,6 +294,12 @@ function handleCommitSearchCandidate(candidate: MapSearchCandidate) {
         : { kind: 'comet', id: candidate.id }
   focusTarget(target)
   canvasCompRef.value?.flyToTarget(target)
+}
+
+function handleVisibleSystemsChange(systemIds: number[]) {
+  if (systemIds.length > 0) {
+    session.requestSystemsPlanets(systemIds)
+  }
 }
 
 function handleOpenInLibrary(tagName: string) {
@@ -553,6 +571,8 @@ const noopEditorRef = () => {}
       <MapHeader
         ref="headerCompRef"
         :candidates="searchCandidates"
+        :search-resources="session.searchResources"
+        :untagged-count="totalCometCount"
         :can-go-back="canGoBack"
         :can-go-forward="canGoForward"
         :motion-enabled="motionEnabled"
@@ -560,7 +580,7 @@ const noopEditorRef = () => {}
         :can-zoom-out="hasCanvas && canvasViewState.canZoomOut"
         :can-zoom-in="hasCanvas && canvasViewState.canZoomIn"
         :can-fit-view="hasCanvas && canvasViewState.canFitView"
-        :can-search="hasCanvas && searchCandidates.length > 0"
+        :can-search="hasCanvas && totalResourceCount > 0"
         :mobile="mobile"
         @go-back="router.back()"
         @go-forward="router.forward()"
@@ -568,6 +588,7 @@ const noopEditorRef = () => {}
         @zoom-out="canvasCompRef?.zoomBy(0.8)"
         @zoom-in="canvasCompRef?.zoomBy(1.25)"
         @fit-view="canvasCompRef?.fitView(true)"
+        @open-untagged-drawer="openUntaggedDrawer"
         @preview-change="searchPreviewIds = $event"
         @commit-candidate="handleCommitSearchCandidate"
       />
@@ -638,6 +659,7 @@ const noopEditorRef = () => {}
           @preview-resource="handlePreviewResourceById"
           @contextmenu-resource="handleCanvasContextMenuResource"
           @view-state-change="canvasViewState = $event"
+          @visible-systems-change="handleVisibleSystemsChange"
         />
 
         <!-- 双层同心椭圆渐进景深（严格锁定 z-index: 5，低于 MapCanvas z-10 悬浮胶囊） -->
