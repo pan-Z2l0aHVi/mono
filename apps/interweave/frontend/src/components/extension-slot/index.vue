@@ -185,7 +185,7 @@ async function mountExtension() {
 
     // 为每次挂载创建独立子容器，避免异步卸载竞态下旧扩展向新扩展容器写入脏 DOM。
     const mountRoot = document.createElement('div')
-    mountRoot.className = 'h-full w-full min-h-0'
+    mountRoot.className = 'flex h-full w-full min-h-0 flex-1 flex-col'
     hostContainer.replaceChildren(mountRoot)
 
     const scopedHost = createScopedHost(props.host, seq)
@@ -249,11 +249,11 @@ defineExpose({
 
 <template>
   <div
-    class="relative h-full w-full min-h-0"
+    class="relative flex h-full w-full min-h-0 flex-1 flex-col"
     :data-extension-slot="slotName"
     :data-extension-id="extension.manifest.id"
   >
     <component :is="vueComponent" v-if="vueComponent" ref="vueInstanceRef" :host="scopedVueHost" />
-    <div v-show="!vueComponent" ref="containerRef" class="h-full w-full min-h-0" />
+    <div v-show="!vueComponent" ref="containerRef" class="flex h-full w-full min-h-0 flex-1 flex-col" />
   </div>
 </template>

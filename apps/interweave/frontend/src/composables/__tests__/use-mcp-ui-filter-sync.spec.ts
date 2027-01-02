@@ -375,6 +375,7 @@ describe('useMcpUiFilterSync', () => {
     const settingsOpen = ref(false)
     const settingsTab = ref<McpSettingsTab>('general')
     const settingsLibrarySubPage = ref<McpSettingsLibrarySubPage>('root')
+    const settingsLibraryExtensionId = ref('')
 
     const scope = effectScope()
     scope.run(() => {
@@ -383,7 +384,8 @@ describe('useMcpUiFilterSync', () => {
         runtime,
         settingsOpen,
         settingsTab,
-        settingsLibrarySubPage
+        settingsLibrarySubPage,
+        settingsLibraryExtensionId
       })
     })
 
@@ -394,7 +396,8 @@ describe('useMcpUiFilterSync', () => {
       action: 'navigate',
       targetView: 'settings',
       settingsTab: 'library',
-      settingsSubPage: 'rss',
+      settingsSubPage: 'extension',
+      extensionId: 'builtin.rss-ext',
       criteria: null,
       resetKind: false
     })
@@ -405,7 +408,29 @@ describe('useMcpUiFilterSync', () => {
 
     expect(settingsOpen.value).toBe(true)
     expect(settingsTab.value).toBe('library')
+    expect(settingsLibrarySubPage.value).toBe('extension')
+    expect(settingsLibraryExtensionId.value).toBe('builtin.rss-ext')
+
+    emitCommand({
+      windowGeneration: 6,
+      commandSeq: 42,
+      source: 'mcp',
+      action: 'navigate',
+      targetView: 'settings',
+      settingsTab: 'library',
+      settingsSubPage: 'rss',
+      criteria: null,
+      resetKind: false
+    })
+
+    await vi.waitFor(() => {
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(42)
+    })
+
+    expect(settingsOpen.value).toBe(true)
+    expect(settingsTab.value).toBe('library')
     expect(settingsLibrarySubPage.value).toBe('rss')
+    expect(settingsLibraryExtensionId.value).toBe('')
     expect(reportViewState.mock.calls.at(-1)![0].settings).toEqual({
       open: true,
       tab: 'library',
@@ -415,7 +440,7 @@ describe('useMcpUiFilterSync', () => {
     // Navigating to extensions closes settings and updates activeView
     emitCommand({
       windowGeneration: 6,
-      commandSeq: 42,
+      commandSeq: 43,
       source: 'mcp',
       action: 'navigate',
       targetView: 'extensions',
@@ -424,7 +449,7 @@ describe('useMcpUiFilterSync', () => {
     })
 
     await vi.waitFor(() => {
-      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(42)
+      expect(reportViewState.mock.calls.at(-1)![0].commandSeq).toBe(43)
     })
 
     expect(router.currentRoute.value.path).toBe('/extensions')

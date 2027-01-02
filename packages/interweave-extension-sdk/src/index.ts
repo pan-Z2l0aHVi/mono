@@ -149,6 +149,12 @@ export interface ExtensionEvent {
   payload: unknown
 }
 
+export interface ExtensionCustomEvent {
+  extensionId: string
+  event: string
+  payload: unknown
+}
+
 export interface ResourceTextDocument {
   content: string
   revision: string
@@ -274,6 +280,7 @@ export interface ExtensionHost {
     reportError?(error: unknown): void
   }
   invoke<T = unknown>(action: string, payload?: unknown): Promise<T>
+  onEvent?(handler: (event: ExtensionCustomEvent) => void): () => void
   setDirty(dirty: boolean): void
   onSaved?(info: { resourceId: string; revision: string; sizeBytes: number }): void
   readonly?: boolean

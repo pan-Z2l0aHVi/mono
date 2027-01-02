@@ -426,13 +426,14 @@ func (b *mcpUIViewBridge) ClearFilter(targetView string, resetKind bool) bool {
 }
 
 // Navigate 向当前已就绪窗口派发页面切换或应用设置直达指令，并在发射成功时乐观更新内存快照。
-func (b *mcpUIViewBridge) Navigate(view string, settingsTab string, settingsSubPage string) bool {
+func (b *mcpUIViewBridge) Navigate(view string, settingsTab string, settingsSubPage string, extensionID string) bool {
 	return b.dispatch(
 		libraryService.UIFilterCommandDTO{
 			Action:          "navigate",
 			TargetView:      view,
 			SettingsTab:     settingsTab,
 			SettingsSubPage: settingsSubPage,
+			ExtensionID:     extensionID,
 		},
 		func(state *interweaveMCP.UIViewState) {
 			if view == "settings" {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -160,6 +161,8 @@ type RuntimeOptions struct {
 	IsProduction bool
 	// AppVersion 为当前应用版本号；非空且相对 cache.db 记录发生变化时自动清空持久化远程负缓存。
 	AppVersion string
+	// ExtraProtectedDirs 为额外需要纳入受保护目录列表的路径（例如扩展运行目录），追加合并至内置内部目录后。
+	ExtraProtectedDirs []string
 }
 
 // Runtime 统一拥有资源库后端的装配与有序关停：
@@ -227,6 +230,11 @@ func NewRuntime(opts RuntimeOptions) (*Runtime, error) {
 	}
 	if thumbDir != "" {
 		protectedDirs = append(protectedDirs, thumbDir)
+	}
+	for _, dir := range opts.ExtraProtectedDirs {
+		if trimmed := strings.TrimSpace(dir); trimmed != "" {
+			protectedDirs = append(protectedDirs, trimmed)
+		}
 	}
 	coreLib.SetInternalProtectedDirs(protectedDirs)
 	probeFetcher := remote.NewSSRFSafeFetcherWithProxy(8*time.Second, fetcher.ProxyFunc())

@@ -17,7 +17,7 @@ import {
 const STATE_REPORT_DEBOUNCE_MS = 120
 
 export type McpSettingsTab = 'general' | 'appearance' | 'library'
-export type McpSettingsLibrarySubPage = 'root' | 'sync' | 'rss'
+export type McpSettingsLibrarySubPage = 'root' | 'sync' | 'rss' | 'extension'
 
 export interface UseMcpUiFilterSyncOptions {
   router: Router
@@ -25,6 +25,7 @@ export interface UseMcpUiFilterSyncOptions {
   settingsOpen: Ref<boolean>
   settingsTab?: Ref<McpSettingsTab>
   settingsLibrarySubPage?: Ref<McpSettingsLibrarySubPage>
+  settingsLibraryExtensionId?: Ref<string>
   debounceMs?: number
 }
 
@@ -47,7 +48,7 @@ function normalizeSettingsTab(raw?: string): McpSettingsTab {
 
 function normalizeSettingsSubPage(tab: McpSettingsTab, raw?: string): McpSettingsLibrarySubPage {
   if (tab !== 'library') return 'root'
-  if (raw === 'sync' || raw === 'rss') return raw
+  if (raw === 'sync' || raw === 'rss' || raw === 'extension') return raw
   return 'root'
 }
 
@@ -58,6 +59,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
     settingsOpen,
     settingsTab,
     settingsLibrarySubPage,
+    settingsLibraryExtensionId,
     debounceMs = STATE_REPORT_DEBOUNCE_MS
   } = options
   const libraryStore = useLibraryStore()
@@ -170,6 +172,9 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
         const subPage = normalizeSettingsSubPage(tab, cmd.settingsSubPage)
         if (settingsTab) settingsTab.value = tab
         if (settingsLibrarySubPage) settingsLibrarySubPage.value = subPage
+        if (settingsLibraryExtensionId) {
+          settingsLibraryExtensionId.value = subPage === 'extension' ? (cmd.extensionId ?? '').trim() : ''
+        }
         settingsOpen.value = true
         await nextTick()
         return
@@ -276,6 +281,7 @@ export function useMcpUiFilterSync(options: UseMcpUiFilterSyncOptions) {
       settingsOpen.value,
       settingsTab?.value ?? 'general',
       settingsLibrarySubPage?.value ?? 'root',
+      settingsLibraryExtensionId?.value ?? '',
       resourceDrawerState.kind,
       resourceDrawerState.resourceId
     ],

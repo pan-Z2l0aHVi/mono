@@ -159,6 +159,68 @@ describe('ExtensionSlot', () => {
     app.unmount()
     expect(unmountSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('forwards host.onEvent unchanged to both imperative mount() and Vue component extensions', async () => {
+    const onEventSpy = vi.fn<NonNullable<ExtensionHost['onEvent']>>(() => () => {})
+    const makeSettingsExtState = (id: string): ExtensionState => ({
+      ...makeExtensionState(id),
+      manifest: {
+        ...makeExtensionState(id).manifest,
+        frontend: {
+          settings: {
+            entry: 'dist/settings.mjs',
+            section: 'library'
+          }
+        }
+      }
+    })
+    let capturedImperativeOnEvent: ExtensionHost['onEvent']
+    const imperativeRuntime = makeRuntime(async () => ({
+      mount(_el, host) {
+        capturedImperativeOnEvent = host.onEvent
+        return () => {}
+      }
+    }))
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const app1 = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeSettingsExtState('third.imperative-evt'),
+          slotName: 'settings',
+          host: makeHost({ onEvent: onEventSpy }),
+          runtime: imperativeRuntime
+        })
+    })
+    app1.mount(container)
+    await flush()
+    expect(capturedImperativeOnEvent).toBe(onEventSpy)
+    app1.unmount()
+
+    let capturedVueOnEvent: ExtensionHost['onEvent']
+    const VueExt = defineComponent({
+      props: { host: { type: Object, required: true } },
+      setup(props) {
+        capturedVueOnEvent = (props.host as ExtensionHost).onEvent
+        return () => h('div', 'vue-evt')
+      }
+    })
+    const vueRuntime = makeRuntime(async () => ({ default: VueExt }))
+    const app2 = createApp({
+      render: () =>
+        h(ExtensionSlot, {
+          extension: makeSettingsExtState('third.vue-evt'),
+          slotName: 'settings',
+          host: makeHost({ onEvent: onEventSpy }),
+          runtime: vueRuntime
+        })
+    })
+    app2.mount(container)
+    await flush()
+    expect(capturedVueOnEvent).toBe(onEventSpy)
+    app2.unmount()
+  })
   it('calls mountHandle.flush() and guards host.ui.reportError() by active mount session', async () => {
     const flushSpy = vi.fn<() => Promise<void>>(async () => {})
     let capturedReportError: ((err: unknown) => void) | undefined

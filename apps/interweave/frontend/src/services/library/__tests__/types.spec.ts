@@ -105,6 +105,16 @@ describe('isUIFilterCommandEvent（MCP UI 控制指令载荷守卫）', () => {
         ...header,
         action: 'navigate',
         targetView: 'settings',
+        settingsTab: 'library',
+        settingsSubPage: 'extension',
+        extensionId: 'builtin.rss'
+      })
+    ).toBe(true)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        action: 'navigate',
+        targetView: 'settings',
         settingsTab: '',
         settingsSubPage: ''
       })
@@ -185,6 +195,15 @@ describe('isUIFilterCommandEvent（MCP UI 控制指令载荷守卫）', () => {
     ).toBe(false)
     expect(
       isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'settings', settingsSubPage: 'invalid' })
+    ).toBe(false)
+    expect(
+      isUIFilterCommandEvent({
+        ...header,
+        action: 'navigate',
+        targetView: 'settings',
+        settingsSubPage: 'extension',
+        extensionId: 123
+      })
     ).toBe(false)
     expect(isUIFilterCommandEvent({ ...header, action: 'navigate', targetView: 'settings', settingsTab: 1 })).toBe(
       false

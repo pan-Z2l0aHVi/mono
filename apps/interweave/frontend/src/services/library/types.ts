@@ -40,7 +40,7 @@ import type {
   SyncPrescanResultDTO,
   SyncReconcileResultDTO,
   SyncSubdirCountDTO,
-  UIFilterCommandDTO,
+  UIFilterCommandDTO as GeneratedUIFilterCommandDTO,
   UIFilterCriteriaDTO,
   UIGalleryFilterStateDTO,
   UILibraryFilterStateDTO,
@@ -106,6 +106,11 @@ export type {
 /** 剪贴板一次读取的完整内容（纯文本 + 可选 HTML 与来源地址）。 */
 export type { ClipboardContentDTO }
 
+/** MCP UI 控制指令载荷；前端先兼容可选 extensionId，待 Go 绑定重生后自动对齐。 */
+export type UIFilterCommandDTO = GeneratedUIFilterCommandDTO & {
+  extensionId?: string
+}
+
 /** 星系图谱 DTO；类型直接取生成绑定，前后端契约只有 Go 一份源。 */
 export type {
   BridgeResourcesDTO,
@@ -117,7 +122,6 @@ export type {
   PlanetDTO,
   StarDTO,
   StarSystemDTO,
-  UIFilterCommandDTO,
   UIFilterCriteriaDTO,
   UIGalleryFilterStateDTO,
   UILibraryFilterStateDTO,
@@ -473,7 +477,14 @@ function isOptionalSettingsTab(value: unknown): boolean {
 }
 
 function isOptionalSettingsSubPage(value: unknown): boolean {
-  return value === undefined || value === '' || value === 'root' || value === 'sync' || value === 'rss'
+  return (
+    value === undefined ||
+    value === '' ||
+    value === 'root' ||
+    value === 'sync' ||
+    value === 'rss' ||
+    value === 'extension'
+  )
 }
 
 /** MCP UI 控制指令（筛选 / 导航 / 抽屉）事件载荷守卫：畸形载荷静默忽略。 */
@@ -512,7 +523,11 @@ export function isUIFilterCommandEvent(value: unknown): value is UIFilterCommand
       ) {
         return false
       }
-      return isOptionalSettingsTab(cmd.settingsTab) && isOptionalSettingsSubPage(cmd.settingsSubPage)
+      return (
+        isOptionalSettingsTab(cmd.settingsTab) &&
+        isOptionalSettingsSubPage(cmd.settingsSubPage) &&
+        (cmd.extensionId === undefined || typeof cmd.extensionId === 'string')
+      )
     case 'open_drawer':
       if (cmd.targetView !== undefined && typeof cmd.targetView !== 'string') return false
       if (cmd.drawerKind !== 'preview' && cmd.drawerKind !== 'detail') return false

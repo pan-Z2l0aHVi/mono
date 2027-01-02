@@ -24,6 +24,7 @@ import type * as settings$0 from "../../../../pan-Z2l0aHVi/mono/apps/interweave/
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "extensions:custom-event": extensions$0.ExtensionCustomEvent;
             "extensions:event": extensions$0.ExtensionEvent;
             "library:changed": service$0.LibraryChangedEventDTO;
             "library:download-progress": service$1.DownloadProgressEvent;

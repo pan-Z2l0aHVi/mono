@@ -1,6 +1,7 @@
 import {
   EXTENSION_THEME_TOKENS,
   type ExtensionConnectivity,
+  type ExtensionCustomEvent,
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
@@ -25,7 +26,7 @@ import {
 } from '@greypan/interweave-extension-sdk'
 import { Dialogs, Events } from '@wailsio/runtime'
 
-import { ExtensionsEvent } from '../../../bindings/events'
+import { ExtensionsCustomEvent, ExtensionsEvent } from '../../../bindings/events'
 import * as ExtensionsHostService from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/hostservice'
 import type {
   ExtensionEvent as ExtensionEventDTO,
@@ -36,9 +37,12 @@ import type {
 import * as ExtensionsService from '../../../bindings/github.com/pan-Z2l0aHVi/mono/apps/interweave/backend/extensions/service'
 import { hasWailsRuntime } from '../runtime'
 
+export const EXTENSIONS_CUSTOM_EVENT = ExtensionsCustomEvent
+
 export {
   EXTENSION_THEME_TOKENS,
   type ExtensionConnectivity,
+  type ExtensionCustomEvent,
   type ExtensionEvent,
   type ExtensionHost,
   type ExtensionManifest,
@@ -117,6 +121,7 @@ export interface ExtensionsRuntime {
   readResourceText(resourceId: string, sourceId?: string): Promise<ResourceTextDocument>
   writeResourceText(input: WriteResourceTextInput): Promise<WriteResourceTextResult>
   onEvent(listener: (event: ExtensionEvent) => void): () => void
+  onCustomEvent?(listener: (event: ExtensionCustomEvent) => void): () => void
   loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule>
 }
 
@@ -320,9 +325,12 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
     if (!this.isAvailable) {
       throw new Error('Extensions runtime is unavailable')
     }
-    const raw = payload === undefined ? '{}' : JSON.stringify(payload)
+    const raw = JSON.stringify(payload ?? {})
     const result = await ExtensionsService.Invoke(extensionId, action, raw)
-    return (typeof result === 'string' && result ? JSON.parse(result) : result) as T
+    if (typeof result === 'string') {
+      return (result === '' ? undefined : JSON.parse(result)) as T
+    }
+    return result as T
   }
 
   async readResourceText(resourceId: string, sourceId = ''): Promise<ResourceTextDocument> {
@@ -366,6 +374,21 @@ class WailsExtensionsRuntime implements ExtensionsRuntime {
     })
   }
 
+  onCustomEvent(listener: (event: ExtensionCustomEvent) => void): () => void {
+    if (!this.isAvailable) return () => {}
+    return Events.On(EXTENSIONS_CUSTOM_EVENT, event => {
+      const data = event.data as Partial<ExtensionCustomEvent> | undefined
+      if (!data || typeof data.extensionId !== 'string' || !data.extensionId || typeof data.event !== 'string') {
+        return
+      }
+      listener({
+        extensionId: data.extensionId,
+        event: data.event,
+        payload: data.payload
+      })
+    })
+  }
+
   async loadModule(extensionId: string, entry: string, version?: string): Promise<ExtensionModule> {
     const url = buildExtensionAssetUrl(extensionId, entry, version)
     const resolvedUrl = typeof document !== 'undefined' ? new URL(url, document.baseURI).href : url
@@ -377,4 +400,8 @@ const runtime = new WailsExtensionsRuntime()
 
 export function createExtensionsRuntime(): ExtensionsRuntime {
   return runtime
+}
+
+export function subscribeExtensionCustomEvent(handler: (event: ExtensionCustomEvent) => void): () => void {
+  return runtime.onCustomEvent(handler)
 }

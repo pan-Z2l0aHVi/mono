@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 
 import {
   createExtensionsRuntime,
+  type ExtensionCustomEvent,
   type ExtensionEvent,
   type ExtensionInstallProgressPayload,
   type ExtensionsRuntime,
@@ -168,6 +169,8 @@ export const useExtensionsStore = defineStore('extensions', () => {
 
   const runtimeOverride = shallowRef<ExtensionsRuntime | null>(null)
   let unbindEvents: (() => void) | null = null
+  let unbindCustomEvents: (() => void) | null = null
+  const customEventListeners = new Set<(event: ExtensionCustomEvent) => void>()
   let assetBumpCounter = 0
   let refreshSeq = 0
   let checkUpdatesSeq = 0
@@ -237,6 +240,11 @@ export const useExtensionsStore = defineStore('extensions', () => {
       unbindEvents()
       unbindEvents = null
     }
+    if (unbindCustomEvents) {
+      unbindCustomEvents()
+      unbindCustomEvents = null
+    }
+    customEventListeners.clear()
     runtimeOverride.value = rt
     items.value = []
     loading.value = false
@@ -356,14 +364,38 @@ export const useExtensionsStore = defineStore('extensions', () => {
     void refresh().catch(() => {})
   }
 
+  function dispatchCustomEvent(event: ExtensionCustomEvent) {
+    for (const listener of Array.from(customEventListeners)) {
+      listener(event)
+    }
+  }
+
+  function subscribeCustomEvent(extensionId: string, handler: (event: ExtensionCustomEvent) => void): () => void {
+    const wrapped = (event: ExtensionCustomEvent) => {
+      if (event.extensionId !== extensionId) return
+      handler(event)
+    }
+    customEventListeners.add(wrapped)
+    return () => {
+      customEventListeners.delete(wrapped)
+    }
+  }
+
   function bindEvents(): () => void {
     if (!unbindEvents) {
       unbindEvents = getRuntime().onEvent(applyEvent)
+    }
+    if (!unbindCustomEvents && getRuntime().onCustomEvent) {
+      unbindCustomEvents = getRuntime().onCustomEvent!(dispatchCustomEvent)
     }
     return () => {
       if (unbindEvents) {
         unbindEvents()
         unbindEvents = null
+      }
+      if (unbindCustomEvents) {
+        unbindCustomEvents()
+        unbindCustomEvents = null
       }
       localImportPendingEvents.clear()
       localInstallPendingEvents.clear()
@@ -605,6 +637,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
     hasAvailableUpdate,
     getAvailableUpdate,
     bindEvents,
+    subscribeCustomEvent,
     ensureLoaded,
     refresh,
     dirtyExtensionIds,

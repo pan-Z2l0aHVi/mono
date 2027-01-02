@@ -3,7 +3,6 @@ package extensions
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -167,10 +166,10 @@ func TestServiceDiscoveryStateAndEvents(t *testing.T) {
 	}
 
 	// Invoke 校验未安装态与未配置 backend。
-	if _, err := svc.Invoke(context.Background(), "builtin.text-editor", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrExtensionDisabled) {
+	if _, err := svc.Invoke(context.Background(), "builtin.text-editor", "ping", `{}`); !errors.Is(err, ErrExtensionDisabled) {
 		t.Fatalf("expected ErrExtensionDisabled, got %v", err)
 	}
-	if _, err := svc.Invoke(context.Background(), "community.markdown-plus", "ping", json.RawMessage(`{}`)); !errors.Is(err, ErrBackendNotFound) {
+	if _, err := svc.Invoke(context.Background(), "community.markdown-plus", "ping", `{}`); !errors.Is(err, ErrBackendNotFound) {
 		t.Fatalf("expected ErrBackendNotFound, got %v", err)
 	}
 }

@@ -12,11 +12,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as json$0 from "../../../../../../../encoding/json/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * CallExtensionMCPTool 调用运行中扩展暴露的 MCP 工具。
+ */
+export function CallExtensionMCPTool(extID: string, toolName: string, argsJSON: string): $CancellablePromise<string> {
+    return $Call.ByID(597905114, extID, toolName, argsJSON);
+}
 
 /**
  * CheckUpdates 检查所有已安装内置扩展的可用更新（R2 索引优先 + GitHub Releases API 回退）。
@@ -27,6 +30,13 @@ export function CheckUpdates(): $CancellablePromise<$models.ExtensionUpdateInfo[
     return $Call.ByID(1703273213).then(($result: any) => {
         return $$createType1($result);
     });
+}
+
+/**
+ * DispatchHostEvent 若指定扩展正在运行，向其派发宿主事件通知。
+ */
+export function DispatchHostEvent(extID: string, eventName: string, payload: any): $CancellablePromise<void> {
+    return $Call.ByID(2189634265, extID, eventName, payload);
 }
 
 /**
@@ -54,10 +64,11 @@ export function InstallBuiltin(id: string): $CancellablePromise<$models.Extensio
 }
 
 /**
- * Invoke 为后续自带后端进程的扩展提供通用调用分发入口，强制校验扩展已安装且处于启用态。
+ * Invoke 为自带后端进程的扩展提供通用调用分发入口，强制校验扩展已安装且处于启用态。
+ * 入参与返回值均为 JSON 字符串透传，避免 Wails 绑定生成 encoding 依赖。
  */
-export function Invoke(extensionID: string, action: string, $2: json$0.RawMessage): $CancellablePromise<json$0.RawMessage> {
-    return $Call.ByID(2140212299, extensionID, action, $2);
+export function Invoke(extensionID: string, action: string, payloadJSON: string): $CancellablePromise<string> {
+    return $Call.ByID(2140212299, extensionID, action, payloadJSON);
 }
 
 /**
@@ -74,6 +85,20 @@ export function List(): $CancellablePromise<$models.ExtensionState[]> {
  */
 export function SetEnabled(id: string, enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(151394338, id, enabled);
+}
+
+/**
+ * Shutdown 停止全部运行中的扩展子进程。
+ */
+export function Shutdown(): $CancellablePromise<void> {
+    return $Call.ByID(2922371777);
+}
+
+/**
+ * StartAllEnabled 启动全部已启用且自带 backend 进程的扩展。
+ */
+export function StartAllEnabled(): $CancellablePromise<void> {
+    return $Call.ByID(215406945);
 }
 
 /**

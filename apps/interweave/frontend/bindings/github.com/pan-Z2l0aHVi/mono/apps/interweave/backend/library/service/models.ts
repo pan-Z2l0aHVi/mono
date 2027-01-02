@@ -2296,6 +2296,7 @@ export class UIFilterCommandDTO {
      * "root" | "sync" | "rss"
      */
     "settingsSubPage"?: string;
+    "extensionId"?: string;
 
     /**
      * "preview" | "detail" | "settings" | "all"

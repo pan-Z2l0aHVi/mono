@@ -242,6 +242,10 @@ func linuxOptions() application.LinuxOptions {
 	}
 }
 
+func init() {
+	application.RegisterEvent[extensions.ExtensionCustomEvent](extensions.CustomEventName)
+}
+
 func main() {
 	// 在初始化 Wails 应用与单实例锁之前优先分流更新器的内部自举/守望子命令；
 	// 先挂载文件日志，避免 Windows -H windowsgui 无控制台时丢失自举错误。
@@ -348,11 +352,14 @@ func run() error {
 	// 菜单门面不落盘、不持有重复状态，待 DesktopShell 就绪后直接 Bind。
 	menuService := menucontract.NewService()
 
+	extUserDir := extensionsDir()
+
 	// 出站 HTTP 只经 backend/remote；系统代理读取属于 native，装配处把两者接起来。
 	fetcher := remote.NewFetcher(remote.WithProxy(nativeService.SystemProxy))
 	rt, err := library.NewRuntime(library.RuntimeOptions{
 		DataDir:                dir,
 		Fetcher:                fetcher,
+		ExtraProtectedDirs:     []string{extUserDir},
 		EnableLocalMediaServer: runtime.GOOS == "windows" || runtime.GOOS == "linux",
 		IsProduction:           isProductionBuild,
 		AppVersion:             version,
@@ -416,6 +423,8 @@ func run() error {
 			return tryEmitToCurrentWindow(controller, libraryService.UIFilterCommandEventName, cmd)
 		},
 	)
+	var mcpServerPtr atomic.Pointer[interweaveMCP.Server]
+	var extensionsServicePtr atomic.Pointer[extensions.Service]
 	mcpUIBridge.SetWebPreviewChecker(webPreviews.IsVisible)
 	mcpServer, mcpErr := interweaveMCP.NewServer(interweaveMCP.Options{
 		Version:        version,
@@ -439,6 +448,7 @@ func run() error {
 	if mcpErr != nil {
 		log.Printf("interweave: failed to initialize mcp server: %v", mcpErr)
 	} else {
+		mcpServerPtr.Store(mcpServer)
 		defer mcpServer.Close()
 		settingsService.SetMCPStatusProvider(func() settings.MCPStatus {
 			return toSettingsMCPStatus(mcpServer.Status())
@@ -478,16 +488,52 @@ func run() error {
 	dockService := dock.New()
 	dockPresence := newPlatformDockPresence(runtime.GOOS, dockService)
 
-	extUserDir := extensionsDir()
 	extOpts := extensions.ServiceOptions{
 		BuiltinManifestFS: builtinManifestSubFS(),
 		BuiltinAssetsFS:   builtinExtensionAssetsSubFS(),
 		UserDir:           extUserDir,
+		DataDir:           dir,
 		Proxy:             nativeService.SystemProxy,
+		HostLibrary:       coreExtensionLibraryAdapter{lib: coreLib},
+		HostNet:           remoteExtensionNetAdapter{fetcher: remote.NewExtensionFetcher(nativeService.SystemProxy)},
 		EventEmitter: func(name string, data any) {
 			if controller := windowController.Load(); controller != nil {
 				emitToCurrentWindow(controller, name, data)
 			}
+		},
+		OnMCPToolsChanged: func(extID string, tools []extensions.ExtensionMCPTool) {
+			srv := mcpServerPtr.Load()
+			if srv == nil {
+				return
+			}
+			if len(tools) == 0 {
+				srv.UnregisterExtensionTools(extID)
+				return
+			}
+			isBuiltin := false
+			if extSvc := extensionsServicePtr.Load(); extSvc != nil {
+				for _, st := range extSvc.List() {
+					if st.Manifest.ID == extID {
+						isBuiltin = st.Source == extensions.SourceBuiltin
+						break
+					}
+				}
+			}
+			specs := make([]interweaveMCP.ExtensionToolSpec, 0, len(tools))
+			for _, t := range tools {
+				specs = append(specs, interweaveMCP.ExtensionToolSpec{
+					Name:        t.Name,
+					Description: t.Description,
+					InputSchema: t.InputSchema,
+				})
+			}
+			srv.RegisterExtensionTools(extID, isBuiltin, specs, func(ctx context.Context, toolName string, argsJSON string) (string, error) {
+				extSvc := extensionsServicePtr.Load()
+				if extSvc == nil {
+					return "", fmt.Errorf("extensions service is not initialized")
+				}
+				return extSvc.CallExtensionMCPTool(ctx, extID, toolName, argsJSON)
+			})
 		},
 	}
 	if !isProductionBuild {
@@ -497,6 +543,38 @@ func run() error {
 		}
 	}
 	extensionsService := extensions.NewService(extOpts)
+	extensionsServicePtr.Store(extensionsService)
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		extensionsService.Shutdown(shutdownCtx)
+	}()
+	unregisterLifecycleHooks := coreLib.RegisterLifecycleHooks(coreLibrary.LifecycleHooks{
+		OnResourceDeleted: func(ctx context.Context, ev coreLibrary.ResourceDeletedHookEvent) {
+			for extID, scopeIDs := range groupScopesByExtension(ev.Scopes) {
+				if err := extensionsService.DispatchHostEvent(ctx, extID, "resource.deleted", map[string]any{
+					"resourceId": ev.ResourceID,
+					"sourceIds":  ev.SourceIDs,
+					"scopeIds":   scopeIDs,
+				}); err != nil {
+					log.Printf("interweave: dispatch resource.deleted to extension %s failed: %v", extID, err)
+				}
+			}
+		},
+		OnSourceChanged: func(ctx context.Context, ev coreLibrary.SourceChangedHookEvent) {
+			for extID, scopeIDs := range groupScopesByExtension(ev.Scopes) {
+				if err := extensionsService.DispatchHostEvent(ctx, extID, "source.changed", map[string]any{
+					"action":     ev.Action,
+					"resourceId": ev.ResourceID,
+					"sourceId":   ev.SourceID,
+					"scopeIds":   scopeIDs,
+				}); err != nil {
+					log.Printf("interweave: dispatch source.changed to extension %s failed: %v", extID, err)
+				}
+			}
+		},
+	})
+	defer unregisterLifecycleHooks()
 	extensionsHostService := extensions.NewHostService(libraryResourceFileResolver{lib: coreLib})
 
 	// 仅暴露产品与受控原生能力，避免基础设施绕过后端边界。
@@ -793,11 +871,23 @@ func run() error {
 	})
 	// 异步启动目录对账与 fsnotify 监听，避免 Windows NTFS 初始全量扫描阻塞主窗口启动与首帧。
 	go rt.Start(context.Background())
+	var startExtensionsOnce sync.Once
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+		startExtensionsOnce.Do(func() {
+			go extensionsService.StartAllEnabled(context.Background())
+		})
+	})
 	if mcpServer != nil {
 		mcpServer.Reconcile(initialSettings.MCPEnabled, initialSettings.MCPPort)
 	}
 	app.OnShutdown(func() {
 		runShutdownStage("webPreviews.Shutdown", webPreviews.ShutdownOnUI)
+		runShutdownStage("lifecycleHooks.Unregister", unregisterLifecycleHooks)
+		runShutdownStage("extensionsService.Shutdown", func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+			defer cancel()
+			extensionsService.Shutdown(shutdownCtx)
+		})
 		// updater 与 MCP 彼此独立且均需在关闭库运行时前排空，并发收尾以缩短退出延迟。
 		parallelStages := []shutdownStage{
 			{name: "updaterCtrl.Shutdown", fn: updaterCtrl.Shutdown},

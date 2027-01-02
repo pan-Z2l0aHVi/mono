@@ -41,7 +41,8 @@ type UIFilterCommandDTO struct {
 	ResetKind        bool                 `json:"resetKind,omitempty"`
 	SettingsTab      string               `json:"settingsTab,omitempty"`     // "general" | "appearance" | "library"
 	SettingsSubPage  string               `json:"settingsSubPage,omitempty"` // "root" | "sync" | "rss"
-	DrawerKind       string               `json:"drawerKind,omitempty"`      // "preview" | "detail" | "settings" | "all"
+	ExtensionID      string               `json:"extensionId,omitempty"`
+	DrawerKind       string               `json:"drawerKind,omitempty"` // "preview" | "detail" | "settings" | "all"
 	ResourceID       string               `json:"resourceId,omitempty"`
 	Source           string               `json:"source"` // "mcp"
 }

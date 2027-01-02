@@ -43,6 +43,38 @@ export enum Connectivity {
 };
 
 /**
+ * ExtensionCustomEvent 是通过 extensions:custom-event 推送给前端的扩展自定义事件载荷。
+ */
+export class ExtensionCustomEvent {
+    "extensionId": string;
+    "event": string;
+    "payload": any;
+
+    /** Creates a new ExtensionCustomEvent instance. */
+    constructor($$source: Partial<ExtensionCustomEvent> = {}) {
+        if (!("extensionId" in $$source)) {
+            this["extensionId"] = "";
+        }
+        if (!("event" in $$source)) {
+            this["event"] = "";
+        }
+        if (!("payload" in $$source)) {
+            this["payload"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ExtensionCustomEvent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ExtensionCustomEvent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ExtensionCustomEvent($$parsedSource as Partial<ExtensionCustomEvent>);
+    }
+}
+
+/**
  * ExtensionEvent 是通过 extensions:event 推送给前端的统一事件载荷。
  */
 export class ExtensionEvent {

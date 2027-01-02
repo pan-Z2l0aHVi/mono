@@ -24,7 +24,9 @@ import type {
   McpSettingsTab as SettingsTab
 } from '@/composables/use-mcp-ui-filter-sync'
 import { applyLocale } from '@/i18n'
+import type { ExtensionsRuntime, ExtensionState } from '@/services/extensions'
 import type * as LibraryModule from '@/services/library'
+import { useExtensionsStore } from '@/stores/extensions'
 import { useSettingsStore } from '@/stores/settings'
 
 import SettingsDialog from '../index.vue'
@@ -50,18 +52,23 @@ function mountDialog(onUpdateOpen: (value: boolean) => void) {
   document.body.append(host)
   const tab = ref<SettingsTab>('general')
   const librarySubPage = ref<LibrarySubPage>('root')
+  const libraryExtensionId = ref('')
   const app = createApp({
     render: () =>
       h(SettingsDialog, {
         open: true,
         tab: tab.value,
         librarySubPage: librarySubPage.value,
+        libraryExtensionId: libraryExtensionId.value,
         'onUpdate:open': onUpdateOpen,
         'onUpdate:tab': (next: SettingsTab) => {
           tab.value = next
         },
         'onUpdate:librarySubPage': (next: LibrarySubPage) => {
           librarySubPage.value = next
+        },
+        'onUpdate:libraryExtensionId': (next: string) => {
+          libraryExtensionId.value = next
         }
       })
   })
@@ -70,6 +77,7 @@ function mountDialog(onUpdateOpen: (value: boolean) => void) {
     host,
     tab,
     librarySubPage,
+    libraryExtensionId,
     close: () => {
       app.unmount()
       host.remove()
@@ -867,6 +875,109 @@ describe('SettingsDialog', () => {
     } finally {
       mounted.close()
       await applyLocale('zh-CN')
+    }
+  })
+
+  it('资源库分区无 frontend.settings(section: library) 扩展时不渲染额外入口，有启用扩展时动态挂载并在禁用后退回 root', async () => {
+    const extensionsStore = useExtensionsStore()
+    const makeSettingsExt = (id: string, name: string, installed: boolean, enabled: boolean): ExtensionState => ({
+      manifest: {
+        schemaVersion: 1,
+        id,
+        version: '0.1.0',
+        locales: {
+          'zh-CN': {
+            name,
+            summary: `${name} 副标题`,
+            description: `${name} 描述`
+          }
+        },
+        connectivity: 'online',
+        frontend: {
+          settings: {
+            entry: 'dist/settings.mjs',
+            section: 'library'
+          }
+        }
+      },
+      source: 'builtin',
+      installed,
+      enabled
+    })
+
+    const rt = {
+      isAvailable: true,
+      list: async () => [],
+      setEnabled: async () => {},
+      installBuiltin: async () => {
+        throw new Error('unused')
+      },
+      checkUpdates: async () => [],
+      updateBuiltin: async () => {
+        throw new Error('unused')
+      },
+      uninstall: async () => {},
+      chooseExtensionPackages: async () => [],
+      importPackage: async () => {
+        throw new Error('unused')
+      },
+      invoke: async <T = unknown>() => undefined as T,
+      readResourceText: async () => {
+        throw new Error('unused')
+      },
+      writeResourceText: async () => {
+        throw new Error('unused')
+      },
+      onEvent: () => () => {},
+      onCustomEvent: () => () => {},
+      loadModule: async () => ({
+        mount(el) {
+          el.textContent = 'settings-slot-mounted'
+          return () => {}
+        }
+      })
+    } satisfies ExtensionsRuntime
+
+    extensionsStore.setRuntimeForTest(rt)
+    const mounted = mountDialog(() => {})
+    try {
+      mounted.tab.value = 'library'
+      await nextTick()
+
+      // 无符合条件扩展时零打扰
+      expect(mounted.host.querySelectorAll('[data-settings-library-entry="extension"]')).toHaveLength(0)
+
+      // 写入已启用、已禁用、未安装 3 个扩展：仅已安装且已启用的渲染入口
+      extensionsStore.items = [
+        makeSettingsExt('builtin.rss-ext', 'RSS 扩展', true, true),
+        makeSettingsExt('builtin.disabled-ext', '已禁用扩展', true, false),
+        makeSettingsExt('builtin.uninstalled-ext', '未安装扩展', false, false)
+      ]
+      await nextTick()
+
+      const entries = mounted.host.querySelectorAll<HTMLButtonElement>('[data-settings-library-entry="extension"]')
+      expect(entries).toHaveLength(1)
+      expect(entries[0]!.dataset.settingsLibraryExtensionId).toBe('builtin.rss-ext')
+      expect(entries[0]!.textContent).toContain('RSS 扩展')
+      expect(entries[0]!.textContent).toContain('RSS 扩展 副标题')
+
+      // 点击进入扩展设置子页
+      entries[0]!.click()
+      await nextTick()
+      expect(mounted.librarySubPage.value).toBe('extension')
+      expect(mounted.libraryExtensionId.value).toBe('builtin.rss-ext')
+      expect(mounted.host.querySelector('[data-settings-dialog-title]')?.textContent?.trim()).toBe('RSS 扩展')
+      expect(
+        mounted.host.querySelector('[data-extension-slot="settings"][data-extension-id="builtin.rss-ext"]')
+      ).not.toBeNull()
+
+      // 扩展被禁用后自动退回 root
+      extensionsStore.items = [makeSettingsExt('builtin.rss-ext', 'RSS 扩展', true, false)]
+      await nextTick()
+      expect(mounted.librarySubPage.value).toBe('root')
+      expect(mounted.libraryExtensionId.value).toBe('')
+    } finally {
+      mounted.close()
     }
   })
 })

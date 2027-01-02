@@ -579,7 +579,7 @@ func TestMcpUIViewBridge_NavigateDrawerAndWebPreviewFallback(t *testing.T) {
 	})
 
 	// Navigate to settings -> library -> rss
-	if !bridge.Navigate("settings", "library", "rss") {
+	if !bridge.Navigate("settings", "library", "rss", "") {
 		t.Fatal("expected Navigate(settings) to succeed")
 	}
 	st := bridge.GetViewState()
@@ -588,7 +588,7 @@ func TestMcpUIViewBridge_NavigateDrawerAndWebPreviewFallback(t *testing.T) {
 	}
 
 	// Navigate to extensions closes settings optimistically
-	if !bridge.Navigate("extensions", "", "") {
+	if !bridge.Navigate("extensions", "", "", "") {
 		t.Fatal("expected Navigate(extensions) to succeed")
 	}
 	st = bridge.GetViewState()
@@ -787,7 +787,7 @@ func TestMcpUIViewBridge_DispatchGuardsInFlightEmit(t *testing.T) {
 		// Negative gate: prove command 1 is in-flight inside emitCommand before issuing command 2.
 		<-cmd1Started
 
-		if !bridge.Navigate("extensions", "", "") {
+		if !bridge.Navigate("extensions", "", "", "") {
 			t.Fatal("expected newer Navigate(extensions) command to succeed")
 		}
 		close(releaseCmd1)
@@ -840,7 +840,7 @@ func TestMcpUIViewBridge_DispatchGuardsInFlightEmit(t *testing.T) {
 			Library:          libraryService.UILibraryFilterStateDTO{Query: "before"},
 		})
 
-		if bridge.Navigate("extensions", "", "") {
+		if bridge.Navigate("extensions", "", "", "") {
 			t.Fatal("expected Navigate=false when emitCommand fails")
 		}
 		if got := bridge.GetViewState(); got.ActiveView != "library" {
@@ -970,9 +970,9 @@ func TestMcpUIViewBridge_ConcurrentDispatchAndSyncRace(t *testing.T) {
 		<-start
 		for i := 0; i < iterations; i++ {
 			if i%2 == 0 {
-				bridge.Navigate("settings", "library", "rss")
+				bridge.Navigate("settings", "library", "rss", "")
 			} else {
-				bridge.Navigate("library", "", "")
+				bridge.Navigate("library", "", "", "")
 			}
 		}
 	}()
