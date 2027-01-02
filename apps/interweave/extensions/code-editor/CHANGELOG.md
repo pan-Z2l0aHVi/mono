@@ -1,5 +1,22 @@
 # @greypan/interweave-ext-code-editor
 
+## 0.4.0
+
+### Minor Changes
+
+- b290540: BREAKING: upgrade manifest to Manifest v1 (`locales` only, `entry: "dist/index.mjs"`, `fileExtensions`), add self-contained `zh-CN`/`en` i18n driven by `host.context.locale`, and migrate template styles to scoped CSS inlined into the entry bundle.
+
+### Patch Changes
+
+- Updated dependencies [a5a60c1]
+- Updated dependencies [b290540]
+- Updated dependencies [092e1bd]
+- Updated dependencies [3d96a60]
+- Updated dependencies [91c964c]
+- Updated dependencies [620753c]
+  - @greypan/interweave-extension-sdk@0.3.0
+  - @greypan/web-ui@19.2.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @greypan/interweave-extension-sdk
 
+## 0.3.0
+
+### Minor Changes
+
+- a5a60c1: Add the `ExtensionCustomEvent` type and optional `ExtensionHost.onEvent` subscription method so host-pushed custom extension backend events can be delivered to mounted slots without polling extension state.
+- b290540: BREAKING: upgrade `ExtensionManifest` to Manifest v1 by removing top-level duplicate `name`/`summary`/`description` fields (use `locales` only), replacing `FrontendSlotConfig` (`arg1~3`) with strongly typed slots (`preview.fileExtensions`, `settings.section`), dropping `| null` from `backend`, and removing unused `arg1~3` fields from `ExtensionHost.context`.
+
 ## 0.2.0
 
 ### Minor Changes

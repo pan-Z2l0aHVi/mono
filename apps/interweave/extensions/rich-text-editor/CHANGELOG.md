@@ -1,5 +1,24 @@
 # @greypan/interweave-ext-rich-text-editor
 
+## 0.3.0
+
+### Minor Changes
+
+- b290540: BREAKING: upgrade manifest to Manifest v1 (`locales` only, `entry: "dist/index.mjs"`, `fileExtensions`), add self-contained `zh-CN`/`en` i18n driven by `host.context.locale`, and store `ImageNode` toolbar locale per editor instance via `WeakMap` for live locale switching.
+
+### Patch Changes
+
+- 3d96a60: Remove `background-color` transition on table row/column control bars (`.iw-rte-table-bar`) so hover and expanded background states switch instantaneously.
+- b67d5e3: Fix non-navigation editor controls (color swatch, callout toggle, and retry button) incorrectly showing a pointer cursor instead of the default cursor.
+- Updated dependencies [a5a60c1]
+- Updated dependencies [b290540]
+- Updated dependencies [092e1bd]
+- Updated dependencies [3d96a60]
+- Updated dependencies [91c964c]
+- Updated dependencies [620753c]
+  - @greypan/interweave-extension-sdk@0.3.0
+  - @greypan/web-ui@19.2.0
+
 ## 0.2.1
 
 ### Patch Changes

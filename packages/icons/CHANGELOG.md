@@ -1,5 +1,11 @@
 # @greypan/icons
 
+## 0.3.0
+
+### Minor Changes
+
+- 620753c: Update `@iconify-json/lucide` to `^1.2.171`, adding newly published Lucide icons such as `lucideTagCog`.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@greypan/icons",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Tree-shakeable Iconify icon data modules with per-set subpath exports for @greypan/web-ui and Iconify-compatible Web Component renderers.",
   "license": "MIT",
   "author": {
