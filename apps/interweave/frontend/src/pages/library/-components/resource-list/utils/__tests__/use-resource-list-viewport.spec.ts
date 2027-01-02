@@ -88,20 +88,32 @@ describe('useResourceListViewport', () => {
     vi.restoreAllMocks()
   })
 
-  it('纯滚动不触发 listSizer 的 getBoundingClientRect 重测，window resize 时才重测', async () => {
+  it('纯滚动不触发 listSizer 的 getBoundingClientRect 重测，headerHeight 变化与 window resize 会重测并更新落点', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 400 })
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 2000
+    })
+
     const rowsRef = ref<HTMLElement | null>(null)
     const listSizerRef = ref<HTMLElement | null>(null)
-    const virtualizerRef = ref<InstanceType<typeof WindowVirtualizer> | null>(null)
+    const virtualizerRef = ref<InstanceType<typeof WindowVirtualizer> | null>({
+      getItemOffset: () => 500,
+      getItemSize: () => 64
+    } as unknown as InstanceType<typeof WindowVirtualizer>)
     const editingNameKey = ref<string | null>(null)
+    const headerHeight = ref(80)
+    let api!: ReturnType<typeof useResourceListViewport>
 
     const Comp = defineComponent({
       setup() {
-        useResourceListViewport({
+        api = useResourceListViewport({
           rowsRef,
           listSizerRef,
           virtualizerRef,
           resources: () => [makeResource('r1')],
-          editingNameKey: () => editingNameKey.value
+          editingNameKey: () => editingNameKey.value,
+          headerHeight: () => headerHeight.value
         })
         return () => h('div')
       }
@@ -112,18 +124,19 @@ describe('useResourceListViewport', () => {
     const app = createApp(Comp)
     app.mount(host)
 
+    let currentTop = 120
     const sizer = document.createElement('div')
-    const getRectSpy = vi.spyOn(sizer, 'getBoundingClientRect').mockReturnValue({
-      top: 120,
+    const getRectSpy = vi.spyOn(sizer, 'getBoundingClientRect').mockImplementation(() => ({
+      top: currentTop,
       left: 0,
       right: 600,
-      bottom: 620,
+      bottom: currentTop + 500,
       width: 600,
       height: 500,
       x: 0,
-      y: 120,
+      y: currentTop,
       toJSON: () => ({})
-    })
+    }))
 
     try {
       listSizerRef.value = sizer
@@ -136,10 +149,20 @@ describe('useResourceListViewport', () => {
       flushRaf()
       expect(getRectSpy).toHaveBeenCalledTimes(1)
 
+      // 列表上方 header 变高（sizer 尺寸不变、top 下移至 220）：重测一次并更新 scrollIndexIntoView 落点
+      currentTop = 220
+      headerHeight.value = 180
+      await nextTick()
+      flushRaf()
+      expect(getRectSpy).toHaveBeenCalledTimes(2)
+      api.scrollIndexIntoView(0)
+      // top = 220 + 500 = 720, bottom = 784, viewport = 400 => scrollTo({ top: 384 })
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: 384 })
+
       // window resize 触发后，刷完 rAF 应重测一次
       window.dispatchEvent(new Event('resize'))
       flushRaf()
-      expect(getRectSpy).toHaveBeenCalledTimes(2)
+      expect(getRectSpy).toHaveBeenCalledTimes(3)
     } finally {
       app.unmount()
       host.remove()

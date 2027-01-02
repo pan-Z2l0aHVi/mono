@@ -10,6 +10,8 @@ export interface UseResourceListViewportOptions {
   virtualizerRef: Ref<InstanceType<typeof WindowVirtualizer> | null>
   resources: () => ResourceView[]
   editingNameKey: () => string | null
+  /** 列表上方 header 高度：高度变化会推动列表整体下移而 sizer 自身尺寸不变，需触发 listOffset 重测。 */
+  headerHeight?: () => number
 }
 
 export function useResourceListViewport(options: UseResourceListViewportOptions) {
@@ -22,7 +24,7 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
    *
    * 量的是 getBoundingClientRect().top 加当前 window.scrollY——rect.top 是视口坐标，
    * 文档坐标要加上已经滚过的那一段。纯滚动时 rect.top 与 scrollY 等量反相变化、和值恒定，
-   * 因此仅监听 ResizeObserver 与 window resize，不在 scroll 热路径上重复读几何。
+   * 因此仅监听 ResizeObserver、window resize 以及上方 headerHeight 变化，不在 scroll 热路径上重复读几何。
    */
   const listOffset = ref(0)
   // 懒建：模块顶层 new ResizeObserver 会早于测试的 stubLayout 执行，那一刻 jsdom 还没有这个全局。
@@ -57,6 +59,12 @@ export function useResourceListViewport(options: UseResourceListViewportOptions)
     window.addEventListener('resize', scheduleListOffsetMeasure)
     measureListOffset()
   })
+
+  if (options.headerHeight) {
+    watch(options.headerHeight, () => {
+      if (listSizerRef.value) scheduleListOffsetMeasure()
+    })
+  }
 
   onBeforeUnmount(() => {
     listOffsetObserver?.disconnect()

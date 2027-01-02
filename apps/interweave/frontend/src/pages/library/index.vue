@@ -753,6 +753,7 @@ onMounted(() => {
     >
       <ResourceList
         ref="resourceListRef"
+        :header-height="headerHeight"
         :resources="visibleResources"
         :active-resource-id="activeResourceId"
         :checked-ids="checkedIds"

@@ -35,6 +35,7 @@ const props = defineProps<{
   fileManagerIconUrl: string | null
   convertingResourceIds?: string[]
   replacingSourceIds?: string[]
+  headerHeight?: number
 }>()
 
 const emit = defineEmits<{
@@ -100,7 +101,8 @@ const { scrollIndexIntoView } = useResourceListViewport({
   listSizerRef,
   virtualizerRef,
   resources: () => props.resources,
-  editingNameKey: () => props.editingNameKey
+  editingNameKey: () => props.editingNameKey,
+  headerHeight: () => props.headerHeight ?? 0
 })
 
 const { navigator, rowElementAt, resourceForRow, focusNearest, handleRowsKeydown } = useResourceListKeyboard({
